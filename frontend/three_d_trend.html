@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>经济·人口三维趋势预测</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/dist/echarts-gl.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0f172a;
+            font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+        }
+
+        /* 顶部控制面板 */
+        .control-panel {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 40px;
+            padding: 8px 24px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+        .control-panel label {
+            color: #e2e8f0;
+            font-weight: 500;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        select {
+            appearance: none;
+            -webkit-appearance: none;
+            background: rgba(30, 41, 59, 0.9);
+            color: #f1f5f9;
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            border-radius: 24px;
+            padding: 8px 36px 8px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            outline: none;
+            cursor: pointer;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2394a3b8'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            transition: all 0.2s;
+        }
+        select:hover { border-color: #818cf8; background-color: rgba(51, 65, 85, 0.9); }
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #6366f1;
+            cursor: pointer;
+        }
+
+        /* 图表容器 */
+        #chartContainer {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+        }
+
+        /* 左上角图例 */
+        .legend-panel {
+            position: absolute;
+            top: 80px;
+            left: 24px;
+            z-index: 15;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 16px;
+            padding: 14px 18px;
+            color: #cbd5e1;
+            font-size: 13px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            line-height: 1;
+        }
+        .legend-item:last-child { margin-bottom: 0; }
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+        .legend-line {
+            width: 20px;
+            height: 2px;
+            flex-shrink: 0;
+        }
+        .legend-symbol {
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+            background: #fbbf24;
+            clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+        }
+
+        /* 右下角拟合方程面板 */
+        .equation-panel {
+            position: absolute;
+            bottom: 40px;
+            right: 24px;
+            z-index: 15;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 16px;
+            padding: 12px 18px;
+            color: #cbd5e1;
+            font-size: 13px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+            max-width: 280px;
+            word-break: break-all;
+        }
+        .equation-panel .title {
+            font-weight: 600;
+            color: #a78bfa;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        .equation-row {
+            margin-bottom: 4px;
+            line-height: 1.5;
+        }
+        .equation-label {
+            color: #94a3b8;
+            margin-right: 4px;
+        }
+
+        /* 底部预测表格面板 */
+        #tablePanel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(99, 102, 241, 0.3);
+            color: #e2e8f0;
+            padding: 12px 24px;
+            transition: max-height 0.3s ease, padding 0.3s ease;
+            max-height: 240px;       /* 展开时高度 */
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        #tablePanel.collapsed {
+            max-height: 44px;
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            margin-bottom: 8px;
+        }
+        .panel-header h3 {
+            font-size: 16px;
+            font-weight: 600;
+            background: linear-gradient(135deg, #a78bfa, #f472b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .toggle-btn {
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 18px;
+            cursor: pointer;
+        }
+        .table-wrapper {
+            flex: 1;
+            overflow-y: auto;        /* 关键：允许垂直滚动 */
+            overflow-x: auto;
+            max-height: 180px;       /* 限制表格区域高度 */
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            color: #cbd5e1;
+        }
+        th {
+            background: rgba(99, 102, 241, 0.15);
+            padding: 8px 12px;
+            border-bottom: 2px solid rgba(99, 102, 241, 0.4);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        td {
+            padding: 6px 12px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+            text-align: right;
+            font-feature-settings: "tnum";
+        }
+        td:first-child { text-align: center; }
+        tr:hover td { background: rgba(99, 102, 241, 0.1); }
+
+        /* 详情弹窗 */
+        .detail-popup {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(24px);
+            border: 1px solid rgba(99, 102, 241, 0.6);
+            border-radius: 20px;
+            padding: 28px 32px;
+            color: #e2e8f0;
+            z-index: 100;
+            min-width: 280px;
+            text-align: center;
+            transition: transform 0.25s;
+            pointer-events: none;
+        }
+        .detail-popup.active { transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+        .detail-popup h3 {
+            margin-bottom: 20px; font-size: 20px; font-weight: 600;
+            background: linear-gradient(135deg, #a78bfa, #f472b6);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .detail-row {
+            display: flex; justify-content: space-between; padding: 10px 0;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.15); font-size: 15px;
+        }
+        .detail-row:last-child { border-bottom: none; }
+        .detail-label { color: #94a3b8; }
+        .detail-value { font-weight: 600; color: #f1f5f9; font-feature-settings: "tnum"; }
+        .close-btn {
+            margin-top: 20px; background: rgba(99, 102, 241, 0.2);
+            border: 1px solid rgba(99, 102, 241, 0.4); color: #c7d2fe;
+            padding: 8px 24px; border-radius: 24px; cursor: pointer;
+            font-weight: 500; transition: all 0.2s;
+        }
+        .close-btn:hover { background: rgba(99, 102, 241, 0.4); color: white; }
+        .overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+            z-index: 50; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+        }
+        .overlay.active { opacity: 1; pointer-events: auto; }
+
+        .hint {
+            position: absolute; bottom: 10px; right: 10px;
+            color: #64748b; font-size: 12px; background: rgba(0,0,0,0.5);
+            padding: 4px 12px; border-radius: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="control-panel">
+        <label for="countrySelect">🌐 国家/地区</label>
+        <select id="countrySelect"></select>
+        <label>
+            <input type="checkbox" id="fitToggle" checked> 📈 趋势拟合与预测
+        </label>
+    </div>
+
+    <div id="chartContainer">
+        <div id="chart" style="width:100%; height:100%;"></div>
+        <!-- 左上角图例 -->
+        <div class="legend-panel" id="legendPanel" style="display:none;">
+            <div class="legend-item">
+                <div class="legend-color" style="background: linear-gradient(135deg, #38bdf8, #ef4444);"></div>
+                <span>历史数据散点</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-line" style="background: #00f0ff;"></div>
+                <span>历史拟合线</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-line" style="background: #ffaa00; border-top: 2px dashed #ffaa00;"></div>
+                <span>未来预测线</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-symbol"></div>
+                <span>预测散点 (10年)</span>
+            </div>
+        </div>
+        <!-- 右下角拟合方程 -->
+        <div class="equation-panel" id="equationPanel" style="display:none;">
+            <div class="title">📐 二次拟合方程</div>
+            <div class="equation-row"><span class="equation-label">GDP =</span><span id="eqGDP"></span></div>
+            <div class="equation-row"><span class="equation-label">人口 =</span><span id="eqPop"></span></div>
+        </div>
+        <div class="hint">🖱️ 拖拽旋转 | 滚轮缩放 | 右键平移 | 点击查看详情</div>
+    </div>
+
+    <!-- 预测表格面板 -->
+    <div id="tablePanel">
+        <div class="panel-header" id="toggleTable">
+            <h3>📋 未来10年预测数据（基于二次多项式拟合）</h3>
+            <button class="toggle-btn" id="collapseBtn">−</button>
+        </div>
+        <div id="tableContent" class="table-wrapper">
+            <table>
+                <thead>
+                    <tr><th>年份</th><th>预测 GDP（美元）</th><th>预测 人口</th></tr>
+                </thead>
+                <tbody id="forecastBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 详情弹窗 -->
+    <div class="overlay" id="overlay"></div>
+    <div class="detail-popup" id="detailPopup">
+        <h3 id="popupCountry"></h3>
+        <div class="detail-row"><span class="detail-label">📅 年份</span><span class="detail-value" id="popYear"></span></div>
+        <div class="detail-row"><span class="detail-label">💰 GDP</span><span class="detail-value" id="popGDP"></span></div>
+        <div class="detail-row"><span class="detail-label">👥 人口</span><span class="detail-value" id="popPop"></span></div>
+        <button class="close-btn" id="closePopup">关闭</button>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+        (function() {
+            const API_URL = getThreeDUrl();
+            let allData = {};
+            let currentCountry = null;
+            const chartDom = document.getElementById('chart');
+            const myChart = echarts.init(chartDom, 'dark');
+            const countrySelect = document.getElementById('countrySelect');
+            const fitToggle = document.getElementById('fitToggle');
+            const forecastBody = document.getElementById('forecastBody');
+            const tablePanel = document.getElementById('tablePanel');
+            const collapseBtn = document.getElementById('collapseBtn');
+            const legendPanel = document.getElementById('legendPanel');
+            const equationPanel = document.getElementById('equationPanel');
+            const eqGDP = document.getElementById('eqGDP');
+            const eqPop = document.getElementById('eqPop');
+            const overlay = document.getElementById('overlay');
+            const popup = document.getElementById('detailPopup');
+
+            // ========== 多项式拟合工具 ==========
+            function polynomialFit(x, y, degree = 2) {
+                const n = x.length;
+                const X = Array.from({length: n}, (_, i) => 
+                    Array.from({length: degree+1}, (_, d) => Math.pow(x[i], d)));
+                const transpose = m => m[0].map((_, c) => m.map(row => row[c]));
+                const matMul = (A, B) => {
+                    const [rowsA, colsA] = [A.length, A[0].length];
+                    const colsB = B[0].length;
+                    const C = Array(rowsA).fill().map(() => Array(colsB).fill(0));
+                    for (let i=0; i<rowsA; i++)
+                        for (let k=0; k<colsA; k++)
+                            for (let j=0; j<colsB; j++)
+                                C[i][j] += A[i][k] * B[k][j];
+                    return C;
+                };
+                const invert = M => {
+                    const n = M.length;
+                    const I = Array(n).fill().map((_, i) => Array(n).fill(0).map((_, j) => i===j?1:0));
+                    const A = M.map(row => [...row]);
+                    for (let i=0; i<n; i++) {
+                        let pivot = A[i][i];
+                        if (Math.abs(pivot) < 1e-12) {
+                            for (let r=i+1; r<n; r++) {
+                                if (Math.abs(A[r][i]) > 1e-12) {
+                                    [A[i], A[r]] = [A[r], A[i]];
+                                    [I[i], I[r]] = [I[r], I[i]];
+                                    pivot = A[i][i];
+                                    break;
+                                }
+                            }
+                        }
+                        if (Math.abs(pivot) < 1e-12) throw new Error('Singular matrix');
+                        for (let j=0; j<n; j++) { A[i][j] /= pivot; I[i][j] /= pivot; }
+                        for (let r=0; r<n; r++) {
+                            if (r === i) continue;
+                            const factor = A[r][i];
+                            for (let j=0; j<n; j++) {
+                                A[r][j] -= factor * A[i][j];
+                                I[r][j] -= factor * I[i][j];
+                            }
+                        }
+                    }
+                    return I;
+                };
+                const XT = transpose(X);
+                const coeff = matMul(invert(matMul(XT, X)), matMul(XT, y.map(v => [v])));
+                return coeff.flat(); // [c0, c1, c2]
+            }
+
+            function predictPoly(coeff, x) {
+                return coeff.reduce((sum, c, i) => sum + c * Math.pow(x, i), 0);
+            }
+
+            // 生成拟合曲线及预测点，并返回系数用于方程展示
+            function getFitCurves(records, degree = 2, numHistory = 100, forecastYears = 10) {
+                if (records.length <= degree) return { history: [], forecast: [], coeffGDP: null, coeffPop: null };
+                const years = records.map(r => r.Year);
+                const gdps = records.map(r => r.GDP);
+                const pops = records.map(r => r.Population);
+                try {
+                    const coeffGDP = polynomialFit(years, gdps, degree);
+                    const coeffPop = polynomialFit(years, pops, degree);
+                    const minYear = Math.min(...years);
+                    const maxYear = Math.max(...years);
+                    
+                    const history = [];
+                    const stepH = (maxYear - minYear) / (numHistory - 1);
+                    for (let i=0; i<numHistory; i++) {
+                        const year = minYear + i * stepH;
+                        history.push([year, 
+                            Math.max(0, predictPoly(coeffGDP, year)),
+                            Math.max(0, predictPoly(coeffPop, year))]);
+                    }
+                    const forecast = [];
+                    for (let i=1; i<=forecastYears; i++) {
+                        const year = maxYear + i;
+                        forecast.push([year,
+                            Math.max(0, predictPoly(coeffGDP, year)),
+                            Math.max(0, predictPoly(coeffPop, year))]);
+                    }
+                    return { history, forecast, coeffGDP, coeffPop };
+                } catch (e) {
+                    console.warn('拟合失败', e);
+                    return { history: [], forecast: [], coeffGDP: null, coeffPop: null };
+                }
+            }
+
+            // 格式化系数为方程字符串
+            function formatEquation(coeff, variable = 'x') {
+                if (!coeff || coeff.length === 0) return '无';
+                const parts = [];
+                for (let i = coeff.length - 1; i >= 0; i--) {
+                    const val = coeff[i];
+                    if (Math.abs(val) < 1e-9) continue;
+                    const formattedVal = Math.abs(val) >= 1e4 ? val.toExponential(2) : val.toFixed(4);
+                    let term = '';
+                    if (i === 0) {
+                        term = formattedVal;
+                    } else if (i === 1) {
+                        term = formattedVal + variable;
+                    } else {
+                        term = formattedVal + variable + '^' + i;
+                    }
+                    parts.push(term);
+                }
+                let eq = parts.join(' + ');
+                eq = eq.replace(/\+ -/g, '- ');
+                return eq || '0';
+            }
+
+            function formatNum(val, unit = '') {
+                if (val >= 1e12) return (val/1e12).toFixed(2) + ' 万亿' + unit;
+                if (val >= 1e8) return (val/1e8).toFixed(2) + ' 亿' + unit;
+                if (val >= 1e4) return (val/1e4).toFixed(2) + ' 万' + unit;
+                return val.toFixed(2) + ' ' + unit;
+            }
+
+            function getGDPColor(gdp, min, max) {
+                if (max === min) return '#6366f1';
+                const ratio = (gdp - min) / (max - min);
+                const stops = [[0,[56,189,248]],[0.4,[34,197,94]],[0.7,[234,179,8]],[1,[239,68,68]]];
+                let lo = stops[0], hi = stops[stops.length-1];
+                for (let i=0; i<stops.length-1; i++) {
+                    if (ratio >= stops[i][0] && ratio <= stops[i+1][0]) { lo = stops[i]; hi = stops[i+1]; break; }
+                }
+                const t = (ratio - lo[0]) / (hi[0] - lo[0]);
+                const r = Math.round(lo[1][0] + t * (hi[1][0] - lo[1][0]));
+                const g = Math.round(lo[1][1] + t * (hi[1][1] - lo[1][1]));
+                const b = Math.round(lo[1][2] + t * (hi[1][2] - lo[1][2]));
+                return `rgb(${r},${g},${b})`;
+            }
+
+            function updateForecastTable(forecastData) {
+                forecastBody.innerHTML = '';
+                forecastData.forEach(pt => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `<td>${pt[0]}</td><td>${formatNum(pt[1], '美元')}</td><td>${formatNum(pt[2], '人')}</td>`;
+                    forecastBody.appendChild(row);
+                });
+                // 有数据时自动展开面板
+                if (forecastData.length > 0) {
+                    tablePanel.classList.remove('collapsed');
+                    collapseBtn.textContent = '−';
+                } else {
+                    tablePanel.classList.add('collapsed');
+                    collapseBtn.textContent = '+';
+                }
+            }
+
+            function updateEquationPanel(coeffGDP, coeffPop) {
+                if (coeffGDP && coeffPop) {
+                    eqGDP.textContent = formatEquation(coeffGDP, 'x');
+                    eqPop.textContent = formatEquation(coeffPop, 'x');
+                    equationPanel.style.display = 'block';
+                } else {
+                    equationPanel.style.display = 'none';
+                }
+            }
+
+            function showDetail(country, year, gdp, pop) {
+                document.getElementById('popupCountry').textContent = country;
+                document.getElementById('popYear').textContent = year;
+                document.getElementById('popGDP').textContent = formatNum(gdp, '美元');
+                document.getElementById('popPop').textContent = formatNum(pop, '人');
+                popup.classList.add('active');
+                overlay.classList.add('active');
+            }
+
+            function renderChart() {
+                const code = currentCountry;
+                if (!code || !allData[code] || allData[code].length === 0) {
+                    myChart.setOption({ title: { text: '暂无数据', left: 'center', top: 'center' } }, true);
+                    updateForecastTable([]);
+                    legendPanel.style.display = 'none';
+                    equationPanel.style.display = 'none';
+                    return;
+                }
+                const records = allData[code];
+                const gdps = records.map(r => r.GDP);
+                const gdpMin = Math.min(...gdps);
+                const gdpMax = Math.max(...gdps);
+
+                const scatterData = records.map(item => ({
+                    value: [item.Year, item.GDP, item.Population],
+                    itemStyle: { color: getGDPColor(item.GDP, gdpMin, gdpMax) },
+                    _raw: item,
+                    _type: 'history'
+                }));
+
+                const series = [{
+                    type: 'scatter3D',
+                    name: '历史数据',
+                    data: scatterData,
+                    symbolSize: 8,
+                    itemStyle: {
+                        borderColor: 'rgba(255,255,255,0.3)',
+                        borderWidth: 1,
+                        shadowBlur: 10,
+                        shadowColor: 'rgba(0,0,0,0.5)'
+                    },
+                    emphasis: {
+                        itemStyle: { color: '#facc15', shadowBlur: 20, borderWidth: 2 },
+                        scale: 1.4
+                    }
+                }];
+
+                let forecastPoints = [];
+                let coeffGDP = null, coeffPop = null;
+                if (fitToggle.checked && records.length > 2) {
+                    const curves = getFitCurves(records, 2, 100, 10);
+                    coeffGDP = curves.coeffGDP;
+                    coeffPop = curves.coeffPop;
+                    if (curves.history.length > 0) {
+                        series.push({
+                            type: 'line3D',
+                            name: '历史拟合',
+                            data: curves.history,
+                            lineStyle: { color: '#00f0ff', width: 2, opacity: 0.9 },
+                            itemStyle: { color: '#00f0ff' },
+                            silent: true
+                        });
+                    }
+                    if (curves.forecast.length > 0) {
+                        series.push({
+                            type: 'line3D',
+                            name: '未来预测',
+                            data: curves.forecast,
+                            lineStyle: { 
+                                color: '#ffaa00', 
+                                width: 2.5, 
+                                type: 'dashed',
+                                opacity: 0.85 
+                            },
+                            itemStyle: { color: '#ffaa00' },
+                            silent: true
+                        });
+                        forecastPoints = curves.forecast.map(pt => ({
+                            value: pt,
+                            _raw: { Year: pt[0], GDP: pt[1], Population: pt[2] },
+                            _type: 'forecast'
+                        }));
+                        series.push({
+                            type: 'scatter3D',
+                            name: '预测散点',
+                            data: forecastPoints,
+                            symbol: 'diamond',
+                            symbolSize: 12,
+                            itemStyle: {
+                                color: '#fbbf24',
+                                borderColor: '#ffaa00',
+                                borderWidth: 2,
+                                shadowBlur: 8,
+                                shadowColor: '#fbbf24'
+                            },
+                            emphasis: {
+                                itemStyle: { color: '#fde047', shadowBlur: 15 },
+                                scale: 1.3
+                            }
+                        });
+                    }
+                }
+
+                updateForecastTable(fitToggle.checked ? forecastPoints.map(p => p.value) : []);
+                legendPanel.style.display = fitToggle.checked ? 'block' : 'none';
+                updateEquationPanel(coeffGDP, coeffPop);
+
+                const option = {
+                    backgroundColor: 'transparent',
+                    title: {
+                        text: `📍 ${code} 经济·人口演变`,
+                        left: 'center', top: 60,
+                        textStyle: { color: '#e2e8f0', fontSize: 22, fontWeight: 600,
+                                     textShadowColor: 'rgba(0,0,0,0.5)', textShadowBlur: 10 }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(15,23,42,0.9)',
+                        borderColor: '#6366f1',
+                        textStyle: { color: '#f1f5f9' },
+                        formatter: function(params) {
+                            const data = params.data;
+                            if (params.seriesType === 'scatter3D' && data._raw) {
+                                const d = data._raw;
+                                return `<strong>${code}</strong><br/>
+                                        📅 年份：${d.Year}<br/>
+                                        💰 GDP：${formatNum(d.GDP, '美元')}<br/>
+                                        👥 人口：${formatNum(d.Population, '人')}`;
+                            } else if (params.seriesType === 'line3D') {
+                                const val = data;
+                                return `拟合趋势<br/>
+                                        📅 年份：${val[0].toFixed(0)}<br/>
+                                        💰 GDP：${formatNum(val[1], '美元')}<br/>
+                                        👥 人口：${formatNum(val[2], '人')}`;
+                            }
+                            return '';
+                        }
+                    },
+                    grid3D: {
+                        viewControl: {
+                            projection: 'perspective',
+                            autoRotate: false,
+                            rotateSensitivity: 1.2,
+                            zoomSensitivity: 1.5,
+                            panSensitivity: 1.2,
+                            distance: 200,
+                            alpha: 25,
+                            beta: 40
+                        },
+                        boxWidth: 110, boxHeight: 90, boxDepth: 90,
+                        axisLine: { lineStyle: { color: '#475569' } },
+                        splitLine: { lineStyle: { color: '#1e293b' } },
+                        axisPointer: { lineStyle: { color: '#6366f1' } },
+                        environment: '#0f172a'
+                    },
+                    xAxis3D: {
+                        name: '年份', type: 'value',
+                        min: 'dataMin', max: 'dataMax',
+                        nameTextStyle: { color: '#94a3b8', fontSize: 14, fontWeight: 'bold' },
+                        axisLabel: { color: '#cbd5e1', fontSize: 11 }
+                    },
+                    yAxis3D: {
+                        name: 'GDP（美元）', type: 'value',
+                        nameTextStyle: { color: '#94a3b8', fontSize: 14, fontWeight: 'bold' },
+                        axisLabel: { color: '#cbd5e1', fontSize: 10, formatter: val => formatNum(val) }
+                    },
+                    zAxis3D: {
+                        name: '人口', type: 'value',
+                        nameTextStyle: { color: '#94a3b8', fontSize: 14, fontWeight: 'bold' },
+                        axisLabel: { color: '#cbd5e1', fontSize: 10, formatter: val => formatNum(val) }
+                    },
+                    series: series
+                };
+
+                myChart.setOption(option, true);
+
+                myChart.off('click');
+                myChart.on('click', function(params) {
+                    if (params.seriesType === 'scatter3D' && params.data._raw) {
+                        const d = params.data._raw;
+                        showDetail(code, d.Year, d.GDP, d.Population);
+                    }
+                });
+            }
+
+            // 折叠表格
+            collapseBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                tablePanel.classList.toggle('collapsed');
+                collapseBtn.textContent = tablePanel.classList.contains('collapsed') ? '+' : '−';
+            });
+            document.getElementById('toggleTable').addEventListener('click', () => {
+                tablePanel.classList.toggle('collapsed');
+                collapseBtn.textContent = tablePanel.classList.contains('collapsed') ? '+' : '−';
+            });
+
+            fitToggle.addEventListener('change', renderChart);
+            countrySelect.addEventListener('change', (e) => {
+                currentCountry = e.target.value;
+                renderChart();
+            });
+
+            document.getElementById('closePopup').addEventListener('click', () => {
+                popup.classList.remove('active');
+                overlay.classList.remove('active');
+            });
+            overlay.addEventListener('click', () => {
+                popup.classList.remove('active');
+                overlay.classList.remove('active');
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    popup.classList.remove('active');
+                    overlay.classList.remove('active');
+                }
+            });
+
+            // 数据加载
+            fetch(API_URL)
+                .then(res => res.json())
+                .then(data => {
+                    allData = data;
+                    const countries = Object.keys(data).sort();
+                    countrySelect.innerHTML = '';
+                    countries.forEach(code => {
+                        const opt = document.createElement('option');
+                        opt.value = code;
+                        opt.textContent = code;
+                        countrySelect.appendChild(opt);
+                    });
+                    if (countries.includes('CHN')) {
+                        currentCountry = 'CHN';
+                        countrySelect.value = 'CHN';
+                    } else if (countries.length > 0) {
+                        currentCountry = countries[0];
+                        countrySelect.value = countries[0];
+                    }
+                    renderChart();
+                })
+                .catch(err => {
+                    console.error('数据加载失败:', err);
+                    myChart.setOption({
+                        title: { text: '⚠️ 无法连接后端，请确认 app.py 已启动', left: 'center', top: 'center' }
+                    });
+                });
+
+            window.addEventListener('resize', () => myChart.resize());
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "population-analysis",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/inter": "^5.2.8",
+    "@fortawesome/fontawesome-free": "^7.2.0",
+    "axios": "^1.16.0",
+    "globe.gl": "^2.45.3",
+    "plotly.js-dist": "^3.5.1"
+  }
+}

@@ -1,0 +1,31 @@
+# ---------------------------------------------------------------------------
+# Population & Economic Data Analysis Platform — Python dependencies
+# Install with:  pip install -r requirements.txt
+# ---------------------------------------------------------------------------
+
+# --- Web framework (single-port FastAPI server) ---
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+pydantic>=2.0
+python-multipart>=0.0.6
+
+# --- Data processing ---
+pandas>=1.4.0
+numpy>=1.23.0
+scipy>=1.9.0
+
+# --- Geospatial / country helpers ---
+pycountry>=22.3.0
+rio-tiler>=4.1.0          # COG raster tiling for the population-density map
+pillow>=9.5.0             # image manipulation (PIL) used by the tiles router
+
+# --- Machine learning (prediction service) ---
+xgboost>=1.7.0
+scikit-learn>=1.2.0
+shap>=0.42.0
+joblib>=1.2.0
+
+# --- Data acquisition / reporting scripts (backend/scripts/) ---
+wbgapi>=1.0.0             # World Bank API client (download_economy.py)
+requests>=2.28.0          # HTTP client for performance tests
+matplotlib>=3.6.0         # chart generation (generate_performance_chart.py)

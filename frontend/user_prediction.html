@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🧪 虚构人口预测 · 多因素调节 + 多模型拟合</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+      background: linear-gradient(145deg, #f3f8ff 0%, #eaf0f9 100%);
+      min-height: 100vh; padding: 2rem; display: flex; justify-content: center;
+    }
+    .container {
+      max-width: 1200px; width: 100%; background: white; border-radius: 2rem;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.08); padding: 2.5rem;
+    }
+    h1 { color: #1e3a5f; margin-bottom: 0.2rem; }
+    .subtitle { color: #6c757d; margin-bottom: 1.5rem; }
+    .card {
+      background: #f8faff; border-radius: 1.2rem; padding: 1.5rem;
+      margin-bottom: 1.5rem; border: 1px solid #e1e8f0;
+    }
+    .card h2 { margin-bottom: 1rem; color: #1e3a5f; }
+    .data-input-area {
+      display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: flex-end;
+      margin-bottom: 1rem;
+    }
+    .data-input-area input {
+      padding: 0.5rem; border-radius: 8px; border: 1px solid #ccd5e0; width: 130px;
+    }
+    .data-table {
+      width: 100%; border-collapse: collapse; margin: 0.5rem 0;
+      table-layout: auto;
+    }
+    .data-table th, .data-table td {
+      padding: 0.5rem; text-align: center; border-bottom: 1px solid #dee2e6;
+      font-size: 0.9rem;
+    }
+    .data-table th { background: #eef2f7; white-space: nowrap; }
+    button {
+      padding: 0.5rem 1.2rem; background: #2c7da0; color: white; border: none;
+      border-radius: 8px; font-weight: 600; cursor: pointer; transition: background 0.2s;
+      margin-right: 0.3rem; white-space: nowrap;
+    }
+    button:hover { background: #1e5d7a; }
+    button.danger { background: #d9534f; }
+    button.danger:hover { background: #c9302c; }
+    button.secondary { background: #6c757d; }
+    button.secondary:hover { background: #545b62; }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 1rem 0;
+    }
+    .factor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 1rem;
+    }
+    .factor-item label {
+      display: block; font-size: 0.85rem; font-weight: 600; color: #2c3e50;
+      margin-bottom: 0.2rem;
+    }
+    .factor-item input {
+      width: 100%; padding: 0.4rem; border-radius: 6px;
+      border: 1px solid #ccd5e0; background: white;
+    }
+    hr { margin: 1.5rem 0; border: 0.5px solid #e1e8f0; }
+    .note { font-size: 0.8rem; color: #6c757d; margin-top: 0.5rem; }
+    .future-feature-table { max-height: 200px; overflow-y: auto; margin: 1rem 0; }
+    .future-feature-table input { width: 80px; padding: 0.3rem; border-radius: 4px; border: 1px solid #ccd5e0; }
+	/* 结果表格美化 */
+	.result-table {
+	  width: 100%;
+	  border-collapse: collapse;
+	  margin-top: 0.8rem;
+	  font-size: 0.9rem;
+	  border: 1px solid #dee2e6;
+	}
+	.result-table thead th {
+	  background: #f0f4f8;
+	  border-bottom: 2px solid #adb5bd;
+	  padding: 0.6rem 0.5rem;
+	  text-align: center;
+	  font-weight: 600;
+	  color: #1e3a5f;
+	  position: sticky;
+	  top: 0;
+	  z-index: 2;
+	}
+	.result-table tbody td {
+	  padding: 0.45rem 0.5rem;
+	  text-align: center;
+	  border-bottom: 1px solid #e9ecef;
+	}
+	.result-table tbody tr:nth-child(even) {
+	  background: #f8f9fa;
+	}
+	.result-table tbody tr:hover {
+	  background: #eef2f7;
+	}
+	
+	/* 表格滚动容器 */
+	.table-scroll {
+	  max-height: 400px;
+	  overflow-y: auto;
+	  border: 1px solid #dee2e6;
+	  border-radius: 8px;
+	  margin-top: 0.5rem;
+	}
+	.table-scroll table {
+	  margin-top: 0;
+	  border: none;
+	}
+	.table-scroll thead th {
+	  position: sticky;
+	  top: 0;
+	  background: #f0f4f8;
+	}
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🧪 虚构人口预测 · 多因素调节 + 多模型拟合</h1>
+  <p class="subtitle">自由创建人口数据，调节出生率/死亡率等指标，多种模型预测未来</p>
+
+  <!-- 自定义人口数据 -->
+  <div class="card">
+    <h2>📥 自定义人口数据</h2>
+    <div class="data-input-area">
+      <input type="number" id="newYear" placeholder="年份" step="1" />
+      <input type="number" id="newValue" placeholder="人口数" step="1" />
+      <button id="addRowBtn">➕ 添加一行</button>
+      <button id="loadSampleBtn" class="secondary">🌍 快速示例（世界人口）</button>
+      <button id="clearAllBtn" class="danger">🗑️ 清空全部</button>
+    </div>
+    <table class="data-table" id="dataTable">
+      <thead><tr><th>序号</th><th>年份</th><th>人口</th><th>操作</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="note">💡 至少3个点即可曲线拟合。可完全虚构。</p>
+
+    <div style="margin-top:0.8rem; display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+      <select id="countryLoader" style="padding:0.5rem; border-radius:8px; border:1px solid #ccd5e0; min-width:160px;">
+        <option value="">— 从联合国加载真实国家（可选）—</option>
+      </select>
+      <button id="loadFromApiBtn" class="secondary">📡 加载该国数据</button>
+      <span class="note">（需后端API运行）</span>
+    </div>
+  </div>
+
+  <!-- 多因素调节面板 -->
+  <div class="card">
+    <h2>🎚️ 可调节关键因素（当前基线值）</h2>
+    <div class="factor-grid" id="factorInputs"></div>
+    <p class="note">✏️ 用于多因素预测的当前设定值。您也可在下方外推未来特征。</p>
+  </div>
+
+  <!-- 预测设置 -->
+  <div class="card">
+    <h2>⚙️ 预测设置</h2>
+    <div class="controls">
+      <label for="forecastYears">预测年数：</label>
+      <input type="number" id="forecastYears" value="25" min="1" max="200" step="1" />
+      <label for="modelSelect">曲线模型：</label>
+      <select id="modelSelect">
+        <option value="auto">🏆 自动择优 (推荐)</option>
+        <option value="quadratic">二次多项式</option>
+        <option value="cubic">三次多项式</option>
+        <option value="exponential">指数模型</option>
+        <option value="logarithmic">对数模型</option>
+        <option value="power">幂函数模型</option>
+        <option value="logistic">逻辑斯蒂 (S型)</option>
+      </select>
+      <button id="curvePredictBtn">📈 曲线拟合预测</button>
+    </div>
+    <hr>
+    <div class="controls">
+      <label for="targetSelect">多因素目标：</label>
+      <select id="targetSelect">
+        <option value="TPopulation1July">总人口</option>
+        <option value="TPopulationMale1July">男性人口</option>
+        <option value="TPopulationFemale1July">女性人口</option>
+        <option value="PopDensity">人口密度</option>
+      </select>
+      <label for="extrapMethodSelect">🔁 特征外推方法：</label>
+      <select id="extrapMethodSelect">
+        <option value="last">沿用当前值</option>
+        <option value="linear">线性外推（基于历史）</option>
+        <option value="average5">近5年均值</option>
+      </select>
+      <button id="multiFactorPredictBtn">🔮 多因素预测（外推特征）</button>
+    </div>
+    <div class="future-feature-table" id="futureFeaturePreview"></div>
+    <p class="note">※ 多因素预测基于内置世界指标或您加载的真实国家数据训练回归模型。</p>
+  </div>
+
+  <!-- 结果展示 -->
+  <div class="card" id="resultCard">
+    <h2>📈 预测结果</h2>
+    <div id="resultContent">
+      <p style="color:#888;">输入数据后选择预测方式</p>
+    </div>
+  </div>
+  <footer>🌐 曲线拟合 + 多元线性回归 · 特征可外推 · 特征重要性展示</footer>
+</div>
+
+<script src="js/lib/plotly.js"></script>
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/user_prediction.js"></script>
+</body>
+</html>

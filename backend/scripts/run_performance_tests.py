@@ -1,0 +1,190 @@
+import requests
+import time
+import threading
+import os
+from datetime import datetime
+
+BASE_URL = "http://127.0.0.1:8000"
+TEST_RESULTS = []
+
+def log_result(name, endpoint, method, params, status_code, latency_ms, success=True, error=""):
+    TEST_RESULTS.append({
+        "name": name,
+        "endpoint": endpoint,
+        "method": method,
+        "status": "✅" if success else "❌",
+        "status_code": status_code,
+        "latency_ms": latency_ms,
+        "params": params,
+        "error": error
+    })
+
+def test_api(name, endpoint, method="GET", params=None, json=None):
+    url = f"{BASE_URL}{endpoint}"
+    start = time.time()
+    try:
+        if method == "GET":
+            resp = requests.get(url, params=params)
+        else:
+            resp = requests.post(url, params=params, json=json)
+        latency_ms = (time.time() - start) * 1000
+        success = 200 <= resp.status_code < 300
+        log_result(name, endpoint, method, params, resp.status_code, round(latency_ms, 2), success, 
+                   resp.text[:100] if not success else "")
+        return resp
+    except Exception as e:
+        latency_ms = (time.time() - start) * 1000
+        log_result(name, endpoint, method, params, 0, round(latency_ms, 2), False, str(e)[:100])
+        return None
+
+def concurrent_test(endpoint, method="GET", params=None, json=None, count=10):
+    results = []
+    def worker():
+        url = f"{BASE_URL}{endpoint}"
+        s = time.time()
+        try:
+            if method == "GET":
+                requests.get(url, params=params)
+            else:
+                requests.post(url, params=params, json=json)
+            results.append(time.time() - s)
+        except:
+            results.append(0)
+    threads = [threading.Thread(target=worker) for _ in range(count)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    valid = [r for r in results if r > 0]
+    if valid:
+        avg_ms = sum(valid) / len(valid) * 1000
+        max_ms = max(valid) * 1000
+        min_ms = min(valid) * 1000
+        return round(min_ms, 2), round(avg_ms, 2), round(max_ms, 2)
+    return None, None, None
+
+def run_all_tests():
+    print("=" * 80)
+    print("📊 人口与经济数据分析平台 - 全面性能测试")
+    print(f"测试时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print(f"测试地址: {BASE_URL}")
+    print("=" * 80 + "\n")
+
+    print("=" * 60)
+    print("第一部分: 人口数据API测试")
+    print("=" * 60)
+
+    test_api("获取地区列表", "/api/locations")
+    test_api("获取人口数据(World)", "/api/population", params={"location": "World"})
+    test_api("获取人口排名", "/api/ranking")
+    test_api("获取属性序列(World人口)", "/api/attribute-series", params={"location": "World", "attribute": "TPopulation1July"})
+    test_api("获取多指标(China)", "/api/indicators", params={"location": "China", "start_year": 2000, "end_year": 2023})
+    test_api("获取地球数据", "/api/globe-data")
+
+    print("\n" + "=" * 60)
+    print("第二部分: 机器学习预测API测试")
+    print("=" * 60)
+
+    test_api("获取可预测国家", "/api/countries")
+    test_api("训练模型(USA)", "/api/train", method="POST", params={"location": "USA", "train_start": 1960, "train_end": 2020})
+    test_api("人口预测(CHN)", "/api/predict", method="POST", json={"location": "CHN", "train_start": 1960, "train_end": 2020, "prediction_years": 10})
+    test_api("SHAP分析(CHN)", "/api/shap", params={"location": "CHN"})
+
+    print("\n" + "=" * 60)
+    print("第三部分: 经济数据API测试")
+    print("=" * 60)
+
+    test_api("获取经济国家列表", "/api/economy/countries")
+    test_api("获取经济指标列表", "/api/economy/indicators")
+    test_api("获取国家多指标(China)", "/api/economy/country-indicators", params={"country": "China", "start_year": 2000, "end_year": 2023})
+    test_api("获取经济趋势(China GDP)", "/api/economy/trend", params={"country": "China", "indicator": "GDP_current_USD"})
+    test_api("获取经济摘要(China GDP)", "/api/economy/summary", params={"country": "China", "indicator": "GDP_current_USD"})
+    test_api("经济预测(China GDP)", "/api/economy/forecast", params={"country": "China", "indicator": "GDP_current_USD", "steps": 5})
+
+    print("\n" + "=" * 60)
+    print("第四部分: 3D可视化API测试")
+    print("=" * 60)
+
+    test_api("获取3D数据", "/api/3d/data")
+
+    print("\n" + "=" * 60)
+    print("第五部分: 并发性能测试")
+    print("=" * 60)
+
+    min_ms, avg_ms, max_ms = concurrent_test("/api/locations", count=10)
+    if avg_ms:
+        print(f"并发10请求 /api/locations: 最小={min_ms}ms, 平均={avg_ms}ms, 最大={max_ms}ms")
+
+    min_ms, avg_ms, max_ms = concurrent_test("/api/attribute-series", params={"location": "World", "attribute": "TPopulation1July"}, count=10)
+    if avg_ms:
+        print(f"并发10请求 /api/attribute-series: 最小={min_ms}ms, 平均={avg_ms}ms, 最大={max_ms}ms")
+
+    min_ms, avg_ms, max_ms = concurrent_test("/api/economy/trend", params={"country": "China", "indicator": "GDP_current_USD"}, count=10)
+    if avg_ms:
+        print(f"并发10请求 /api/economy/trend: 最小={min_ms}ms, 平均={avg_ms}ms, 最大={max_ms}ms")
+
+    print("\n" + "=" * 60)
+    print("第六部分: 模型训练性能测试")
+    print("=" * 60)
+
+    cache_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_cache", "JPN.pkl")
+    if os.path.exists(cache_path):
+        os.remove(cache_path)
+        print("已清除JPN模型缓存")
+    
+    start = time.time()
+    resp = requests.post(f"{BASE_URL}/api/train", params={"location": "JPN", "train_start": 1960, "train_end": 2020})
+    train_time = (time.time() - start) * 1000
+    print(f"首次训练JPN模型: {round(train_time, 2)}ms (状态码: {resp.status_code})")
+
+    start = time.time()
+    resp = requests.post(f"{BASE_URL}/api/train", params={"location": "JPN", "train_start": 1960, "train_end": 2020})
+    train_time_cached = (time.time() - start) * 1000
+    print(f"缓存后训练JPN模型: {round(train_time_cached, 2)}ms (状态码: {resp.status_code})")
+
+    print("\n" + "=" * 60)
+    print("第七部分: 数据加载性能测试")
+    print("=" * 60)
+
+    import sys
+    # scripts/ -> backend/ so the `app` package is importable
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+    start = time.time()
+    from app.services.predict.data_loader import load_population_data
+    df_pop = load_population_data()
+    load_time = (time.time() - start) * 1000
+    print(f"加载人口数据: {round(load_time, 2)}ms, 行数: {len(df_pop)}, 国家数: {df_pop['iso_code'].nunique()}")
+
+    start = time.time()
+    from app.services.economy.data_loader import load_economy_data
+    df_econ = load_economy_data()
+    load_time = (time.time() - start) * 1000
+    print(f"加载经济数据: {round(load_time, 2)}ms, 行数: {len(df_econ)}")
+
+    print("\n" + "=" * 80)
+    print("📈 测试结果汇总")
+    print("=" * 80)
+
+    print(f"\n{'序号':<4} {'名称':<30} {'端点':<40} {'状态':<6} {'耗时(ms)':<10}")
+    print("-" * 100)
+    for i, res in enumerate(TEST_RESULTS, 1):
+        print(f"{i:<4} {res['name']:<30} {res['endpoint']:<40} {res['status']:<6} {res['latency_ms']:<10}")
+
+    success_count = sum(1 for r in TEST_RESULTS if r["status_code"] != 0)
+    fail_count = len(TEST_RESULTS) - success_count
+    avg_latency = sum(r["latency_ms"] for r in TEST_RESULTS) / len(TEST_RESULTS)
+
+    print("\n" + "=" * 80)
+    print(f"测试统计: 总计 {len(TEST_RESULTS)} 项, 成功 {success_count} 项, 失败 {fail_count} 项")
+    print(f"平均响应时间: {round(avg_latency, 2)}ms")
+    print("=" * 80)
+
+    if fail_count > 0:
+        print("\n❌ 失败的测试项:")
+        for res in TEST_RESULTS:
+            if res["status_code"] == 0 or res["status_code"] >= 400:
+                print(f"  - {res['name']} ({res['endpoint']}): {res['status_code']} - {res['error']}")
+
+if __name__ == "__main__":
+    run_all_tests()

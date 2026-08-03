@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>🌍 人口趋势洞察 · 重点国家专题</title>
+
+  <!-- 字体 -->
+  <link rel="stylesheet" href="node_modules/@fontsource/inter/300.css">
+  <link rel="stylesheet" href="node_modules/@fontsource/inter/400.css">
+  <link rel="stylesheet" href="node_modules/@fontsource/inter/500.css">
+  <link rel="stylesheet" href="node_modules/@fontsource/inter/600.css">
+  <link rel="stylesheet" href="node_modules/@fontsource/inter/700.css">
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="node_modules/@fortawesome/fontawesome-free/css/all.min.css">
+
+  <!-- 项目样式 -->
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- 脚本库 -->
+  <script src="js/lib/plotly.js"></script>
+  <script src="js/lib/axios.min.js"></script>
+  <script src="js/lib/globe.gl.min.js"></script>
+</head>
+<body>
+<div class="dashboard">
+  <div class="hero">
+    <div class="title-row">
+      <h1><i class="fas fa-chart-line"></i> 人口变迁 · 关键国追踪</h1>
+      <div class="badge-data"><i class="fas fa-database"></i> 联合国WPP中值预测 · 基准2026</div>
+    </div>
+    <div class="sub">
+      聚焦五常 · 人口激增 / 锐减国家 | 双国家对比 | 快速排行 | 多指标表格
+    </div>
+  </div>
+
+  <!-- 重点国家分组 -->
+  <div class="spotlight-wrapper" id="spotlightGroupsContainer"></div>
+
+  <!-- 控制栏：单国选择 -->
+  <div class="control-bar">
+    <div class="select-pill">
+      <i class="fas fa-globe-asia"></i>
+      <select id="regionSelect"></select>
+    </div>
+    <div style="font-size: 0.8rem; color: #4f7ea3;"><i class="fas fa-chart-line"></i> 折线自动标记峰/谷年份</div>
+  </div>
+
+  <!-- 对比栏 -->
+  <div class="compare-bar">
+    <div class="select-pill">
+      <i class="fas fa-chart-line"></i>
+      <select id="countryA"><option value="">选择国家 A</option></select>
+    </div>
+    <span style="font-weight: 600;">VS</span>
+    <div class="select-pill">
+      <i class="fas fa-chart-line"></i>
+      <select id="countryB"><option value="">选择国家 B</option></select>
+    </div>
+    <button id="compareBtn" class="compare-btn">📊 对比</button>
+    <button id="resetSingleBtn" class="reset-btn">📍 单国模式</button>
+  </div>
+
+  <!-- 快速排行榜 -->
+  <div class="ranking-bar">
+    <span><i class="fas fa-chart-simple"></i> 快速查看（基于2026年）：</span>
+    <div id="quickRankingButtons" class="quick-buttons"></div>
+  </div>
+
+  <!-- 多维度指标查询面板 -->
+  <div class="indicators-panel">
+    <div class="panel-title"><i class="fas fa-table"></i> 多维度指标查询</div>
+    <div class="indicators-controls">
+      <div class="select-pill">
+        <i class="fas fa-flag"></i>
+        <select id="indicatorCountry"><option value="">请选择国家</option></select>
+      </div>
+      <div class="year-range">
+        <label>从</label>
+        <input type="number" id="startYear" min="1950" max="2100" value="1950">
+        <label>到</label>
+        <input type="number" id="endYear" min="1950" max="2100" value="2100">
+      </div>
+      <button id="queryIndicatorsBtn" class="compare-btn">🔍 查询指标</button>
+    </div>
+    <div id="indicatorsTableContainer" class="table-container"></div>
+  </div>
+
+  <!-- 图表区域 -->
+  <div class="chart-container">
+    <div id="chart"></div>
+  </div>
+
+  <!-- 三维地球 -->
+  <div class="chart-card globe-section">
+    <h2>🌐 重点国家人口总览（2026年）</h2>
+    <div id="globe-container"></div>
+    <div class="globe-legend"></div>
+  </div>
+
+  <footer>
+    🌐 人口单位：人 | 交互图表由 Plotly 驱动 | 峰谷基于局部极值检测 | 地球颜色点代表人口规模
+  </footer>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/globe.js?v=2"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

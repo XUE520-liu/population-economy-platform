@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>🔮 人口数据预测 · 全球 & 多地区</title>
+  <!-- 本地字体（系统默认） -->
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+      background: linear-gradient(145deg, #f0f4ff 0%, #e6ecf8 100%);
+      min-height: 100vh;
+      padding: 2rem;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      max-width: 1200px;
+      width: 100%;
+      background: white;
+      border-radius: 2rem;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.08);
+      padding: 2.5rem;
+    }
+    h1 {
+      color: #1e3a5f;
+      margin-bottom: 0.2rem;
+      font-size: 2rem;
+    }
+    .subtitle {
+      color: #5a6b7f;
+      margin-bottom: 2rem;
+      font-size: 0.95rem;
+    }
+    .card {
+      background: #f8faff;
+      border-radius: 1.2rem;
+      padding: 1.8rem;
+      margin-bottom: 1.8rem;
+      border: 1px solid #e1e8f0;
+    }
+    .card h2 {
+      margin-bottom: 1rem;
+      color: #1e3a5f;
+      font-size: 1.3rem;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.2rem;
+      align-items: flex-end;
+      margin-bottom: 1.5rem;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    label {
+      font-weight: 500;
+      color: #2c3e50;
+    }
+    select, input[type="number"] {
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      border: 1px solid #ccd5e0;
+      font-family: inherit;
+      background: white;
+    }
+    button {
+      padding: 0.6rem 1.6rem;
+      background: #1e5d7a;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    button:hover { background: #164a63; }
+    button:disabled { background: #a0bcc9; cursor: not-allowed; }
+    .result-section {
+      margin-top: 1.5rem;
+    }
+    .loading {
+      text-align: center;
+      padding: 2rem;
+      color: #7a8b9e;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.8rem;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 0.6rem 1rem;
+      text-align: center;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    th {
+      background: #eef2f7;
+      font-weight: 600;
+      color: #1e3a5f;
+    }
+    .factor-badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 1rem;
+      font-size: 0.8rem;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    footer {
+      text-align: center;
+      margin-top: 2rem;
+      color: #8b9aad;
+      font-size: 0.85rem;
+    }
+    .note {
+      font-size: 0.8rem;
+      color: #6b7b8f;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🔮 人口数据预测</h1>
+  <p class="subtitle">基于联合国 WPP 中值方案 · 趋势拟合 · 出生率/死亡率/预期寿命整合</p>
+
+  <!-- ===== 卡片1：全球人口预测 ===== -->
+  <div class="card">
+    <h2>🌍 全球人口总数预测</h2>
+    <div class="controls">
+      <button id="predictGlobalBtn">
+        <span>📊</span> 开始全球预测
+      </button>
+      <span class="note">使用 1950–2020 年数据进行趋势拟合，预测至 2050 年</span>
+    </div>
+    <div id="globalResult" class="result-section">
+      <!-- 动态填充图表、表格、校验信息 -->
+    </div>
+  </div>
+
+  <!-- ===== 卡片2：多地区人口预测 ===== -->
+  <div class="card">
+    <h2>🏳️ 多地区人口预测</h2>
+    <div class="controls">
+      <div class="control-group">
+        <label>选择国家</label>
+        <select id="countryMultiSelect" multiple size="5" style="height:auto; min-width:180px;">
+          <!-- 动态填充 -->
+        </select>
+        <span class="note">按住 Ctrl 可多选</span>
+      </div>
+      <div class="control-group">
+        <label>预测年数</label>
+        <input type="number" id="forecastYears" value="30" min="5" max="100" step="5">
+      </div>
+      <button id="predictMultiBtn">
+        <span>📈</span> 预测选中地区
+      </button>
+    </div>
+    <div id="multiResult" class="result-section">
+      <!-- 动态填充 -->
+    </div>
+  </div>
+
+  <footer>
+    🌐 数据来源：联合国 World Population Prospects 2022 · 预测方法：二次多项式拟合 / 指数趋势外推（仅作示意性参考）
+  </footer>
+</div>
+
+<!-- 本地库文件 -->
+<script src="js/lib/axios.min.js"></script>
+<script src="js/lib/plotly.js"></script>
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/prediction.js"></script>
+</body>
+</html>

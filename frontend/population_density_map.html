@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>五常国家人口密度 - 高德地图版</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+        .country-buttons {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(8px);
+            padding: 12px 20px;
+            border-radius: 12px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        button {
+            background: #2c3e50;
+            border: none;
+            color: white;
+            padding: 8px 18px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        button:hover { background: #e74c3c; transform: scale(1.02); }
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(4px);
+            padding: 10px 16px;
+            border-radius: 12px;
+            color: white;
+            font-family: monospace;
+            font-size: 12px;
+            z-index: 1000;
+            border-left: 3px solid #f39c12;
+        }
+        .legend-color-bar {
+            width: 220px;
+            height: 18px;
+            background: linear-gradient(to right, #440154, #3b528b, #21908c, #5dc962, #fde725);
+            margin: 8px 0;
+            border-radius: 4px;
+        }
+        .legend-labels {
+            display: flex;
+            justify-content: space-between;
+            width: 220px;
+        }
+        .status {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: #aaa;
+            font-size: 12px;
+            z-index: 1000;
+            background: rgba(0,0,0,0.5);
+            padding: 4px 10px;
+            border-radius: 4px;
+        }
+        @media (max-width: 640px) {
+            .country-buttons { top: 10px; right: 10px; padding: 8px 12px; gap: 6px; }
+            button { padding: 5px 12px; font-size: 12px; }
+            .legend { bottom: 10px; left: 10px; padding: 6px 12px; }
+            .legend-color-bar { width: 160px; }
+            .legend-labels { width: 160px; font-size: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="country-buttons">
+        <button onclick="switchCountry('china')">🇨🇳 中国</button>
+        <button onclick="switchCountry('usa')">🇺🇸 美国</button>
+        <button onclick="switchCountry('russia')">🇷🇺 俄罗斯</button>
+        <button onclick="switchCountry('uk')">🇬🇧 英国</button>
+        <button onclick="switchCountry('france')">🇫🇷 法国</button>
+    </div>
+    <div class="legend">
+        📊 人口密度（人/km²）<br>
+        <div class="legend-color-bar"></div>
+        <div class="legend-labels">
+            <span>0</span><span>100</span><span>500</span><span>1000+</span>
+        </div>
+        <div style="margin-top: 6px; font-size: 10px; opacity:0.7;">数据源: WorldPop 2020 1km</div>
+    </div>
+    <div class="status" id="status">⏳ 加载中...</div>
+
+    <!-- 1. 配置安全密钥（必须在API脚本之前） -->
+    <script>
+        window._AMapSecurityConfig = {
+            securityJsCode: 'e72f9df3a4de8778fe28cc2b62027d43'
+        };
+        console.log('✅ 安全密钥已配置');
+    </script>
+
+    <!-- 2. 加载高德地图 JS API 2.0（使用你提供的Key） -->
+    <script src="https://webapi.amap.com/maps?v=2.0&key=43f4efab479a3fe81523bb67265b235e&plugin=AMap.TileLayer"></script>
+    <script src="js/config.js"></script>
+
+    <script>
+        // ---------- 全局变量 ----------
+        let map = null;
+        let currentLayer = null;          // 当前人口图层
+        let isMapReady = false;
+
+        // 国家视图配置（中心经纬度 + 缩放）
+        const views = {
+            china:   { center: [116.397428, 39.90923], zoom: 5 },
+            usa:     { center: [-95.712891, 37.09024], zoom: 4 },
+            russia:  { center: [105.318756, 61.52401], zoom: 3 },
+            uk:      { center: [-3.435973, 55.378051], zoom: 6 },
+            france:  { center: [2.213749, 46.227638], zoom: 6 }
+        };
+
+        // ---------- 核心函数 ----------
+        function initMap() {
+            if (typeof AMap === 'undefined') {
+                document.getElementById('status').innerHTML = '❌ AMap 未加载，请检查网络或Key';
+                console.error('AMap is undefined');
+                return;
+            }
+            console.log('AMap 版本:', AMap.version);
+            document.getElementById('status').innerHTML = '✅ 地图加载中...';
+
+            const defaultView = views.china;
+            map = new AMap.Map('map', {
+                center: defaultView.center,
+                zoom: defaultView.zoom,
+                viewMode: '2D',
+                resizeEnable: true,
+                mapStyle: 'amap://styles/whitesmoke',   // 浅色底图
+                features: ['bg', 'road', 'building', 'point']
+            });
+
+            map.on('complete', function() {
+                isMapReady = true;
+                document.getElementById('status').innerHTML = '✅ 地图已就绪';
+                // 首次加载中国人口图层
+                addPopulationLayer('china');
+            });
+
+            map.on('error', function(e) {
+                document.getElementById('status').innerHTML = '❌ 地图错误: ' + (e.message || '未知');
+                console.error('地图错误:', e);
+            });
+        }
+
+        // 添加人口密度图层（高德自定义瓦片）
+        function addPopulationLayer(country) {
+            if (!isMapReady || !map) {
+                console.warn('地图未就绪，稍后重试');
+                return;
+            }
+
+            // 移除旧图层（确保新图层覆盖旧图层）
+            if (currentLayer) {
+                map.removeLayer(currentLayer);
+                currentLayer = null;
+                console.log('已移除旧图层');
+            }
+
+            // 构建瓦片URL模板（限制最大缩放为7，避免请求过多）
+            const urlTemplate = getTileUrl('{z}', '{x}', '{y}', country);
+            console.log(`🔍 加载 ${country} 人口图层，模板:`, urlTemplate);
+
+            const tileLayer = new AMap.TileLayer({
+                getTileUrl: function(x, y, z) {
+                    // 限制缩放级别，超出范围返回空字符串（不加载）
+                    if (z > 7) return '';
+                    return urlTemplate.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+                },
+                opacity: 0.8,
+                zIndex: 10,
+                tileSize: 256,
+                cacheSize: 200
+            });
+
+            map.addLayer(tileLayer);
+            currentLayer = tileLayer;
+            document.getElementById('status').innerHTML = `✅ 当前显示: ${country}`;
+            console.log(`✅ 已添加 ${country} 人口图层`);
+
+            // 强制重绘
+            map.render();
+        }
+
+        // 切换国家：移动地图 + 更新人口图层
+        window.switchCountry = function(country) {
+            if (!isMapReady || !map) {
+                alert('地图尚未加载完成，请稍后');
+                return;
+            }
+            const view = views[country];
+            if (!view) {
+                console.warn('未知国家:', country);
+                return;
+            }
+
+            document.getElementById('status').innerHTML = `⏳ 切换到 ${country}...`;
+            // 移动地图中心
+            map.setCenter(view.center);
+            map.setZoom(view.zoom);
+            // 延迟一小段时间，等待地图移动完成再加载图层（避免卡顿）
+            setTimeout(function() {
+                addPopulationLayer(country);
+            }, 200);
+        };
+
+        // ---------- 启动流程（确保AMap加载完成） ----------
+        function waitForAMap(callback, retries) {
+            retries = retries || 30;
+            if (typeof AMap !== 'undefined') {
+                callback();
+                return;
+            }
+            if (retries === 0) {
+                document.getElementById('status').innerHTML = '❌ 高德API加载超时，请检查网络';
+                console.error('高德API加载超时');
+                return;
+            }
+            console.log(`等待AMap加载... 剩余重试 ${retries}`);
+            setTimeout(function() {
+                waitForAMap(callback, retries - 1);
+            }, 500);
+        }
+
+        // 页面加载完成后等待 AMap
+        window.onload = function() {
+            waitForAMap(initMap);
+        };
+
+        // 如果页面加载完成时 AMap 已经加载，直接初始化
+        if (document.readyState === 'complete') {
+            waitForAMap(initMap);
+        }
+    </script>
+</body>
+</html>

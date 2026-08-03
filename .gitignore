@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# Population & Economic Data Analysis Platform — .gitignore
+# ---------------------------------------------------------------------------
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# --- Node / frontend tooling ---
+frontend/node_modules/
+frontend/package-lock.json
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- Large / regenerable data assets ---
+# Core population & economy CSVs ARE tracked (population_medium.csv, economy*.csv,
+# three_d.json) so the platform runs after clone. The files below are either too
+# large for version control or fully regenerable and are excluded.
+# 118 MB auxiliary variant, currently unused:
+backend/data/population_other.csv
+# ~270 MB COG rasters — see README to obtain:
+backend/data/population_map/*.tif
+# Trained ML models — regenerated via POST /api/train (keep dir via .gitkeep):
+backend/model_cache/*
+!backend/model_cache/.gitkeep
+# Generated forecast artifacts (keep dir via .gitkeep):
+backend/outputs/*
+!backend/outputs/.gitkeep
+# Generated performance-test reports (keep dir via .gitkeep):
+backend/test_results/*
+!backend/test_results/.gitkeep
+
+# --- Logs & runtime ---
+*.log
+*.err
+server.log*
+
+# --- Environment / secrets ---
+.env
+.env.local
+.env.*.local
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Keep placeholder files for empty tracked directories ---
+!**/.gitkeep

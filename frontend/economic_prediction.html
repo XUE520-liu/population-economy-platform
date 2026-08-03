@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>经济指标预测</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="population_prediction.html">人口预测</a>
+        <a href="economic_prediction.html" class="active">经济预测</a>
+    </nav>
+
+    <h1>💰 经济指标与人口关联分析</h1>
+
+    <div class="control-panel">
+        <div class="control-group">
+            <label>国家：</label>
+            <select id="econLocationSelect">
+                <option value="">-- 加载中 --</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>起始年：</label>
+            <input type="number" id="econStartYear" value="2000" min="1960" max="2023">
+        </div>
+        <div class="control-group">
+            <label>截止年：</label>
+            <input type="number" id="econEndYear" value="2023" min="1961" max="2023">
+        </div>
+        <div class="control-group">
+            <button id="econQueryBtn" class="btn-primary">📋 查询指标</button>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="card" id="chartEconOverview">
+            <div class="card-header">📈 经济指标趋势</div>
+            <div class="card-body" id="plotEconOverview"></div>
+        </div>
+        <div class="card" id="chartEconDetail">
+            <div class="card-header">📊 详细指标面板</div>
+            <div class="card-body" id="econDetailContent">
+                <p class="placeholder">选择国家查询指标数据</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 本地库文件 -->
+    <script src="js/lib/axios.min.js"></script>
+<script src="js/lib/plotly.js"></script>
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/economic_prediction.js"></script>
+</body>
+</html>
