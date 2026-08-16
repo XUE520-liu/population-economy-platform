@@ -1,6 +1,6 @@
 import pandas as pd
 import pycountry
-from .config import POPULATION_FILE, ECONOMY_FILE
+from .config import POPULATION_FILE, ECONOMY_FILE, POPULATION_SCALE
 
 def _get_iso3(name):
     try:
@@ -21,7 +21,9 @@ def load_population_data():
         'LExMale': 'life_expectancy_male',
         'LExFemale': 'life_expectancy_female',
     })
-    df['population'] = df['population'] * 1000
+    # 源 CSV 人口单位为千人，统一乘以 POPULATION_SCALE 转为“人”，
+    # 与 routers/population.py、routers/three_d.py 等保持一致。
+    df['population'] = df['population'] * POPULATION_SCALE
     df['iso_code'] = df['country_name'].apply(_get_iso3)
     df = df.dropna(subset=['iso_code'])
 

@@ -122,6 +122,42 @@ INDICATOR_UNITS = {
 }
 
 # --------------------------------------------------------------------------- #
+# Auth / JWT settings
+# --------------------------------------------------------------------------- #
+# Load secrets from a local .env (gitignored) if present, so real credentials
+# never live in source. Falls back to plain env vars if python-dotenv is absent.
+try:
+    from dotenv import load_dotenv as _load_dotenv
+    _load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
+except ImportError:
+    pass
+
+import secrets as _secrets
+
+JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "CHANGE-ME-set-via-env-or-.env")
+JWT_ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 30        # access token 30 分钟
+REFRESH_TOKEN_EXPIRE_DAYS = 7           # refresh token 7 天
+CAPTCHA_EXPIRE_MINUTES = 5              # 验证码 5 分钟有效
+CAPTCHA_SEND_INTERVAL_SECONDS = 60      # 同一邮箱 60 秒内只能发一次
+LOGIN_MAX_FAILURES = 5                  # 连续失败 5 次锁定
+LOGIN_LOCK_MINUTES = 15                 # 锁定 15 分钟
+RATE_LIMIT_MAX = 10                     # IP 限流：每分钟最多 10 次
+RATE_LIMIT_WINDOW = 60                  # IP 限流窗口 60 秒
+
+# SMTP settings — configure with your own email credentials
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.qq.com")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
+SMTP_USER = os.environ.get("SMTP_USER", "")             # set in .env
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")      # set in .env
+SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "true").lower() == "true"
+
+# Pre-seeded admin account (created on first init_db)
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@example.com")    # set in .env
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "change-me")      # set in .env
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "管理员")
+
+# --------------------------------------------------------------------------- #
 # Server
 # --------------------------------------------------------------------------- #
 HOST = "0.0.0.0"

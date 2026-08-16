@@ -15,6 +15,15 @@ const API = {
         SHAP: '/api/shap',
         COUNTRIES: '/api/countries'
     },
+    USER_PREDICT: {
+        BASE: '/api/user-predict',
+        LOCATIONS: '/api/user-predict/locations',
+        TARGETS: '/api/user-predict/targets',
+        INDICATORS: '/api/user-predict/indicators',
+        TRAIN: '/api/user-predict/train',
+        FORECAST: '/api/user-predict/forecast',
+        SENSITIVITY: '/api/user-predict/sensitivity'
+    },
     ECONOMY: {
         BASE: '/api/economy',
         COUNTRIES: '/api/countries',
@@ -28,6 +37,62 @@ const API = {
     },
     THREE_D: {
         DATA: '/api/3d/data'
+    },
+    AUTH: {
+        LOGIN: '/api/v1/auth/login',
+        REGISTER: '/api/v1/auth/register',
+        CAPTCHA_REGISTER: '/api/v1/auth/register/captcha',
+        RESET_PASSWORD_CAPTCHA: '/api/v1/auth/reset-password/captcha',
+        RESET_PASSWORD: '/api/v1/auth/reset-password',
+        UPGRADE_ADMIN: '/api/v1/auth/upgrade-admin',
+        REFRESH_TOKEN: '/api/v1/auth/token/refresh',
+        LOGOUT: '/api/v1/auth/logout',
+        ME: '/api/v1/auth/me'
+    },
+    ADMIN: {
+        USER_LIST: '/api/v1/admin/user/list',
+        USER_CREDIT: '/api/v1/admin/user/credit',
+        USER_STATUS: '/api/v1/admin/user/status'
+    },
+    COMMUNITY: {
+        POSTS: '/api/v1/community/posts',
+        POST: (id) => `/api/v1/community/posts/${id}`,
+        POST_COMMENTS: (postId) => `/api/v1/community/comments/${postId}`,
+        CREATE_COMMENT: '/api/v1/community/comments',
+        LIKE: '/api/v1/community/like',
+        BOOKMARK: '/api/v1/community/bookmark',
+        MY_BOOKMARKS: '/api/v1/community/bookmarks',
+        REPORT: '/api/v1/community/reports',
+        JURY_VOTE: (reportId) => `/api/v1/community/reports/${reportId}/vote`,
+        NOTIFICATIONS: '/api/v1/community/notifications',
+        NOTIFICATION_READ: (id) => `/api/v1/community/notifications/${id}/read`,
+        NOTIFICATION_READ_ALL: '/api/v1/community/notifications/read-all',
+        MY_PROFILE: '/api/v1/community/users/me',
+        MY_REPUTATION_LOG: '/api/v1/community/users/me/reputation-log',
+        MY_BLOCKED: '/api/v1/community/users/me/blocked',
+        BLOCK_USER: '/api/v1/community/users/block',
+        MY_POSTS: '/api/v1/community/posts/my',
+        UPLOAD_IMAGE: '/api/v1/community/upload-image',
+        JURY_APPLY: '/api/v1/community/jury/apply',
+        JURY_MY_APPLICATION: '/api/v1/community/jury/applications/me',
+    },
+    ADMIN_COMMUNITY: {
+        REPORTS: '/api/v1/admin/community/reports',
+        REPORT: (id) => `/api/v1/admin/community/reports/${id}`,
+        RESOLVE_REPORT: (id) => `/api/v1/admin/community/reports/${id}/resolve`,
+        DELETE_POST: (id) => `/api/v1/admin/community/posts/${id}`,
+        UPDATE_POST_STATUS: (id) => `/api/v1/admin/community/posts/${id}/status`,
+        DELETE_COMMENT: (id) => `/api/v1/admin/community/comments/${id}`,
+        UPDATE_COMMENT_STATUS: (id) => `/api/v1/admin/community/comments/${id}/status`,
+        ADJUST_REPUTATION: (uid) => `/api/v1/admin/community/users/${uid}/reputation`,
+        TOGGLE_JURY: (uid) => `/api/v1/admin/community/users/${uid}/jury`,
+        BAN_USER: (uid) => `/api/v1/admin/community/users/${uid}/ban`,
+        CONFIGS: '/api/v1/admin/community/configs',
+        CONFIG: (key) => `/api/v1/admin/community/configs/${key}`,
+        AUDIT_LOGS: '/api/v1/admin/community/audit-logs',
+        AUTO_RECOVERY: '/api/v1/admin/community/reputation/auto-recovery',
+        JURY_APPLICATIONS: '/api/v1/admin/community/jury/applications',
+        JURY_APPLICATION_REVIEW: (id) => `/api/v1/admin/community/jury/applications/${id}/review`,
     }
 };
 

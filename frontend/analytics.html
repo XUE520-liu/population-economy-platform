@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📊 访问统计 · 人口与经济数据分析平台</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-void: #02040b;
+      --bg-card: rgba(10, 18, 30, 0.5);
+      --cyan: #05d5ff;
+      --magenta: #d946ef;
+      --gold: #fbbf24;
+      --green: #22c55e;
+      --red: #ef4444;
+      --text-main: #e2e8ff;
+      --text-dim: #8399c9;
+      --border-cyan: rgba(5, 213, 255, 0.18);
+      --glow-cyan: 0 0 18px rgba(5, 213, 255, 0.4);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-void);
+      min-height: 100vh;
+      padding: 28px 20px;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(5, 213, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(5, 213, 255, 0.07) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: gridMove 20s linear infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+    @keyframes gridMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 50px 50px; }
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0, 0, 0, 0.15) 2px, rgba(0, 0, 0, 0.15) 4px
+      );
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    .container { position: relative; z-index: 1; max-width: 1480px; margin: 0 auto; }
+
+    /* --- Hero --- */
+    .hero {
+      background: linear-gradient(105deg, rgba(5, 213, 255, 0.08) 0%, rgba(217, 70, 239, 0.08) 100%);
+      border-radius: 32px;
+      padding: 36px 40px 32px;
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      box-shadow: 0 0 60px -20px rgba(5, 213, 255, 0.3), inset 0 0 60px -30px rgba(5, 213, 255, 0.15);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      bottom: 0; left: 0;
+      width: 100%; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
+      animation: scanline 3s linear infinite;
+    }
+    @keyframes scanline { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+    .hero-title {
+      font-size: 2.1rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--magenta) 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      filter: drop-shadow(0 0 16px rgba(5, 213, 255, 0.45));
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+    }
+    .hero-title i { background: none; color: var(--cyan); font-size: 2.2rem; filter: drop-shadow(0 0 10px var(--cyan)); }
+    .hero-sub { color: var(--text-dim); font-size: 0.95rem; max-width: 720px; }
+    .hero-sub strong { color: #fff; }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .hero-top .right { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: var(--green);
+      border-radius: 40px;
+      padding: 8px 18px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .status-pill .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: pulse-dot 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.25); } }
+    .btn {
+      border-radius: 40px;
+      padding: 9px 18px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(5, 213, 255, 0.06);
+      color: var(--cyan);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: all 0.25s;
+      text-decoration: none;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .btn:hover { background: rgba(5, 213, 255, 0.15); box-shadow: 0 0 20px rgba(5, 213, 255, 0.35); }
+    .btn.primary { border-color: var(--magenta); color: var(--magenta); background: rgba(217, 70, 239, 0.08); }
+    .btn.primary:hover { background: rgba(217, 70, 239, 0.18); box-shadow: 0 0 20px rgba(217, 70, 239, 0.4); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* --- KPI cards --- */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+    .kpi {
+      background: rgba(8, 16, 30, 0.6);
+      backdrop-filter: blur(20px) saturate(200%);
+      border-radius: 22px;
+      padding: 22px 22px 20px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      box-shadow: 0 15px 40px -10px rgba(0, 0, 0, 0.9), inset 0 0 40px -15px rgba(5, 213, 255, 0.1);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi::before {
+      content: "";
+      position: absolute;
+      top: 0; right: -80px;
+      width: 160px; height: 160px;
+      background: radial-gradient(circle, rgba(5, 213, 255, 0.18) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .kpi.magenta::before { background: radial-gradient(circle, rgba(217, 70, 239, 0.2) 0%, transparent 70%); }
+    .kpi.gold::before { background: radial-gradient(circle, rgba(251, 191, 36, 0.2) 0%, transparent 70%); }
+    .kpi.green::before { background: radial-gradient(circle, rgba(34, 197, 94, 0.2) 0%, transparent 70%); }
+
+    .kpi-label {
+      display: flex; align-items: center; gap: 8px;
+      color: var(--text-dim);
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .kpi-label i { color: var(--cyan); }
+    .kpi.magenta .kpi-label i { color: var(--magenta); }
+    .kpi.gold .kpi-label i { color: var(--gold); }
+    .kpi.green .kpi-label i { color: var(--green); }
+    .kpi-value {
+      font-size: 2.2rem;
+      font-weight: 800;
+      line-height: 1.1;
+      color: #fff;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+      text-shadow: 0 0 20px rgba(5, 213, 255, 0.25);
+    }
+    .kpi.magenta .kpi-value { text-shadow: 0 0 20px rgba(217, 70, 239, 0.25); }
+    .kpi.gold .kpi-value { text-shadow: 0 0 20px rgba(251, 191, 36, 0.25); color: #fff; }
+    .kpi.green .kpi-value { text-shadow: 0 0 20px rgba(34, 197, 94, 0.25); }
+    .kpi-sub { color: var(--text-dim); font-size: 0.78rem; }
+    .kpi-sub strong { color: var(--cyan); font-weight: 700; }
+    .kpi.magenta .kpi-sub strong { color: var(--magenta); }
+    .kpi.gold .kpi-sub strong { color: var(--gold); }
+    .kpi.green .kpi-sub strong { color: var(--green); }
+
+    /* --- Section title --- */
+    .section-title {
+      display: flex; align-items: center; gap: 12px;
+      margin: 0 0 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(5, 213, 255, 0.2);
+    }
+    .section-title i { color: var(--cyan); font-size: 1.25rem; filter: drop-shadow(0 0 8px var(--cyan)); }
+    .section-title h2 { font-size: 1.2rem; font-weight: 700; color: #fff; }
+    .section-title .tag {
+      margin-left: auto;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      background: rgba(5, 213, 255, 0.08);
+      padding: 5px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+    }
+
+    /* --- Panel (charts + side list) --- */
+    .panel {
+      background: rgba(8, 16, 30, 0.6);
+      backdrop-filter: blur(20px) saturate(200%);
+      border-radius: 24px;
+      padding: 26px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      box-shadow: 0 15px 40px -10px rgba(0, 0, 0, 0.9), inset 0 0 40px -15px rgba(5, 213, 255, 0.1);
+      margin-bottom: 24px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 980px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* Bars — CSS-only bar chart */
+    .bars { display: flex; flex-direction: column; gap: 11px; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 58px;
+      gap: 12px;
+      align-items: center;
+    }
+    .bar-row .bar-label {
+      color: var(--text-dim);
+      font-size: 0.8rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bar-row .bar-track {
+      position: relative;
+      height: 14px;
+      background: rgba(5, 213, 255, 0.06);
+      border: 1px solid rgba(5, 213, 255, 0.15);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .bar-row .bar-fill {
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      background: linear-gradient(90deg, var(--cyan), var(--magenta));
+      box-shadow: 0 0 14px rgba(5, 213, 255, 0.45);
+      border-radius: 10px;
+      transition: width 0.8s ease;
+    }
+    .bar-row .bar-count {
+      text-align: right;
+      font-size: 0.82rem;
+      color: #fff;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Recent log table */
+    .table-wrap { overflow-x: auto; }
+    table.log {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.85rem;
+    }
+    table.log th {
+      text-align: left;
+      padding: 12px 14px;
+      color: var(--text-dim);
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(5, 213, 255, 0.2);
+      background: rgba(5, 213, 255, 0.04);
+      white-space: nowrap;
+    }
+    table.log td {
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(5, 213, 255, 0.06);
+      vertical-align: middle;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    table.log tr:hover td { background: rgba(5, 213, 255, 0.05); }
+    table.log .method {
+      display: inline-block;
+      min-width: 54px;
+      text-align: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    .m-get { background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.3); }
+    .m-post { background: rgba(251, 191, 36, 0.15); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.3); }
+    .m-put { background: rgba(59, 130, 246, 0.15); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
+    .m-delete { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .m-other { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    .status {
+      display: inline-block;
+      min-width: 46px;
+      text-align: center;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.76rem;
+    }
+    .s-2xx { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+    .s-3xx { background: rgba(59, 130, 246, 0.15); color: #93c5fd; }
+    .s-4xx { background: rgba(251, 191, 36, 0.15); color: #fcd34d; }
+    .s-5xx { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+
+    .ip { color: var(--cyan); font-family: ui-monospace, Consolas, Monaco, monospace; font-size: 0.8rem; }
+    .path { max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+    .path a { color: #fff; text-decoration: none; }
+    .path a:hover { color: var(--cyan); text-decoration: underline; }
+    .ua { color: var(--text-dim); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; }
+    .lat { color: var(--gold); font-weight: 600; }
+    .uid-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      background: rgba(217, 70, 239, 0.12);
+      border: 1px solid rgba(217, 70, 239, 0.3);
+      color: #e9d5ff;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    /* Time-series (bars) */
+    .ts-legend { display: flex; gap: 18px; margin-bottom: 12px; flex-wrap: wrap; }
+    .ts-legend span { color: var(--text-dim); font-size: 0.8rem; }
+    .ts-legend strong { color: #fff; margin-left: 5px; }
+    .ts-bars {
+      display: grid;
+      grid-template-columns: repeat(24, 1fr);
+      gap: 3px;
+      height: 140px;
+      align-items: end;
+    }
+    .ts-bars.days { grid-template-columns: repeat(7, 1fr); height: 160px; }
+    .ts-bar-wrap { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 6px; }
+    .ts-bar {
+      width: 100%;
+      background: linear-gradient(180deg, var(--cyan), rgba(5, 213, 255, 0.3));
+      box-shadow: 0 0 10px rgba(5, 213, 255, 0.35);
+      border-radius: 4px 4px 0 0;
+      min-height: 2px;
+      transition: height 0.8s ease;
+      position: relative;
+    }
+    .ts-bar-wrap:hover .ts-bar { filter: brightness(1.3); }
+    .ts-bar-label {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+    .ts-bar[data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.85);
+      color: #fff;
+      border: 1px solid var(--border-cyan);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .online-flash { animation: flash 1.4s ease-in-out infinite; color: var(--green); }
+    @keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    .empty {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.9rem;
+    }
+    .empty i { display: block; font-size: 2rem; margin-bottom: 12px; opacity: 0.5; }
+
+    .toast {
+      position: fixed;
+      top: 24px; right: 24px;
+      background: rgba(15, 23, 42, 0.95);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border-cyan);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      transform: translateX(120%);
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 999;
+      font-size: 0.9rem;
+      max-width: 360px;
+    }
+    .toast.show { transform: translateX(0); opacity: 1; }
+    .toast.error { border-color: rgba(239, 68, 68, 0.4); }
+    .toast.success { border-color: rgba(34, 197, 94, 0.4); }
+
+    /* --- Geo column --- */
+    .geo { color: var(--gold); font-size: 0.78rem; font-weight: 500; white-space: nowrap; }
+    .geo i { margin-right: 4px; opacity: 0.8; }
+    .geo.stranger { color: var(--magenta); font-weight: 700; }
+    .geo.stranger::before { content: '🆕 '; }
+
+    /* --- Top IP rows: ip + geo_text on two lines --- */
+    .bar-row .bar-label.geo-label {
+      display: flex; flex-direction: column; gap: 2px;
+      white-space: normal; overflow: visible;
+    }
+    .bar-row .bar-label.geo-label .ip-line {
+      color: var(--cyan); font-family: ui-monospace, Consolas, Monaco, monospace;
+      font-size: 0.78rem; font-weight: 600;
+    }
+    .bar-row .bar-label.geo-label .geo-line {
+      color: var(--gold); font-size: 0.72rem; opacity: 0.85;
+    }
+
+    /* --- Visitor alert stack (bottom-right, real-time push) --- */
+    .visitor-alerts {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      display: flex; flex-direction: column-reverse;
+      gap: 10px;
+      z-index: 1000;
+      pointer-events: none;
+      max-width: 380px;
+    }
+    .visitor-alert {
+      pointer-events: auto;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.97), rgba(30, 27, 75, 0.97));
+      color: #fff;
+      padding: 14px 16px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border-cyan);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7), 0 0 24px rgba(5, 213, 255, 0.25);
+      animation: alertSlideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      overflow: hidden;
+    }
+    .visitor-alert.stranger {
+      border-color: rgba(217, 70, 239, 0.5);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7), 0 0 28px rgba(217, 70, 239, 0.4);
+    }
+    .visitor-alert::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0;
+      width: 4px; height: 100%;
+      background: linear-gradient(180deg, var(--cyan), var(--magenta));
+    }
+    .visitor-alert.stranger::before {
+      background: linear-gradient(180deg, var(--magenta), var(--red));
+    }
+    .visitor-alert.removing { animation: alertSlideOut 0.3s ease forwards; }
+    @keyframes alertSlideIn {
+      from { transform: translateX(120%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes alertSlideOut {
+      from { transform: translateX(0); opacity: 1; }
+      to { transform: translateX(120%); opacity: 0; }
+    }
+    .visitor-alert .va-header {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.78rem; font-weight: 700;
+      color: var(--cyan); margin-bottom: 6px;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .visitor-alert.stranger .va-header { color: var(--magenta); }
+    .visitor-alert .va-header i { font-size: 0.95rem; }
+    .visitor-alert .va-close {
+      margin-left: auto; cursor: pointer; opacity: 0.5;
+      font-size: 0.85rem; transition: opacity 0.2s;
+    }
+    .visitor-alert .va-close:hover { opacity: 1; }
+    .visitor-alert .va-body { font-size: 0.85rem; line-height: 1.5; }
+    .visitor-alert .va-ip {
+      font-family: ui-monospace, Consolas, Monaco, monospace;
+      color: var(--cyan); font-weight: 700;
+    }
+    .visitor-alert .va-geo { color: var(--gold); font-size: 0.78rem; margin-top: 2px; }
+    .visitor-alert .va-path {
+      margin-top: 6px; color: var(--text-main);
+      background: rgba(5, 213, 255, 0.08);
+      padding: 3px 8px; border-radius: 6px;
+      font-size: 0.78rem; font-family: ui-monospace, Consolas, Monaco, monospace;
+      display: inline-block; max-width: 100%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .visitor-alert .va-time { color: var(--text-dim); font-size: 0.72rem; margin-top: 6px; }
+
+    /* --- WS status pill variants --- */
+    .status-pill.ws-connected { background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.35); color: var(--green); }
+    .status-pill.ws-connected .dot { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .status-pill.ws-reconnecting { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.35); color: var(--gold); }
+    .status-pill.ws-reconnecting .dot { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+    .status-pill.ws-disconnected { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.35); color: var(--red); }
+    .status-pill.ws-disconnected .dot { background: var(--red); box-shadow: 0 0 10px var(--red); animation: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <section class="hero">
+    <div class="hero-top">
+      <h1 class="hero-title"><i class="fas fa-chart-radar"></i> 访问统计 · Analytics</h1>
+      <div class="right">
+        <span class="status-pill" id="wsStatusPill"><span class="dot"></span><span id="liveText">连接中…</span></span>
+        <a class="btn" href="hub.html"><i class="fas fa-house"></i> 返回首页</a>
+        <button class="btn primary" id="refreshBtn"><i class="fas fa-arrows-rotate" id="refreshIcon"></i> 刷新数据</button>
+      </div>
+    </div>
+    <p class="hero-sub">
+      所有 HTTP 请求会被中间件自动记录并持久化到 <strong>data/access_log.db</strong>，
+      仅 <strong>管理员角色</strong> 可查看本页数据（IP、归属地、UA、请求路径、状态码、耗时、登录UID）。
+      通过 <strong>WebSocket</strong> 实时推送新访问事件，新访客首次访问时自动邮件告警。
+    </p>
+  </section>
+
+  <!-- KPI -->
+  <section class="kpi-grid" id="kpiGrid">
+    <div class="kpi cyan">
+      <div class="kpi-label"><i class="fas fa-eye"></i> 总访问量 PV</div>
+      <div class="kpi-value" id="kpiTotalPV">-</div>
+      <div class="kpi-sub">今日 <strong id="kpiTodayPV">-</strong> 次请求</div>
+    </div>
+    <div class="kpi magenta">
+      <div class="kpi-label"><i class="fas fa-users"></i> 总独立访客 UV</div>
+      <div class="kpi-value" id="kpiTotalUV">-</div>
+      <div class="kpi-sub">今日 <strong id="kpiTodayUV">-</strong> 个不同 IP</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label"><i class="fas fa-signal online-flash"></i> 当前在线</div>
+      <div class="kpi-value" id="kpiOnline">-</div>
+      <div class="kpi-sub">过去 5 分钟活跃的 <strong>唯一IP</strong></div>
+    </div>
+    <div class="kpi gold">
+      <div class="kpi-label"><i class="fas fa-clock"></i> 最近更新</div>
+      <div class="kpi-value" id="kpiUpdated" style="font-size:1.2rem; letter-spacing:0;">-</div>
+      <div class="kpi-sub"><strong>WebSocket</strong> 实时推送</div>
+    </div>
+  </section>
+
+  <!-- 7-day trend + 24h -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="section-title">
+        <i class="fas fa-calendar-week"></i>
+        <h2>近 7 天访问趋势 (PV)</h2>
+        <span class="tag">按日聚合</span>
+      </div>
+      <div class="ts-legend">
+        <span>总PV <strong id="sum7d">-</strong></span>
+      </div>
+      <div class="ts-bars days" id="ts7d">
+        <div class="empty"><i class="fas fa-spinner fa-spin"></i>加载中…</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="section-title">
+        <i class="fas fa-clock"></i>
+        <h2>今日 24 小时流量分布</h2>
+        <span class="tag">按小时聚合</span>
+      </div>
+      <div class="ts-legend">
+        <span>峰值 <strong id="peak24h">-</strong></span>
+      </div>
+      <div class="ts-bars" id="ts24h">
+        <div class="empty"><i class="fas fa-spinner fa-spin"></i>加载中…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top pages + Top IPs -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="section-title">
+        <i class="fas fa-ranking-star"></i>
+        <h2>热门页面 TOP 10</h2>
+        <span class="tag">按 PV 排序</span>
+      </div>
+      <div class="bars" id="topPages"><div class="empty"><i class="fas fa-spinner fa-spin"></i>加载中…</div></div>
+    </div>
+    <div class="panel">
+      <div class="section-title">
+        <i class="fas fa-network-wired"></i>
+        <h2>访客 IP TOP 10</h2>
+        <span class="tag">按访问次数</span>
+      </div>
+      <div class="bars" id="topIPs"><div class="empty"><i class="fas fa-spinner fa-spin"></i>加载中…</div></div>
+    </div>
+  </div>
+
+  <!-- Recent log -->
+  <div class="panel">
+    <div class="section-title">
+      <i class="fas fa-list-check"></i>
+      <h2>最近 100 条访问日志</h2>
+      <span class="tag" id="realtimeTag">WebSocket 实时</span>
+    </div>
+    <div class="table-wrap">
+      <table class="log" id="logTable">
+        <thead>
+          <tr>
+            <th>时间 (UTC)</th>
+            <th>方法</th>
+            <th>状态</th>
+            <th>路径</th>
+            <th>用户 IP</th>
+            <th>归属地</th>
+            <th>耗时</th>
+            <th>UID</th>
+            <th>UA 标识</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="9"><div class="empty"><i class="fas fa-spinner fa-spin"></i>加载中…</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Real-time visitor alert stack (bottom-right) -->
+<div class="visitor-alerts" id="visitorAlerts"></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  const AUTH_KEY = 'auth_token';
+  const REFRESH_KEY = 'auth_refresh_token';
+  const USER_KEY = 'auth_user';
+
+  const API_ANALYTICS = {
+    SUMMARY: '/api/v1/analytics/summary',
+    TOP_PAGES: '/api/v1/analytics/top-pages',
+    TOP_IPS: '/api/v1/analytics/top-ips',
+    RECENT: '/api/v1/analytics/recent',
+    REALTIME: '/api/v1/analytics/realtime',
+    ME: '/api/v1/auth/me',
+    WS: '/api/v1/analytics/ws',
+  };
+
+  let ws = null;
+  let wsReconnectTimer = null;
+  let wsReconnectAttempts = 0;
+  let lastRefreshAt = 0;
+  let currentUser = null;
+  let displayedLogIds = new Set();  // track which log rows are already rendered
+
+  // ============================================================
+  // Toast
+  // ============================================================
+  let toastTimer;
+  function showToast(msg, type = 'info') {
+    const t = document.getElementById('toast');
+    t.className = 'toast show ' + type;
+    t.textContent = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
+  }
+
+  // ============================================================
+  // Auth
+  // ============================================================
+  function getAuth() {
+    try {
+      const token = localStorage.getItem(AUTH_KEY);
+      const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+      if (!token) return null;
+      return { token, user };
+    } catch { return null; }
+  }
+
+  async function apiRequest(path, options = {}) {
+    const auth = getAuth();
+    const opts = {
+      method: options.method || 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(auth ? { 'Authorization': 'Bearer ' + auth.token } : {}),
+        ...(options.headers || {})
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    };
+    const res = await fetch(path, opts);
+    if (res.status === 401) {
+      localStorage.removeItem(AUTH_KEY);
+      localStorage.removeItem(REFRESH_KEY);
+      localStorage.removeItem(USER_KEY);
+      showToast('请先登录管理员账号再查看访问统计', 'error');
+      setTimeout(() => { location.href = 'login.html?redirect=' + encodeURIComponent(location.pathname); }, 900);
+      throw new Error('未登录');
+    }
+    if (res.status === 403) {
+      showToast('该页面仅允许管理员查看', 'error');
+      const tbody = document.querySelector('#logTable tbody');
+      tbody.innerHTML = `<tr><td colspan="9"><div class="empty"><i class="fas fa-lock"></i>权限不足：需要管理员角色 (role=1) 才能查看访问日志。</div></td></tr>`;
+      stopRealtime();
+      throw new Error('权限不足');
+    }
+    const result = await res.json();
+    if (!res.ok || (result.code && result.code >= 400)) {
+      let msg = result.msg || `请求失败(${res.status})`;
+      if (res.status === 422 && result.detail) {
+        const d = Array.isArray(result.detail) ? result.detail : [result.detail];
+        msg = d.map(x => x.msg || JSON.stringify(x)).join('; ');
+      }
+      const err = new Error(msg);
+      err.code = result.code || res.status;
+      throw err;
+    }
+    return result.data !== undefined ? result.data : result;
+  }
+
+  // ============================================================
+  // Rendering helpers
+  // ============================================================
+  function fmtTime(iso) {
+    try {
+      const d = new Date(iso);
+      return d.toLocaleString('zh-CN', { hour12: false });
+    } catch { return iso; }
+  }
+  function fmtNum(n) {
+    if (n == null || !isFinite(n)) return '0';
+    if (n >= 1e8) return (n / 1e8).toFixed(2) + '亿';
+    if (n >= 1e4) return (n / 1e4).toFixed(1) + '万';
+    return Number(n).toLocaleString('zh-CN');
+  }
+  function methodClass(m) {
+    switch ((m || '').toUpperCase()) {
+      case 'GET': return 'method m-get';
+      case 'POST': return 'method m-post';
+      case 'PUT': return 'method m-put';
+      case 'PATCH': return 'method m-put';
+      case 'DELETE': return 'method m-delete';
+      default: return 'method m-other';
+    }
+  }
+  function statusClass(code) {
+    const s = Number(code) || 0;
+    if (s >= 500) return 'status s-5xx';
+    if (s >= 400) return 'status s-4xx';
+    if (s >= 300) return 'status s-3xx';
+    return 'status s-2xx';
+  }
+
+  function renderKPIs(data) {
+    document.getElementById('kpiTotalPV').textContent = fmtNum(data.total_pv);
+    document.getElementById('kpiTotalUV').textContent = fmtNum(data.total_uv);
+    document.getElementById('kpiTodayPV').textContent = fmtNum(data.today_pv);
+    document.getElementById('kpiTodayUV').textContent = fmtNum(data.today_uv);
+    document.getElementById('kpiOnline').textContent = fmtNum(data.online_now);
+    document.getElementById('kpiUpdated').textContent = fmtTime(data.updated_at);
+  }
+
+  function renderBars(containerId, items, labelKey, countKey) {
+    const c = document.getElementById(containerId);
+    if (!items || items.length === 0) {
+      c.innerHTML = `<div class="empty"><i class="fas fa-inbox"></i>暂无数据</div>`;
+      return;
+    }
+    const max = Math.max(1, ...items.map(x => x[countKey] || 0));
+    c.innerHTML = items.map(it => {
+      const w = Math.max(2, Math.round((it[countKey] / max) * 100));
+      return `
+        <div class="bar-row">
+          <div class="bar-label" title="${it[labelKey] || ''}">${truncate(it[labelKey], 18)}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${w}%"></div></div>
+          <div class="bar-count">${fmtNum(it[countKey])}</div>
+        </div>`;
+    }).join('');
+  }
+
+  function truncate(s, n) {
+    s = String(s || '');
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  function renderTimeSeriesDays(data) {
+    const c = document.getElementById('ts7d');
+    if (!data || data.length === 0) {
+      c.innerHTML = `<div class="empty"><i class="fas fa-inbox"></i>暂无数据</div>`;
+      document.getElementById('sum7d').textContent = '0';
+      return;
+    }
+    const max = Math.max(1, ...data.map(x => x.pv || 0));
+    const sum = data.reduce((s, x) => s + (x.pv || 0), 0);
+    document.getElementById('sum7d').textContent = fmtNum(sum);
+    c.innerHTML = data.map(d => {
+      const h = Math.max(2, Math.round((d.pv / max) * 100));
+      const shortDate = d.date.slice(5).replace('-', '/');
+      return `
+        <div class="ts-bar-wrap">
+          <div class="ts-bar" style="height:${h}%" data-tip="${d.date} · ${fmtNum(d.pv)} PV"></div>
+          <div class="ts-bar-label">${shortDate}</div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderTimeSeriesHours(data) {
+    const c = document.getElementById('ts24h');
+    if (!data || data.length === 0) {
+      c.innerHTML = `<div class="empty"><i class="fas fa-inbox"></i>暂无数据</div>`;
+      document.getElementById('peak24h').textContent = '0';
+      return;
+    }
+    const max = Math.max(1, ...data.map(x => x.pv || 0));
+    const peakIdx = data.reduce((bi, x, i, a) => (x.pv > a[bi].pv ? i : bi), 0);
+    const peak = data[peakIdx];
+    document.getElementById('peak24h').textContent =
+      `${String(peak.hour).padStart(2,'0')}:00 · ${fmtNum(peak.pv)} PV`;
+    c.innerHTML = data.map(d => {
+      const h = Math.max(2, Math.round((d.pv / max) * 100));
+      return `
+        <div class="ts-bar-wrap">
+          <div class="ts-bar" style="height:${h}%" data-tip="${String(d.hour).padStart(2,'0')}:00 · ${fmtNum(d.pv)} PV"></div>
+          ${d.hour % 3 === 0 ? `<div class="ts-bar-label">${String(d.hour).padStart(2,'0')}</div>` : `<div class="ts-bar-label">&nbsp;</div>`}
+        </div>`;
+    }).join('');
+  }
+
+  function renderLog(rows) {
+    const tbody = document.querySelector('#logTable tbody');
+    if (!rows || rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9"><div class="empty"><i class="fas fa-inbox"></i>暂无访问记录</div></td></tr>`;
+      displayedLogIds.clear();
+      return;
+    }
+    displayedLogIds.clear();
+    rows.forEach(r => { if (r.id != null) displayedLogIds.add(r.id); });
+    tbody.innerHTML = rows.map(r => renderLogRow(r)).join('');
+  }
+
+  function renderLogRow(r) {
+    const geoText = r.geo_text || (r.geo ? (r.geo.country + ' ' + r.geo.city) : '') || '-';
+    const isStranger = r.is_first_seen === true;
+    const geoHtml = geoText && geoText !== '-'
+      ? `<span class="geo ${isStranger ? 'stranger' : ''}" title="${escapeHtml(geoText)}"><i class="fas fa-location-dot"></i>${truncate(geoText, 22)}</span>`
+      : `<span style="color:var(--text-dim)">-</span>`;
+    return `
+      <tr>
+        <td>${fmtTime(r.ts)}</td>
+        <td><span class="${methodClass(r.method)}">${(r.method || '?').toUpperCase()}</span></td>
+        <td><span class="${statusClass(r.status)}">${r.status || '-'}</span></td>
+        <td class="path"><a href="${r.path.startsWith('http') ? r.path : r.path}" target="_blank" rel="noreferrer">${truncate(r.path, 50)}</a></td>
+        <td><span class="ip">${r.ip || '-'}</span></td>
+        <td>${geoHtml}</td>
+        <td class="lat">${r.latency_ms ?? '-'} ms</td>
+        <td>${r.uid ? `<span class="uid-badge">#${r.uid}</span>` : `<span style="color:var(--text-dim)">匿名</span>`}</td>
+        <td class="ua" title="${escapeHtml(r.ua || '')}">${truncate(r.ua, 28) || '-'}</td>
+      </tr>`;
+  }
+
+  function prependLogRow(r) {
+    const tbody = document.querySelector('#logTable tbody');
+    if (r.id != null && displayedLogIds.has(r.id)) return;  // dedupe
+    if (r.id != null) displayedLogIds.add(r.id);
+    // Remove "empty" placeholder if present
+    const emptyRow = tbody.querySelector('tr .empty');
+    if (emptyRow) emptyRow.closest('tr').remove();
+    const tr = document.createElement('tr');
+    tr.innerHTML = renderLogRow(r);
+    tr.style.animation = 'flash 1.2s ease';
+    tbody.insertBefore(tr, tbody.firstChild);
+    // Cap at 100 rows
+    while (tbody.children.length > 100) {
+      tbody.removeChild(tbody.lastChild);
+    }
+  }
+
+  function renderTopIPs(items) {
+    const c = document.getElementById('topIPs');
+    if (!items || items.length === 0) {
+      c.innerHTML = `<div class="empty"><i class="fas fa-inbox"></i>暂无数据</div>`;
+      return;
+    }
+    const max = Math.max(1, ...items.map(x => x.pv || 0));
+    c.innerHTML = items.map(it => {
+      const w = Math.max(2, Math.round((it.pv / max) * 100));
+      const geoText = it.geo_text || '-';
+      return `
+        <div class="bar-row">
+          <div class="bar-label geo-label" title="${escapeHtml(it.ip + ' · ' + geoText)}">
+            <span class="ip-line">${escapeHtml(it.ip || '-')}</span>
+            <span class="geo-line">${escapeHtml(truncate(geoText, 24))}</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${w}%"></div></div>
+          <div class="bar-count">${fmtNum(it.pv)}</div>
+        </div>`;
+    }).join('');
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+  }
+
+  // ============================================================
+  // Data loaders
+  // ============================================================
+  async function loadAll(showSuccessToast = false) {
+    setRefreshing(true);
+    try {
+      const [summary, topPages, topIPs, recent] = await Promise.all([
+        apiRequest(API_ANALYTICS.SUMMARY),
+        apiRequest(API_ANALYTICS.TOP_PAGES + '?limit=10'),
+        apiRequest(API_ANALYTICS.TOP_IPS + '?limit=10'),
+        apiRequest(API_ANALYTICS.RECENT + '?limit=100'),
+      ]);
+      renderKPIs(summary);
+      renderBars('topPages', topPages, 'path', 'pv');
+      renderTopIPs(topIPs);
+      renderTimeSeriesDays(summary.pv_last_7d || []);
+      renderTimeSeriesHours(summary.pv_today_24h || []);
+      renderLog(recent);
+      lastRefreshAt = Date.now();
+      if (showSuccessToast) showToast('数据已更新', 'success');
+    } catch (e) {
+      if (e.message !== '未登录' && e.message !== '权限不足') {
+        console.error(e);
+        showToast('加载失败: ' + (e.message || '未知错误'), 'error');
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  // ============================================================
+  // WebSocket real-time push
+  // ============================================================
+  function setWsStatus(state, text) {
+    const pill = document.getElementById('wsStatusPill');
+    const liveText = document.getElementById('liveText');
+    pill.classList.remove('ws-connected', 'ws-reconnecting', 'ws-disconnected');
+    if (state) pill.classList.add('ws-' + state);
+    if (text) liveText.textContent = text;
+  }
+
+  function buildWsUrl() {
+    const auth = getAuth();
+    if (!auth) return null;
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${proto}//${location.host}${API_ANALYTICS.WS}?token=${encodeURIComponent(auth.token)}`;
+  }
+
+  function initWebSocket() {
+    const url = buildWsUrl();
+    if (!url) {
+      setWsStatus('disconnected', '未登录');
+      return;
+    }
+    try {
+      if (ws) { try { ws.close(); } catch (_) {} }
+      ws = new WebSocket(url);
+    } catch (e) {
+      setWsStatus('disconnected', 'WS 创建失败');
+      scheduleReconnect();
+      return;
+    }
+
+    ws.onopen = () => {
+      wsReconnectAttempts = 0;
+      setWsStatus('connected', '实时监听中');
+      const tag = document.getElementById('realtimeTag');
+      if (tag) tag.textContent = 'WebSocket 实时';
+    };
+
+    ws.onmessage = (ev) => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      handleWsMessage(msg);
+    };
+
+    ws.onerror = () => {
+      setWsStatus('reconnecting', '连接异常');
+    };
+
+    ws.onclose = (ev) => {
+      ws = null;
+      if (ev.code === 4401) {
+        // Unauthorized — token invalid/expired
+        setWsStatus('disconnected', '鉴权失败');
+        showToast('登录已失效，请重新登录', 'error');
+        localStorage.removeItem(AUTH_KEY);
+        localStorage.removeItem(REFRESH_KEY);
+        localStorage.removeItem(USER_KEY);
+        setTimeout(() => { location.href = 'login.html?redirect=' + encodeURIComponent(location.pathname); }, 1000);
+        return;
+      }
+      setWsStatus('reconnecting', '断线重连中…');
+      scheduleReconnect();
+    };
+  }
+
+  function scheduleReconnect() {
+    if (wsReconnectTimer) return;
+    wsReconnectAttempts++;
+    // Exponential backoff capped at 30s
+    const delay = Math.min(30000, 1000 * Math.pow(1.6, wsReconnectAttempts));
+    const tag = document.getElementById('realtimeTag');
+    if (tag) tag.textContent = `重连中 ${Math.round(delay / 1000)}s`;
+    wsReconnectTimer = setTimeout(() => {
+      wsReconnectTimer = null;
+      initWebSocket();
+    }, delay);
+  }
+
+  function stopRealtime() {
+    if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+    if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+    setWsStatus('disconnected', '已停止');
+    const tag = document.getElementById('realtimeTag');
+    if (tag) tag.textContent = '已停止';
+  }
+
+  function handleWsMessage(msg) {
+    if (!msg || !msg.type) return;
+    if (msg.type === 'hello') {
+      // Connection acknowledged by server
+      setWsStatus('connected', '实时监听中');
+      return;
+    }
+    if (msg.type === 'new_access') {
+      const ev = msg.data;
+      if (!ev) return;
+      // 1. Prepend to log table
+      prependLogRow(ev);
+      // 2. Bump KPI counters (optimistic)
+      bumpKPI(ev);
+      // 3. Show bottom-right alert
+      showVisitorAlert(ev);
+      // 4. Refresh "updated_at"
+      document.getElementById('kpiUpdated').textContent = fmtTime(ev.ts);
+    }
+  }
+
+  function bumpKPI(ev) {
+    // total_pv +1; today_pv +1; online_now optimistically +0 (server recalcs on next manual refresh)
+    const totalEl = document.getElementById('kpiTotalPV');
+    const todayEl = document.getElementById('kpiTodayPV');
+    if (totalEl) {
+      const cur = parseInt(String(totalEl.textContent).replace(/[^\d]/g, ''), 10) || 0;
+      totalEl.textContent = fmtNum(cur + 1);
+    }
+    if (todayEl) {
+      const cur = parseInt(String(todayEl.textContent).replace(/[^\d]/g, ''), 10) || 0;
+      todayEl.textContent = fmtNum(cur + 1);
+    }
+  }
+
+  // ============================================================
+  // Visitor alert (bottom-right toast stack)
+  // ============================================================
+  const MAX_ALERTS = 4;
+  let alertCount = 0;
+
+  function showVisitorAlert(ev) {
+    const container = document.getElementById('visitorAlerts');
+    if (!container) return;
+    const isStranger = ev.is_first_seen === true;
+    const geoText = ev.geo_text || '未知';
+    const ip = ev.ip || 'unknown';
+    const path = ev.path || '/';
+    const method = (ev.method || 'GET').toUpperCase();
+    const ts = ev.ts || new Date().toISOString();
+
+    const alert = document.createElement('div');
+    alert.className = 'visitor-alert' + (isStranger ? ' stranger' : '');
+    alert.innerHTML = `
+      <div class="va-header">
+        <i class="fas fa-${isStranger ? 'user-shield' : 'bell'}"></i>
+        <span>${isStranger ? '陌生访客首次访问' : '新访问'}</span>
+        <span class="va-close" title="关闭"><i class="fas fa-xmark"></i></span>
+      </div>
+      <div class="va-body">
+        <div><span class="va-ip">${escapeHtml(ip)}</span> · ${method}</div>
+        <div class="va-geo"><i class="fas fa-location-dot"></i> ${escapeHtml(geoText)}</div>
+        <div class="va-path" title="${escapeHtml(path)}">${escapeHtml(truncate(path, 40))}</div>
+        <div class="va-time">${fmtTime(ts)}</div>
+      </div>`;
+
+    const closeBtn = alert.querySelector('.va-close');
+    const removeAlert = () => {
+      alert.classList.add('removing');
+      setTimeout(() => alert.remove(), 300);
+    };
+    closeBtn.addEventListener('click', removeAlert);
+
+    container.appendChild(alert);
+    alertCount++;
+
+    // Auto-dismiss after 6s (strangers after 10s)
+    setTimeout(removeAlert, isStranger ? 10000 : 6000);
+
+    // Cap stacked alerts
+    while (container.children.length > MAX_ALERTS) {
+      const oldest = container.firstChild;
+      if (oldest) {
+        oldest.classList.add('removing');
+        setTimeout(() => oldest.remove(), 300);
+      }
+      break;
+    }
+
+    // Browser notification (optional, if permission granted)
+    if (isStranger && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification('🚨 陌生访客告警', {
+          body: `${ip} · ${geoText}\n${method} ${path}`,
+          icon: '/favicon.ico',
+        });
+      } catch (_) {}
+    }
+  }
+
+  // ============================================================
+  // Refresh + boot
+  // ============================================================
+  function setRefreshing(on) {
+    const btn = document.getElementById('refreshBtn');
+    const icon = document.getElementById('refreshIcon');
+    btn.disabled = !!on;
+    icon.classList.toggle('fa-spin', !!on);
+  }
+
+  async function boot() {
+    document.getElementById('refreshBtn').addEventListener('click', () => loadAll(true));
+
+    // Ask for desktop notification permission (best-effort, non-blocking)
+    if ('Notification' in window && Notification.permission === 'default') {
+      try { Notification.requestPermission(); } catch (_) {}
+    }
+
+    // Auth check: we need an admin user with a token.
+    const auth = getAuth();
+    if (!auth) {
+      showToast('请先登录管理员账号再查看访问统计', 'error');
+      setTimeout(() => { location.href = 'login.html?redirect=' + encodeURIComponent(location.pathname); }, 800);
+      return;
+    }
+    // Soft verify via /me
+    try {
+      currentUser = await apiRequest(API_ANALYTICS.ME);
+      if (!currentUser || currentUser.role !== 1) {
+        showToast('该页面仅允许管理员查看', 'error');
+        const tbody = document.querySelector('#logTable tbody');
+        tbody.innerHTML = `<tr><td colspan="9"><div class="empty"><i class="fas fa-lock"></i>您的账号角色不是管理员，无法查看访问日志。请使用管理员账号登录。</div></td></tr>`;
+        document.querySelectorAll('.kpi-value, #ts7d, #ts24h, #topPages, #topIPs').forEach(el => {
+          el.innerHTML = `<div class="empty"><i class="fas fa-lock"></i>无权限</div>`;
+        });
+        stopRealtime();
+        return;
+      }
+    } catch (e) {
+      // Errors are already handled
+      return;
+    }
+
+    // Load everything + start WebSocket real-time push.
+    await loadAll();
+    initWebSocket();
+  }
+
+  boot().catch(err => {
+    console.error(err);
+    showToast('初始化失败: ' + (err.message || '未知错误'), 'error');
+  });
+})();
+</script>
+</body>
+</html>

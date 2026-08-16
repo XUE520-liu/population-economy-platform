@@ -3,210 +3,263 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>🧪 虚构人口预测 · 多因素调节 + 多模型拟合</title>
+  <title>🧬 多因素人口预测 · 指标调节 + 多模型对比</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
-      background: linear-gradient(145deg, #f3f8ff 0%, #eaf0f9 100%);
-      min-height: 100vh; padding: 2rem; display: flex; justify-content: center;
+      background: linear-gradient(145deg, #eef4ff 0%, #e4ecf8 100%);
+      min-height: 100vh; padding: 1.5rem; display: flex; justify-content: center;
+      color: #2c3e50;
     }
     .container {
-      max-width: 1200px; width: 100%; background: white; border-radius: 2rem;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.08); padding: 2.5rem;
+      max-width: 1280px; width: 100%; background: #fff; border-radius: 1.5rem;
+      box-shadow: 0 20px 50px rgba(30,58,95,0.10); padding: 2.2rem;
     }
-    h1 { color: #1e3a5f; margin-bottom: 0.2rem; }
-    .subtitle { color: #6c757d; margin-bottom: 1.5rem; }
+    h1 { color: #1e3a5f; font-size: 1.7rem; margin-bottom: 0.2rem; }
+    .subtitle { color: #6c757d; font-size: 0.92rem; margin-bottom: 1.5rem; }
     .card {
-      background: #f8faff; border-radius: 1.2rem; padding: 1.5rem;
-      margin-bottom: 1.5rem; border: 1px solid #e1e8f0;
+      background: #f8faff; border-radius: 1rem; padding: 1.4rem;
+      margin-bottom: 1.2rem; border: 1px solid #e1e8f0;
     }
-    .card h2 { margin-bottom: 1rem; color: #1e3a5f; }
-    .data-input-area {
-      display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: flex-end;
-      margin-bottom: 1rem;
+    .card h2 { color: #1e3a5f; font-size: 1.12rem; margin-bottom: 0.9rem; display:flex; align-items:center; gap:0.4rem; }
+    .muted { color: #6c757d; font-size: 0.82rem; }
+
+    /* 表单控件 */
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.9rem; align-items: end;
     }
-    .data-input-area input {
-      padding: 0.5rem; border-radius: 8px; border: 1px solid #ccd5e0; width: 130px;
+    .field label { display:block; font-size: 0.78rem; font-weight: 600; color: #5a6b7f; margin-bottom: 0.25rem; }
+    select, input[type="number"] {
+      width: 100%; padding: 0.5rem 0.6rem; border-radius: 8px;
+      border: 1px solid #ccd5e0; background: #fff; font-size: 0.9rem; color: #2c3e50;
     }
-    .data-table {
-      width: 100%; border-collapse: collapse; margin: 0.5rem 0;
-      table-layout: auto;
-    }
-    .data-table th, .data-table td {
-      padding: 0.5rem; text-align: center; border-bottom: 1px solid #dee2e6;
+    select:focus, input:focus { outline: none; border-color: #2c7da0; box-shadow: 0 0 0 3px rgba(44,125,160,0.12); }
+    button {
+      padding: 0.55rem 1.3rem; background: #2c7da0; color: #fff; border: none;
+      border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.15s;
       font-size: 0.9rem;
     }
-    .data-table th { background: #eef2f7; white-space: nowrap; }
-    button {
-      padding: 0.5rem 1.2rem; background: #2c7da0; color: white; border: none;
-      border-radius: 8px; font-weight: 600; cursor: pointer; transition: background 0.2s;
-      margin-right: 0.3rem; white-space: nowrap;
-    }
-    button:hover { background: #1e5d7a; }
-    button.danger { background: #d9534f; }
-    button.danger:hover { background: #c9302c; }
+    button:hover:not(:disabled) { background: #1e5d7a; transform: translateY(-1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.secondary { background: #6c757d; }
-    button.secondary:hover { background: #545b62; }
-    .controls {
-      display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 1rem 0;
+    button.secondary:hover:not(:disabled) { background: #545b62; }
+    button.ghost { background: transparent; color: #2c7da0; border: 1px solid #2c7da0; }
+    button.ghost:hover:not(:disabled) { background: #eaf4f8; }
+    .btn-row { display:flex; gap:0.6rem; flex-wrap:wrap; margin-top: 0.8rem; }
+
+    #trainStatus { margin-top: 0.7rem; font-size: 0.88rem; }
+
+    /* 模型表 */
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    thead th {
+      background: #eef2f7; color: #1e3a5f; padding: 0.55rem 0.5rem; text-align: center;
+      font-weight: 600; border-bottom: 2px solid #adb5bd; white-space: nowrap;
     }
-    .factor-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-      gap: 1rem;
+    tbody td { padding: 0.5rem 0.5rem; text-align: center; border-bottom: 1px solid #e9ecef; }
+    tbody tr:hover { background: #f0f4f8; }
+    .model-row.selected { background: #dceaf3 !important; }
+    .model-row.selected td { font-weight: 600; }
+    .badge-best {
+      background: #27ae60; color: #fff; font-size: 0.68rem; padding: 1px 6px;
+      border-radius: 6px; margin-left: 0.3rem;
     }
-    .factor-item label {
-      display: block; font-size: 0.85rem; font-weight: 600; color: #2c3e50;
-      margin-bottom: 0.2rem;
+    .model-radio { width: 18px; height: 18px; cursor: pointer; accent-color: #2c7da0; vertical-align: middle; }
+    .model-row .use-cell { width: 56px; }
+    .current-model-badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: linear-gradient(90deg, #2c7da0, #5fb4d6);
+      color: #fff; padding: 0.4rem 0.9rem; border-radius: 20px;
+      font-size: 0.85rem; font-weight: 600; margin-bottom: 0.7rem;
+      box-shadow: 0 2px 8px rgba(44,125,160,0.25);
     }
-    .factor-item input {
-      width: 100%; padding: 0.4rem; border-radius: 6px;
-      border: 1px solid #ccd5e0; background: white;
+    .current-model-badge .dot { width:8px; height:8px; border-radius:50%; background:#fff; }
+    .table-scroll { max-height: 320px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 8px; }
+
+    /* 双栏布局 */
+    .grid-2 {
+      display: grid; grid-template-columns: 1.6fr 1fr; gap: 1.2rem; margin-bottom: 1.2rem;
     }
-    hr { margin: 1.5rem 0; border: 0.5px solid #e1e8f0; }
-    .note { font-size: 0.8rem; color: #6c757d; margin-top: 0.5rem; }
-    .future-feature-table { max-height: 200px; overflow-y: auto; margin: 1rem 0; }
-    .future-feature-table input { width: 80px; padding: 0.3rem; border-radius: 4px; border: 1px solid #ccd5e0; }
-	/* 结果表格美化 */
-	.result-table {
-	  width: 100%;
-	  border-collapse: collapse;
-	  margin-top: 0.8rem;
-	  font-size: 0.9rem;
-	  border: 1px solid #dee2e6;
-	}
-	.result-table thead th {
-	  background: #f0f4f8;
-	  border-bottom: 2px solid #adb5bd;
-	  padding: 0.6rem 0.5rem;
-	  text-align: center;
-	  font-weight: 600;
-	  color: #1e3a5f;
-	  position: sticky;
-	  top: 0;
-	  z-index: 2;
-	}
-	.result-table tbody td {
-	  padding: 0.45rem 0.5rem;
-	  text-align: center;
-	  border-bottom: 1px solid #e9ecef;
-	}
-	.result-table tbody tr:nth-child(even) {
-	  background: #f8f9fa;
-	}
-	.result-table tbody tr:hover {
-	  background: #eef2f7;
-	}
-	
-	/* 表格滚动容器 */
-	.table-scroll {
-	  max-height: 400px;
-	  overflow-y: auto;
-	  border: 1px solid #dee2e6;
-	  border-radius: 8px;
-	  margin-top: 0.5rem;
-	}
-	.table-scroll table {
-	  margin-top: 0;
-	  border: none;
-	}
-	.table-scroll thead th {
-	  position: sticky;
-	  top: 0;
-	  background: #f0f4f8;
-	}
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .chart-box { background:#fff; border-radius: 10px; padding: 0.6rem; border:1px solid #e1e8f0; }
+
+    /* 特征重要性 */
+    .importance-list { display:flex; flex-direction:column; gap: 0.45rem; margin-top: 0.5rem; }
+    .imp-row { display:flex; align-items:center; gap: 0.5rem; }
+    .imp-label { width: 130px; font-size: 0.8rem; color: #2c3e50; }
+    .imp-bar-bg { flex: 1; height: 14px; background: #e9ecef; border-radius: 7px; overflow: hidden; }
+    .imp-bar { height: 100%; background: linear-gradient(90deg, #2c7da0, #5fb4d6); border-radius: 7px; transition: width 0.3s; }
+    .imp-pct { width: 50px; text-align: right; font-size: 0.8rem; font-weight: 600; color: #1e3a5f; }
+
+    /* 指标调节卡片 */
+    .ind-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.8rem; margin-top: 0.5rem;
+    }
+    .ind-card {
+      background: #fff; border: 1px solid #e1e8f0; border-radius: 10px; padding: 0.75rem 0.9rem;
+    }
+    .ind-head { display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.35rem; }
+    .ind-name { font-size: 0.82rem; font-weight: 600; color: #2c3e50; }
+    .ind-mult {
+      font-size: 0.78rem; font-weight: 700; color: #2c7da0;
+      background: #eaf4f8; padding: 1px 8px; border-radius: 6px;
+    }
+    .ind-current { font-size: 0.76rem; color: #6c757d; margin-bottom: 0.45rem; }
+    .ind-current b { color: #2c3e50; }
+    .ind-target { color: #e67e22; font-weight: 600; }
+    .ind-slider { width: 100%; accent-color: #2c7da0; cursor: pointer; }
+
+    /* 高级表 */
+    .future-table input { width: 90px; padding: 0.25rem 0.35rem; border-radius: 5px; border: 1px solid #ccd5e0; font-size: 0.8rem; }
+    .collapsible.collapsed .table-scroll { display: none; }
+    .ghost-link {
+      background: none; border: none; color: #2c7da0; cursor: pointer;
+      font-size: 0.85rem; padding: 0; text-decoration: underline;
+    }
+
+    .result-card { display: none; }
+    footer { text-align:center; color:#9aa5b1; font-size: 0.8rem; margin-top: 1rem; }
+
+    /* loading 遮罩 */
+    .loading-overlay {
+      position: fixed; inset: 0; background: rgba(255,255,255,0.55);
+      display: none; align-items: center; justify-content: center; z-index: 999;
+      backdrop-filter: blur(2px);
+    }
+    .loading-spinner {
+      width: 46px; height: 46px; border: 4px solid #dceaf3; border-top-color: #2c7da0;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .section-tip { font-size: 0.8rem; color: #6c757d; margin-top: 0.4rem; }
   </style>
 </head>
 <body>
 <div class="container">
-  <h1>🧪 虚构人口预测 · 多因素调节 + 多模型拟合</h1>
-  <p class="subtitle">自由创建人口数据，调节出生率/死亡率等指标，多种模型预测未来</p>
+  <h1>🧬 多因素人口预测</h1>
+  <p class="subtitle">发现各指标对人口变化的影响规律 · 训练 6 种模型 · 自由调节指标 · 自定义预测</p>
 
-  <!-- 自定义人口数据 -->
+  <!-- 1. 数据源与训练配置 -->
   <div class="card">
-    <h2>📥 自定义人口数据</h2>
-    <div class="data-input-area">
-      <input type="number" id="newYear" placeholder="年份" step="1" />
-      <input type="number" id="newValue" placeholder="人口数" step="1" />
-      <button id="addRowBtn">➕ 添加一行</button>
-      <button id="loadSampleBtn" class="secondary">🌍 快速示例（世界人口）</button>
-      <button id="clearAllBtn" class="danger">🗑️ 清空全部</button>
+    <h2>⚙️ 数据源与训练配置</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>地区</label>
+        <select id="locationSelect"></select>
+      </div>
+      <div class="field">
+        <label>预测目标</label>
+        <select id="targetSelect"></select>
+      </div>
+      <div class="field">
+        <label>训练起始年</label>
+        <input type="number" id="trainStart" step="1" />
+      </div>
+      <div class="field">
+        <label>训练截止年</label>
+        <input type="number" id="trainEnd" step="1" />
+      </div>
+      <div class="field">
+        <label>预测年数</label>
+        <input type="number" id="forecastYears" min="1" max="100" step="1" />
+      </div>
+      <div class="field">
+        <label>未来指标外推方法</label>
+        <select id="extrapMethod">
+          <option value="linear">线性外推（基于历史趋势）</option>
+          <option value="last">沿用末年值</option>
+          <option value="average5">近 5 年均值</option>
+        </select>
+      </div>
     </div>
-    <table class="data-table" id="dataTable">
-      <thead><tr><th>序号</th><th>年份</th><th>人口</th><th>操作</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <p class="note">💡 至少3个点即可曲线拟合。可完全虚构。</p>
+    <div class="btn-row">
+      <button id="trainBtn">🚀 训练模型并生成基线预测</button>
+    </div>
+    <div id="trainStatus"></div>
+  </div>
 
-    <div style="margin-top:0.8rem; display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-      <select id="countryLoader" style="padding:0.5rem; border-radius:8px; border:1px solid #ccd5e0; min-width:160px;">
-        <option value="">— 从联合国加载真实国家（可选）—</option>
-      </select>
-      <button id="loadFromApiBtn" class="secondary">📡 加载该国数据</button>
-      <span class="note">（需后端API运行）</span>
+  <!-- 2. 模型对比 -->
+  <div class="card" id="modelCard" style="display:none;">
+    <h2>🏆 模型对比 · 勾选「选用」手动指定预测模型</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>选用</th><th>模型</th><th>R²</th><th>MAE</th><th>RMSE</th><th>末年基线预测</th></tr></thead>
+        <tbody id="modelTableBody"></tbody>
+      </table>
     </div>
   </div>
 
-  <!-- 多因素调节面板 -->
-  <div class="card">
-    <h2>🎚️ 可调节关键因素（当前基线值）</h2>
-    <div class="factor-grid" id="factorInputs"></div>
-    <p class="note">✏️ 用于多因素预测的当前设定值。您也可在下方外推未来特征。</p>
+  <!-- 3. 主图 + 重要性 / 敏感度 -->
+  <div class="grid-2" id="mainArea" style="display:none;">
+    <div class="card" style="margin-bottom:0;">
+      <h2>📈 预测曲线</h2>
+      <div id="currentModelBadge" class="current-model-badge"></div>
+      <div id="mainChart" class="chart-box" style="height:380px;"></div>
+      <div class="table-scroll" style="margin-top:0.8rem; max-height:240px;">
+        <table>
+          <thead id="resultTableHead"></thead>
+          <tbody id="resultTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:1.2rem;">
+      <div class="card" style="margin-bottom:0;">
+        <h2>📊 指标影响重要性</h2>
+        <div id="importanceDiv"></div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <h2>🔬 单指标敏感度</h2>
+        <div class="form-grid" style="grid-template-columns: 1fr;">
+          <div class="field">
+            <label>选择扫描指标</label>
+            <select id="sensitivityIndicator"></select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="sensitivityBtn" class="ghost">生成响应曲线</button>
+        </div>
+        <div id="sensitivityChart" class="chart-box" style="height:240px; margin-top:0.6rem;"></div>
+        <div id="sensitivityNote" class="section-tip"></div>
+      </div>
+    </div>
   </div>
 
-  <!-- 预测设置 -->
-  <div class="card">
-    <h2>⚙️ 预测设置</h2>
-    <div class="controls">
-      <label for="forecastYears">预测年数：</label>
-      <input type="number" id="forecastYears" value="25" min="1" max="200" step="1" />
-      <label for="modelSelect">曲线模型：</label>
-      <select id="modelSelect">
-        <option value="auto">🏆 自动择优 (推荐)</option>
-        <option value="quadratic">二次多项式</option>
-        <option value="cubic">三次多项式</option>
-        <option value="exponential">指数模型</option>
-        <option value="logarithmic">对数模型</option>
-        <option value="power">幂函数模型</option>
-        <option value="logistic">逻辑斯蒂 (S型)</option>
-      </select>
-      <button id="curvePredictBtn">📈 曲线拟合预测</button>
+  <!-- 4. 指标调节 -->
+  <div class="card" id="adjustCard" style="display:none;">
+    <h2>🎚️ 调节指标 · 观察人口响应</h2>
+    <p class="muted">拖动滑块按比例调整该指标的未来值（保留历史趋势），点击“应用并预测”对比调整后曲线。</p>
+    <div class="ind-grid" id="indicatorPanel"></div>
+    <div class="btn-row">
+      <button id="applyOverridesBtn">✅ 应用并预测</button>
+      <button id="resetOverridesBtn" class="secondary">↺ 重置</button>
     </div>
-    <hr>
-    <div class="controls">
-      <label for="targetSelect">多因素目标：</label>
-      <select id="targetSelect">
-        <option value="TPopulation1July">总人口</option>
-        <option value="TPopulationMale1July">男性人口</option>
-        <option value="TPopulationFemale1July">女性人口</option>
-        <option value="PopDensity">人口密度</option>
-      </select>
-      <label for="extrapMethodSelect">🔁 特征外推方法：</label>
-      <select id="extrapMethodSelect">
-        <option value="last">沿用当前值</option>
-        <option value="linear">线性外推（基于历史）</option>
-        <option value="average5">近5年均值</option>
-      </select>
-      <button id="multiFactorPredictBtn">🔮 多因素预测（外推特征）</button>
-    </div>
-    <div class="future-feature-table" id="futureFeaturePreview"></div>
-    <p class="note">※ 多因素预测基于内置世界指标或您加载的真实国家数据训练回归模型。</p>
   </div>
 
-  <!-- 结果展示 -->
-  <div class="card" id="resultCard">
-    <h2>📈 预测结果</h2>
-    <div id="resultContent">
-      <p style="color:#888;">输入数据后选择预测方式</p>
+  <!-- 5. 高级：逐年编辑 -->
+  <div class="card collapsible collapsed" id="advancedCard" style="display:none;">
+    <h2>✏️ 高级：逐年编辑未来指标</h2>
+    <button id="advancedToggle" class="ghost-link">展开逐年编辑</button>
+    <div class="table-scroll" style="margin-top:0.6rem;">
+      <div id="futureTableWrap"></div>
     </div>
+    <div class="btn-row">
+      <button id="applyTableBtn" class="ghost">应用表格修改</button>
+    </div>
+    <p class="section-tip">提示：直接修改表格中的数值后点击“应用表格修改”，将按逐年指定值重新预测。</p>
   </div>
-  <footer>🌐 曲线拟合 + 多元线性回归 · 特征可外推 · 特征重要性展示</footer>
+
+  <footer>🌐 6 种回归模型 · 排列重要性 · 指标覆盖预测 · 敏感度分析</footer>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
 </div>
 
 <script src="js/lib/plotly.js"></script>
-<script src="js/config.js"></script>
-<script src="js/utils.js"></script>
-<script src="js/user_prediction.js"></script>
+<script src="js/config.js?v=2"></script>
+<script src="js/utils.js?v=2"></script>
+<script src="js/user_prediction.js?v=3"></script>
 </body>
 </html>

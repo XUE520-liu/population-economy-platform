@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🌐 人口与经济数据分析平台</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-void: #02040b;
+      --bg-card: rgba(10, 18, 30, 0.5);
+      --cyan: #05d5ff;
+      --magenta: #d946ef;
+      --gold: #fbbf24;
+      --text-main: #e2e8ff;
+      --text-dim: #8399c9;
+      --border-cyan: rgba(5, 213, 255, 0.18);
+      --glow-cyan: 0 0 18px rgba(5, 213, 255, 0.4);
+      --glow-magenta: 0 0 18px rgba(217, 70, 239, 0.35);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-void);
+      min-height: 100vh;
+      padding: 28px 20px;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(5, 213, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(5, 213, 255, 0.07) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: gridMove 20s linear infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+    @keyframes gridMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 50px 50px; }
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0, 0, 0, 0.15) 2px, rgba(0, 0, 0, 0.15) 4px
+      );
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+
+    /* --- Hero --- */
+    .hero {
+      background: linear-gradient(105deg,
+        rgba(5, 213, 255, 0.08) 0%,
+        rgba(217, 70, 239, 0.08) 100%);
+      border-radius: 32px;
+      padding: 48px 40px 40px;
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      box-shadow:
+        0 0 60px -20px rgba(5, 213, 255, 0.3),
+        inset 0 0 60px -30px rgba(5, 213, 255, 0.15);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 32px;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      top: -50%;
+      right: -20%;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(5, 213, 255, 0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
+      animation: scanline 3s linear infinite;
+    }
+    @keyframes scanline {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .hero h1 {
+      font-size: 2.6rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--magenta) 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      filter: drop-shadow(0 0 16px rgba(5, 213, 255, 0.5));
+      letter-spacing: 0.5px;
+      margin-bottom: 14px;
+    }
+    .hero h1 i {
+      background: none;
+      color: var(--cyan);
+      font-size: 2.8rem;
+      filter: drop-shadow(0 0 10px var(--cyan));
+      animation: pulse-icon 2s ease-in-out infinite;
+    }
+    @keyframes pulse-icon {
+      0%, 100% { opacity: 0.8; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+
+    .hero-sub {
+      border-left: 4px solid var(--cyan);
+      padding-left: 18px;
+      color: var(--text-dim);
+      font-weight: 450;
+      font-size: 1rem;
+      max-width: 700px;
+      margin-bottom: 24px;
+    }
+
+    .hero-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .stat-pill {
+      background: rgba(5, 213, 255, 0.08);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      border-radius: 40px;
+      padding: 10px 22px;
+      font-size: 0.88rem;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(4px);
+      transition: all 0.3s;
+    }
+    .stat-pill:hover {
+      background: rgba(5, 213, 255, 0.15);
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.3);
+    }
+    .stat-pill strong {
+      color: #fff;
+      font-weight: 700;
+    }
+
+    /* --- Section title --- */
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 36px 0 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(5, 213, 255, 0.2);
+    }
+    .section-title i {
+      color: var(--cyan);
+      font-size: 1.4rem;
+      filter: drop-shadow(0 0 8px var(--cyan));
+    }
+    .section-title h2 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.3px;
+    }
+    .section-title .count {
+      margin-left: auto;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      background: rgba(5, 213, 255, 0.08);
+      padding: 4px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+    }
+
+    /* --- Cards grid --- */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 24px;
+    }
+
+    .card {
+      background: rgba(8, 16, 30, 0.6);
+      backdrop-filter: blur(20px) saturate(200%);
+      -webkit-backdrop-filter: blur(20px) saturate(200%);
+      border-radius: 24px;
+      padding: 28px 26px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      box-shadow: 0 15px 40px -10px rgba(0, 0, 0, 0.9),
+                  inset 0 0 40px -15px rgba(5, 213, 255, 0.1);
+      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(5, 213, 255, 0.1), transparent);
+      transition: left 0.6s;
+    }
+    .card:hover::before { left: 100%; }
+    .card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(5, 213, 255, 0.5);
+      box-shadow:
+        0 25px 60px -10px rgba(5, 213, 255, 0.35),
+        inset 0 0 50px -15px rgba(5, 213, 255, 0.2);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .card-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    /* Icon color variants */
+    .icon-cyan {
+      background: linear-gradient(135deg, rgba(5, 213, 255, 0.25), rgba(5, 213, 255, 0.05));
+      color: var(--cyan);
+      border: 1px solid rgba(5, 213, 255, 0.4);
+      box-shadow: 0 0 25px rgba(5, 213, 255, 0.3);
+    }
+    .icon-magenta {
+      background: linear-gradient(135deg, rgba(217, 70, 239, 0.25), rgba(217, 70, 239, 0.05));
+      color: var(--magenta);
+      border: 1px solid rgba(217, 70, 239, 0.4);
+      box-shadow: 0 0 25px rgba(217, 70, 239, 0.3);
+    }
+    .icon-gold {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(251, 191, 36, 0.05));
+      color: var(--gold);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      box-shadow: 0 0 25px rgba(251, 191, 36, 0.3);
+    }
+    .icon-green {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(34, 197, 94, 0.05));
+      color: #22c55e;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      box-shadow: 0 0 25px rgba(34, 197, 94, 0.3);
+    }
+    .icon-orange {
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.25), rgba(249, 115, 22, 0.05));
+      color: #f97316;
+      border: 1px solid rgba(249, 115, 22, 0.4);
+      box-shadow: 0 0 25px rgba(249, 115, 22, 0.3);
+    }
+    .icon-purple {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(168, 85, 247, 0.05));
+      color: #a855f7;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      box-shadow: 0 0 25px rgba(168, 85, 247, 0.3);
+    }
+
+    .card-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.2px;
+    }
+    .card-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      padding: 3px 10px;
+      border-radius: 12px;
+      margin-left: 8px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .badge-new {
+      background: rgba(34, 197, 94, 0.2);
+      color: #22c55e;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .badge-hot {
+      background: rgba(249, 115, 22, 0.2);
+      color: #f97316;
+      border: 1px solid rgba(249, 115, 22, 0.4);
+    }
+    .badge-core {
+      background: rgba(5, 213, 255, 0.2);
+      color: var(--cyan);
+      border: 1px solid rgba(5, 213, 255, 0.4);
+    }
+
+    .card-desc {
+      color: var(--text-dim);
+      font-size: 0.88rem;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .card-features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .feature-tag {
+      background: rgba(5, 213, 255, 0.08);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .feature-tag i {
+      font-size: 0.65rem;
+      color: var(--cyan);
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 14px;
+      border-top: 1px solid rgba(5, 213, 255, 0.12);
+    }
+    .card-link {
+      font-size: 0.88rem;
+      color: var(--cyan);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: gap 0.3s;
+    }
+    .card:hover .card-link {
+      gap: 12px;
+      text-shadow: 0 0 10px rgba(5, 213, 255, 0.6);
+    }
+    .card-meta {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    /* --- Auth badge --- */
+    .auth-badge {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 18px;
+      background: rgba(8, 16, 30, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      border-radius: 40px;
+      z-index: 10;
+      transition: all 0.3s;
+    }
+    .auth-badge .auth-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+    }
+    .auth-badge.logged-out .auth-icon {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .auth-badge.logged-in .auth-icon {
+      background: rgba(34, 197, 94, 0.2);
+      color: #22c55e;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .auth-badge .auth-text {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+    .auth-badge.logged-in .auth-text { color: var(--text-main); }
+    .auth-badge .auth-text strong {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+    .auth-badge a, .auth-badge button {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      border: none;
+      color: #02060f;
+      font-weight: 600;
+      font-size: 0.82rem;
+      padding: 6px 16px;
+      border-radius: 20px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+    }
+    .auth-badge a:hover, .auth-badge button:hover {
+      box-shadow: 0 0 15px rgba(5, 213, 255, 0.5);
+    }
+    .auth-badge .logout-btn {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .auth-badge .logout-btn:hover {
+      background: rgba(239, 68, 68, 0.3);
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+    }
+
+    /* --- Quick nav --- */
+    .quick-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+    .quick-nav a {
+      background: rgba(5, 213, 255, 0.06);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      border-radius: 40px;
+      padding: 8px 20px;
+      font-size: 0.85rem;
+      color: var(--text-main);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s;
+    }
+    .quick-nav a:hover {
+      background: rgba(5, 213, 255, 0.15);
+      border-color: var(--cyan);
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.4);
+      transform: translateY(-2px);
+    }
+    .quick-nav a i {
+      color: var(--cyan);
+    }
+
+    /* --- Footer --- */
+    footer {
+      text-align: center;
+      padding: 40px 20px 30px;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      border-top: 1px solid rgba(5, 213, 255, 0.12);
+      margin-top: 40px;
+      letter-spacing: 0.4px;
+    }
+    footer .footer-stats {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      margin-bottom: 16px;
+    }
+    footer .footer-stats div {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    footer .footer-stats strong {
+      font-size: 1.4rem;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+    footer .footer-stats span {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    /* --- Responsive --- */
+    @media (max-width: 700px) {
+      body { padding: 14px; }
+      .hero { padding: 32px 24px 28px; border-radius: 24px; }
+      .hero h1 { font-size: 1.8rem; }
+      .cards { grid-template-columns: 1fr; }
+      .card { padding: 24px 20px; }
+    }
+
+    /* Card hover line effect */
+    .card::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 20px;
+      right: 20px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .card:hover::after { opacity: 1; }
+
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Hero -->
+  <div class="hero" style="position:relative;">
+    <div class="auth-badge logged-out" id="authBadge">
+      <div class="auth-icon"><i class="fas fa-user-circle"></i></div>
+      <div class="auth-text" id="authText">未登录</div>
+      <div id="authActions">
+        <a href="login.html">登录</a>
+      </div>
+    </div>
+
+    <h1><i class="fas fa-globe"></i> 人口与经济数据分析平台</h1>
+    <div class="hero-sub">
+      全球人口趋势洞察 · 经济指标预测 · 机器学习建模 · 三维可视化 &mdash; 一站式数据探索与分析平台
+    </div>
+    <div class="hero-stats">
+      <div class="stat-pill"><i class="fas fa-database"></i> <strong>284</strong> 个地区人口数据</div>
+      <div class="stat-pill"><i class="fas fa-chart-line"></i> <strong>262</strong> 个国家经济指标</div>
+      <div class="stat-pill"><i class="fas fa-brain"></i> <strong>201</strong> 个可预测模型</div>
+      <div class="stat-pill"><i class="fas fa-calendar"></i> <strong>1950-2100</strong> 年时间跨度</div>
+    </div>
+  </div>
+
+  <!-- Quick Navigation -->
+  <div class="quick-nav">
+    <a href="index.html"><i class="fas fa-home"></i> 首页洞察</a>
+    <a href="prediction.html"><i class="fas fa-crystal-ball"></i> 人口预测</a>
+    <a href="economic_prediction.html"><i class="fas fa-coins"></i> 经济预测</a>
+    <a href="population_density_map.html"><i class="fas fa-map"></i> 密度地图</a>
+    <a href="three_d_trend.html"><i class="fas fa-cube"></i> 3D 趋势</a>
+    <a href="global_comparison.html"><i class="fas fa-earth-americas"></i> 全球对比</a>
+    <a href="user_prediction.html"><i class="fas fa-flask"></i> 自定义预测</a>
+    <a href="community.html"><i class="fas fa-users"></i> 社区论坛</a>
+    <a href="/docs"><i class="fas fa-code"></i> API 文档</a>
+    <a href="analytics.html" id="navAnalytics" style="display:none; color:#d946ef; border-color:rgba(217,70,239,0.35); background:rgba(217,70,239,0.08);"><i class="fas fa-chart-radar"></i> 访问统计</a>
+    <a href="login.html" id="navLogin"><i class="fas fa-right-to-bracket"></i> 登录</a>
+    <a href="register.html" id="navRegister"><i class="fas fa-user-plus"></i> 注册</a>
+  </div>
+
+  <!-- Section: 核心功能 -->
+  <div class="section-title">
+    <i class="fas fa-star"></i>
+    <h2>核心功能模块</h2>
+    <span class="count">7 个功能页面</span>
+  </div>
+
+  <div class="cards">
+
+    <!-- Card 1: 首页洞察 -->
+    <a href="index.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-cyan">
+          <i class="fas fa-chart-line"></i>
+        </div>
+        <div>
+          <div class="card-title">人口趋势洞察 <span class="card-badge badge-core">核心</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        聚焦五常及重点国家的人口变迁趋势，支持双国对比、快速排行、多指标表格查询，折线图自动标记峰谷年份。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 双国对比</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 快速排行</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 多指标表格</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 三维地球</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">index.html</span>
+      </div>
+    </a>
+
+    <!-- Card 2: 人口预测 -->
+    <a href="prediction.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-magenta">
+          <i class="fas fa-crystal-ball"></i>
+        </div>
+        <div>
+          <div class="card-title">人口数据预测 <span class="card-badge badge-hot">热门</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        基于 XGBoost 机器学习模型的全球人口预测，支持 201 个国家，提供 SHAP 特征重要性分析与可解释性结果。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> XGBoost 模型</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> SHAP 分析</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 特征重要性</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">prediction.html</span>
+      </div>
+    </a>
+
+    <!-- Card 3: 经济预测 -->
+    <a href="economic_prediction.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-gold">
+          <i class="fas fa-coins"></i>
+        </div>
+        <div>
+          <div class="card-title">经济指标预测 <span class="card-badge badge-new">新增</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        GDP、人均 GDP、GDP 增长率等经济指标的可视化与预测分析，支持多种预测方法（简单/加权/线性/多项式等）。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> GDP 趋势</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 多方法预测</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 统计摘要</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">economic_prediction.html</span>
+      </div>
+    </a>
+
+    <!-- Card 4: 人口密度地图 -->
+    <a href="population_density_map.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-green">
+          <i class="fas fa-map"></i>
+        </div>
+        <div>
+          <div class="card-title">人口密度地图</div>
+        </div>
+      </div>
+      <div class="card-desc">
+        基于高德地图的五常国家人口密度可视化，支持瓦片图层渲染，直观展示全球人口空间分布格局。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 瓦片渲染</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 彩色热力</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 交互缩放</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">population_density_map.html</span>
+      </div>
+    </a>
+
+    <!-- Card 5: 3D 趋势 -->
+    <a href="three_d_trend.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-orange">
+          <i class="fas fa-cube"></i>
+        </div>
+        <div>
+          <div class="card-title">三维趋势预测</div>
+        </div>
+      </div>
+      <div class="card-desc">
+        人口与经济指标的三维柱状趋势可视化，支持全球多国数据对比，立体呈现长期发展轨迹与预测走向。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 3D 柱状图</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 全球对比</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 交互旋转</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">three_d_trend.html</span>
+      </div>
+    </a>
+
+    <!-- Card 新增: 全球人口经济对比 -->
+    <a href="global_comparison.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-blue">
+          <i class="fas fa-earth-americas"></i>
+        </div>
+        <div>
+          <div class="card-title">全球人口经济对比 <span class="card-badge badge-hot">热门</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        多国人口与经济指标综合对比可视化，支持年份滑块自由切换、自动播放动画、KPI 指标卡片、柱状/折线/散点多图表联动，呈现国家间差异与演变轨迹。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 年份滑块</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 多国对比</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 多图联动</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 自动播放</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">global_comparison.html</span>
+      </div>
+    </a>
+
+    <!-- Card 6: 自定义预测 -->
+    <a href="user_prediction.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-purple">
+          <i class="fas fa-flask"></i>
+        </div>
+        <div>
+          <div class="card-title">自定义人口预测 <span class="card-badge badge-new">实验</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        多因素调节的虚构人口预测实验，支持调整出生率、死亡率、GDP 等变量，模拟不同场景下的人口演变。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 参数调节</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 多模型拟合</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 场景模拟</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">user_prediction.html</span>
+      </div>
+    </a>
+
+    <!-- Card 7: 社区论坛 -->
+    <a href="community.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-green">
+          <i class="fas fa-users"></i>
+        </div>
+        <div>
+          <div class="card-title">社区论坛 <span class="card-badge badge-new">新增</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        图文发帖、三级嵌套评论、点赞收藏、举报评审、信誉分体系。参与社区互动，分享你的数据洞察与分析见解。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 发帖互动</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 三级评论</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 信誉体系</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 大众评审</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入社区 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">community.html</span>
+      </div>
+    </a>
+
+  </div>
+
+  <!-- Section: 社区管理 -->
+  <div class="section-title" id="communityAdminSection" style="display:none;">
+    <i class="fas fa-shield-alt"></i>
+    <h2>社区管理</h2>
+    <span class="count">仅管理员可见</span>
+  </div>
+
+  <div class="cards" id="communityAdminCards" style="display:none; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));">
+
+    <a href="admin_moderation.html" class="card" style="border-color: rgba(239,68,68,0.3);">
+      <div class="card-header">
+        <div class="card-icon" style="background:linear-gradient(135deg,rgba(239,68,68,0.25),rgba(239,68,68,0.05));color:#ef4444;border:1px solid rgba(239,68,68,0.4);box-shadow:0 0 25px rgba(239,68,68,0.3);">
+          <i class="fas fa-gavel"></i>
+        </div>
+        <div>
+          <div class="card-title">举报工单处理</div>
+        </div>
+      </div>
+      <div class="card-desc">
+        处理用户举报工单，查看评审投票结果，执行删帖/折叠/扣分/封禁等处罚，管理系统风控阈值配置。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 举报处理</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 评审管理</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 配置调整</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link" style="color:#ef4444;">进入管理 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">admin_moderation.html</span>
+      </div>
+    </a>
+
+  </div>
+
+  <!-- Section: 账户管理 -->
+  <div class="section-title">
+    <i class="fas fa-user-shield"></i>
+    <h2>账户管理</h2>
+    <span class="count">统一认证系统</span>
+  </div>
+
+  <div class="cards" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));">
+
+    <a href="login.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-green">
+          <i class="fas fa-right-to-bracket"></i>
+        </div>
+        <div>
+          <div class="card-title">用户登录 <span class="card-badge badge-new">账户</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        使用邮箱和密码登录平台，登录后可使用全部功能模块与个性化服务。支持"记住登录"状态。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 邮箱登录</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 密码可见切换</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> Token 自动管理</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">前往登录 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">login.html</span>
+      </div>
+    </a>
+
+    <a href="register.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-cyan">
+          <i class="fas fa-user-plus"></i>
+        </div>
+        <div>
+          <div class="card-title">注册新账号 <span class="card-badge badge-new">账户</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        通过邮箱验证码快速注册新账号，设置昵称和密码即可开始使用。注册成功后自动跳转至登录页。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 邮箱验证</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 密码强度检测</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 60s 验证码倒计时</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">创建账号 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">register.html</span>
+      </div>
+    </a>
+
+    <a href="profile.html" class="card">
+      <div class="card-header">
+        <div class="card-icon icon-purple">
+          <i class="fas fa-id-card"></i>
+        </div>
+        <div>
+          <div class="card-title">个人中心 <span class="card-badge badge-new">账户</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        查看个人信息、账号安全设置、管理员升级。管理员可管理用户诚信等级、封禁/解封用户。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 账号信息</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 管理员升级</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 用户管理</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入个人中心 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">profile.html</span>
+      </div>
+    </a>
+
+  </div>
+
+  <!-- Section: 开发资源 -->
+  <div class="section-title">
+    <i class="fas fa-tools"></i>
+    <h2>开发资源</h2>
+  </div>
+
+  <div class="cards" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));">
+
+    <a href="/docs" class="card" style="border-style: dashed;">
+      <div class="card-header">
+        <div class="card-icon icon-cyan">
+          <i class="fas fa-code"></i>
+        </div>
+        <div>
+          <div class="card-title">API 文档</div>
+        </div>
+      </div>
+      <div class="card-desc">
+        FastAPI 自动生成的 Swagger UI 接口文档，包含所有 REST API 端点的详细说明、请求参数与响应格式。
+      </div>
+      <div class="card-footer">
+        <span class="card-link">查看文档 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">/docs</span>
+      </div>
+    </a>
+
+    <a href="/redoc" class="card" style="border-style: dashed;">
+      <div class="card-header">
+        <div class="card-icon icon-magenta">
+          <i class="fas fa-book"></i>
+        </div>
+        <div>
+          <div class="card-title">ReDoc 文档</div>
+        </div>
+      </div>
+      <div class="card-desc">
+        基于 ReDoc 主题的 API 文档视图，以更优雅的方式展示接口规范，支持在线调试与示例查看。
+      </div>
+      <div class="card-footer">
+        <span class="card-link">查看文档 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">/redoc</span>
+      </div>
+    </a>
+
+    <a href="analytics.html" class="card" id="cardAnalytics" style="display:none; border-color: rgba(217,70,239,0.35); box-shadow: 0 15px 40px -10px rgba(217,70,239,0.3), inset 0 0 40px -15px rgba(217,70,239,0.18);">
+      <div class="card-header">
+        <div class="card-icon icon-magenta">
+          <i class="fas fa-chart-radar"></i>
+        </div>
+        <div>
+          <div class="card-title">访问统计 <span class="card-badge badge-new">新增</span></div>
+        </div>
+      </div>
+      <div class="card-desc">
+        实时监听到访用户：总 PV / UV / 在线人数、7 天趋势、24 小时分布、热门页面 TOP10、访客 IP TOP10、最近 100 条访问流水明细。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 实时在线人数</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 每 15s 自动刷新</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> IP + UA + 耗时</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link" style="color:#d946ef;">查看看板 <i class="fas fa-arrow-right"></i></span>
+        <span class="card-meta">analytics.html</span>
+      </div>
+    </a>
+
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-stats">
+      <div><strong>6</strong><span>功能模块</span></div>
+      <div><strong>284</strong><span>地区数据</span></div>
+      <div><strong>262</strong><span>国家指标</span></div>
+      <div><strong>10</strong><span>API 路由组</span></div>
+      <div><strong>∞</strong><span>可能性</span></div>
+    </div>
+    人口与经济数据分析平台 · Powered by FastAPI + Plotly + XGBoost · 数据源: 联合国 WPP / 世界银行
+  </footer>
+
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script>
+  // Auth state management for hub page
+  (function() {
+    const AUTH_KEY = 'auth_token';
+    const USER_KEY = 'auth_user';
+    const badge = document.getElementById('authBadge');
+    const authText = document.getElementById('authText');
+    const authActions = document.getElementById('authActions');
+
+    function getAuth() {
+      try {
+        const token = localStorage.getItem(AUTH_KEY);
+        const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+        if (!token || !user) return null;
+        if (user.expires_at && Date.now() > user.expires_at) {
+          localStorage.removeItem(AUTH_KEY);
+          localStorage.removeItem(USER_KEY);
+          return null;
+        }
+        return { token, user };
+      } catch { return null; }
+    }
+
+    function updateBadge() {
+      const auth = getAuth();
+      const navAnalytics = document.getElementById('navAnalytics');
+      const cardAnalytics = document.getElementById('cardAnalytics');
+      const navLogin = document.getElementById('navLogin');
+      const navRegister = document.getElementById('navRegister');
+      if (auth) {
+        badge.classList.remove('logged-out');
+        badge.classList.add('logged-in');
+        const role = auth.user.role === 1 ? '管理员' : '用户';
+        authText.innerHTML = '欢迎, <strong>' + (auth.user.username || auth.user.email) + '#' + auth.user.uid + '</strong>';
+        authActions.innerHTML = '<a href="profile.html" style="margin-right:10px;color:var(--cyan);">个人中心</a><button class="logout-btn" id="hubLogout">退出</button>';
+        // Admin-only analytics entry
+        if (navAnalytics) navAnalytics.style.display = (auth.user.role === 1) ? '' : 'none';
+        if (cardAnalytics) cardAnalytics.style.display = (auth.user.role === 1) ? '' : 'none';
+        // Admin community management
+        const communityAdminSection = document.getElementById('communityAdminSection');
+        const communityAdminCards = document.getElementById('communityAdminCards');
+        if (communityAdminSection) communityAdminSection.style.display = (auth.user.role === 1) ? '' : 'none';
+        if (communityAdminCards) communityAdminCards.style.display = (auth.user.role === 1) ? '' : 'none';
+        if (navLogin) navLogin.style.display = 'none';
+        if (navRegister) navRegister.style.display = 'none';
+        document.getElementById('hubLogout').addEventListener('click', async function() {
+          try {
+            const token = localStorage.getItem(AUTH_KEY);
+            if (token) {
+              await fetch('/api/v1/auth/logout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
+              });
+            }
+          } catch(e) {}
+          localStorage.removeItem(AUTH_KEY);
+          localStorage.removeItem('auth_refresh_token');
+          localStorage.removeItem(USER_KEY);
+          updateBadge();
+          window.location.href = '/';
+        });
+      } else {
+        badge.classList.remove('logged-in');
+        badge.classList.add('logged-out');
+        authText.textContent = '未登录';
+        authActions.innerHTML = '<a href="login.html">登录</a>';
+        if (navAnalytics) navAnalytics.style.display = 'none';
+        if (cardAnalytics) cardAnalytics.style.display = 'none';
+        const communityAdminSection = document.getElementById('communityAdminSection');
+        const communityAdminCards = document.getElementById('communityAdminCards');
+        if (communityAdminSection) communityAdminSection.style.display = 'none';
+        if (communityAdminCards) communityAdminCards.style.display = 'none';
+        if (navLogin) navLogin.style.display = '';
+        if (navRegister) navRegister.style.display = '';
+      }
+    }
+
+    updateBadge();
+  })();
+</script>
+</body>
+</html>

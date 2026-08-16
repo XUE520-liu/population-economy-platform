@@ -33,9 +33,9 @@ def get_display_name(indicator):
 
 @router.on_event("startup")
 async def startup():
-    print("📊 加载经济数据...")
+    print("加载经济数据...")
     df = load_economy_data()
-    print(f"✅ 经济数据加载完成，共 {len(df)} 条记录，{len(get_countries())} 个国家")
+    print(f"经济数据加载完成，共 {len(df)} 条记录，{len(get_countries())} 个国家")
 
 @router.get("/countries")
 async def api_countries():

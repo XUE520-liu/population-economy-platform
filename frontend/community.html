@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>社区论坛 · 人口与经济数据分析平台</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-void: #02040b;
+      --bg-card: rgba(10, 18, 30, 0.5);
+      --cyan: #05d5ff;
+      --magenta: #d946ef;
+      --gold: #fbbf24;
+      --text-main: #e2e8ff;
+      --text-dim: #8399c9;
+      --border-cyan: rgba(5, 213, 255, 0.18);
+      --glow-cyan: 0 0 18px rgba(5, 213, 255, 0.4);
+      --glow-magenta: 0 0 18px rgba(217, 70, 239, 0.35);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-void);
+      min-height: 100vh;
+      padding: 0;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(5, 213, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(5, 213, 255, 0.07) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: gridMove 20s linear infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+    @keyframes gridMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 50px 50px; }
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0, 0, 0, 0.15) 2px, rgba(0, 0, 0, 0.15) 4px
+      );
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    /* --- Top Navigation --- */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 28px;
+      background: rgba(6, 11, 24, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(5, 213, 255, 0.25);
+      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .top-bar::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
+      animation: scanline 3s linear infinite;
+    }
+    @keyframes scanline {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-dim);
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 8px 16px;
+      border-radius: 30px;
+      background: rgba(5, 213, 255, 0.06);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      transition: all 0.3s;
+    }
+    .back-link:hover {
+      background: rgba(5, 213, 255, 0.15);
+      color: var(--cyan);
+      border-color: var(--cyan);
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.4);
+    }
+    .back-link i { color: var(--cyan); }
+
+    .nav-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--magenta) 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      filter: drop-shadow(0 0 10px rgba(5, 213, 255, 0.4));
+    }
+    .nav-title i {
+      background: none;
+      color: var(--cyan);
+      font-size: 1.5rem;
+      filter: drop-shadow(0 0 8px var(--cyan));
+      animation: pulse-icon 2s ease-in-out infinite;
+    }
+    @keyframes pulse-icon {
+      0%, 100% { opacity: 0.8; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .auth-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      background: rgba(5, 213, 255, 0.08);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      border-radius: 30px;
+      font-size: 0.85rem;
+      color: var(--text-main);
+    }
+    .user-chip .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), var(--magenta));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: #02060f;
+    }
+    .user-chip .uname {
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .btn-login {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      border: none;
+      color: #02060f;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 8px 20px;
+      border-radius: 30px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-login:hover {
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.6);
+      transform: translateY(-1px);
+    }
+
+    .btn-create {
+      background: linear-gradient(135deg, var(--magenta), #a855f7);
+      border: none;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 10px 22px;
+      border-radius: 30px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 0 20px rgba(217, 70, 239, 0.4);
+    }
+    .btn-create:hover {
+      box-shadow: 0 0 30px rgba(217, 70, 239, 0.7);
+      transform: translateY(-2px);
+    }
+    .btn-create:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .btn-logout {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      font-weight: 500;
+      font-size: 0.82rem;
+      padding: 7px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+    }
+    .btn-logout:hover {
+      background: rgba(239, 68, 68, 0.25);
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+    }
+
+    .role-badge {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+      margin-left: 6px;
+    }
+    .role-badge.admin {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .role-badge.jury {
+      background: rgba(251, 191, 36, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+
+    .btn-jury-apply {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(5, 213, 255, 0.2));
+      color: var(--gold);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      font-weight: 500;
+      font-size: 0.78rem;
+      padding: 7px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+      margin-left: 8px;
+    }
+    .btn-jury-apply:hover {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.35), rgba(5, 213, 255, 0.35));
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.4);
+    }
+
+    .jury-apply-info p {
+      margin: 6px 0;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+    .jury-apply-info {
+      background: rgba(5, 213, 255, 0.05);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+    }
+
+    /* --- Container --- */
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    /* --- Toolbar --- */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding: 20px 24px;
+      background: rgba(8, 16, 30, 0.5);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 20px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.8);
+    }
+
+    .sort-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(5, 16, 28, 0.6);
+      border-radius: 30px;
+      padding: 5px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+    }
+
+    .sort-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      font-weight: 500;
+      font-size: 0.85rem;
+      padding: 8px 20px;
+      border-radius: 25px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sort-btn:hover { color: var(--text-main); }
+    .sort-btn.active {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      color: #02060f;
+      box-shadow: 0 0 15px rgba(5, 213, 255, 0.5);
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      background: rgba(5, 16, 28, 0.6);
+      border-radius: 30px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      overflow: hidden;
+      transition: all 0.3s;
+    }
+    .search-box:focus-within {
+      border-color: var(--cyan);
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.3);
+    }
+    .search-box input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      padding: 9px 18px;
+      font-size: 0.88rem;
+      font-family: 'Inter', sans-serif;
+      width: 260px;
+    }
+    .search-box input::placeholder { color: var(--text-dim); }
+    .search-box button {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      border: none;
+      color: #02060f;
+      padding: 9px 18px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .search-box button:hover {
+      background: linear-gradient(135deg, #0a98c0, var(--cyan));
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .stat-pill {
+      background: rgba(5, 213, 255, 0.08);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      border-radius: 30px;
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      color: var(--cyan);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .stat-pill strong {
+      color: #fff;
+      font-weight: 700;
+    }
+
+    /* --- Post Cards --- */
+    .post-list {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .post-card {
+      background: rgba(8, 16, 30, 0.55);
+      backdrop-filter: blur(20px) saturate(200%);
+      -webkit-backdrop-filter: blur(20px) saturate(200%);
+      border-radius: 20px;
+      padding: 24px 26px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.8),
+                  inset 0 0 30px -15px rgba(5, 213, 255, 0.08);
+      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+    }
+    .post-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(5, 213, 255, 0.08), transparent);
+      transition: left 0.6s;
+    }
+    .post-card:hover::before { left: 100%; }
+    .post-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(5, 213, 255, 0.5);
+      box-shadow:
+        0 20px 50px -10px rgba(5, 213, 255, 0.3),
+        inset 0 0 40px -15px rgba(5, 213, 255, 0.15);
+    }
+    .post-card::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 20px;
+      right: 20px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .post-card:hover::after { opacity: 1; }
+
+    .post-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .post-author {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .post-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), var(--magenta));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #02060f;
+      flex-shrink: 0;
+    }
+    .post-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .post-author-name {
+      font-size: 0.88rem;
+      color: var(--text-main);
+      font-weight: 600;
+    }
+    .post-time {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .post-badges {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 0.7rem;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .badge-mine {
+      background: rgba(34, 197, 94, 0.18);
+      color: #22c55e;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .badge-hot {
+      background: rgba(249, 115, 22, 0.18);
+      color: #f97316;
+      border: 1px solid rgba(249, 115, 22, 0.4);
+    }
+
+    .post-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 10px;
+      line-height: 1.4;
+      letter-spacing: 0.2px;
+    }
+    .post-card:hover .post-title {
+      text-shadow: 0 0 12px rgba(5, 213, 255, 0.5);
+    }
+
+    .post-content {
+      color: var(--text-dim);
+      font-size: 0.88rem;
+      line-height: 1.7;
+      margin-bottom: 16px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-footer {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(5, 213, 255, 0.12);
+    }
+    .stat-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      transition: color 0.3s;
+    }
+    .stat-item:hover { color: var(--cyan); }
+    .stat-item i {
+      font-size: 0.85rem;
+    }
+    .stat-item.likes i { color: #f97316; }
+    .stat-item.comments i { color: var(--cyan); }
+    .stat-item.views i { color: var(--gold); }
+
+    /* --- Empty State --- */
+    .empty-state {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--text-dim);
+    }
+    .empty-state i {
+      font-size: 3rem;
+      color: var(--cyan);
+      opacity: 0.5;
+      margin-bottom: 16px;
+      display: block;
+    }
+    .empty-state p {
+      font-size: 0.95rem;
+      margin-bottom: 8px;
+    }
+
+    /* --- Pagination --- */
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin-top: 36px;
+    }
+    .page-btn {
+      background: rgba(5, 16, 28, 0.6);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      color: var(--text-dim);
+      font-weight: 500;
+      font-size: 0.85rem;
+      padding: 8px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      min-width: 38px;
+      text-align: center;
+      font-family: 'Inter', sans-serif;
+    }
+    .page-btn:hover:not(:disabled) {
+      background: rgba(5, 213, 255, 0.12);
+      color: var(--text-main);
+      border-color: var(--cyan);
+    }
+    .page-btn.active {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      color: #02060f;
+      border-color: transparent;
+      font-weight: 700;
+      box-shadow: 0 0 15px rgba(5, 213, 255, 0.5);
+    }
+    .page-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .page-info {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      margin: 0 12px;
+    }
+
+    /* --- Login Modal --- */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn 0.3s ease;
+    }
+    .modal-overlay.show { display: flex; }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-box {
+      background: rgba(8, 16, 30, 0.95);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 24px;
+      padding: 40px 36px;
+      max-width: 420px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6),
+                  0 0 40px rgba(5, 213, 255, 0.2);
+    }
+    .modal-icon {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(5, 213, 255, 0.2), rgba(217, 70, 239, 0.2));
+      border: 1px solid rgba(5, 213, 255, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+      font-size: 1.8rem;
+      color: var(--cyan);
+      box-shadow: 0 0 30px rgba(5, 213, 255, 0.3);
+    }
+    .modal-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 10px;
+    }
+    .modal-msg {
+      color: var(--text-dim);
+      font-size: 0.92rem;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+    .modal-actions a, .modal-actions button {
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 10px 24px;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-primary {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      color: #02060f;
+      border: none;
+    }
+    .modal-primary:hover {
+      box-shadow: 0 0 25px rgba(5, 213, 255, 0.6);
+      transform: translateY(-2px);
+    }
+    .modal-secondary {
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .modal-secondary:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+    }
+
+    /* --- Loading --- */
+    .loading {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-dim);
+    }
+    .loading i {
+      font-size: 2rem;
+      color: var(--cyan);
+      animation: spin 1s linear infinite;
+      display: block;
+      margin-bottom: 12px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* --- Toast --- */
+    .toast {
+      position: fixed;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: rgba(8, 16, 30, 0.95);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 14px;
+      padding: 12px 24px;
+      font-size: 0.88rem;
+      color: var(--text-main);
+      z-index: 300;
+      opacity: 0;
+      transition: all 0.4s;
+      pointer-events: none;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast.error { border-color: rgba(239, 68, 68, 0.5); color: #ef4444; }
+    .toast.success { border-color: rgba(34, 197, 94, 0.5); color: #22c55e; }
+    .toast i { margin-right: 8px; }
+
+    /* --- Responsive --- */
+    @media (max-width: 700px) {
+      .top-bar { padding: 12px 16px; gap: 10px; }
+      .nav-title { font-size: 1.05rem; }
+      .nav-title span { display: none; }
+      .search-box input { width: 150px; }
+      .toolbar { padding: 16px; flex-direction: column; align-items: stretch; }
+      .toolbar-right { justify-content: space-between; }
+      .post-card { padding: 20px 18px; }
+      .post-title { font-size: 1.05rem; }
+      .container { padding: 16px 14px 40px; }
+      .pagination { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Top Navigation -->
+<nav class="top-bar">
+  <div class="nav-left">
+    <a href="hub.html" class="back-link">
+      <i class="fas fa-arrow-left"></i>
+      <span>返回中枢</span>
+    </a>
+    <div class="nav-title">
+      <i class="fas fa-users"></i>
+      <span>社区论坛</span>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="auth-area" id="authArea">
+      <a href="login.html" class="btn-login" id="btnLogin">
+        <i class="fas fa-right-to-bracket"></i> 登录
+      </a>
+    </div>
+    <a href="community_editor.html" class="btn-create" id="btnCreate">
+      <i class="fas fa-pen-to-square"></i> 发帖
+    </a>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="sort-group">
+      <button class="sort-btn active" data-order="latest">
+        <i class="fas fa-clock"></i> 最新
+      </button>
+      <button class="sort-btn" data-order="hot">
+        <i class="fas fa-fire"></i> 热门
+      </button>
+    </div>
+
+    <div class="toolbar-right">
+      <div class="search-box">
+        <input type="text" id="keywordInput" placeholder="搜索帖子关键词...">
+        <button id="searchBtn"><i class="fas fa-search"></i></button>
+      </div>
+      <div class="stat-pill">
+        <i class="fas fa-list"></i>
+        <span>共 <strong id="totalCount">0</strong> 条</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Post List -->
+  <div class="post-list" id="postList">
+    <div class="loading">
+      <i class="fas fa-spinner"></i>
+      <div>加载帖子中...</div>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination" id="pagination"></div>
+
+</div>
+
+<!-- Login Required Modal -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal-box">
+    <div class="modal-icon">
+      <i class="fas fa-lock"></i>
+    </div>
+    <div class="modal-title">需要登录</div>
+    <div class="modal-msg">
+      您需要登录后才能发帖。登录后即可参与社区互动，分享您的数据洞察与分析见解。
+    </div>
+    <div class="modal-actions">
+      <a href="login.html" class="modal-primary">
+        <i class="fas fa-right-to-bracket"></i> 去登录
+      </a>
+      <button class="modal-secondary" id="modalCloseBtn">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- Jury Application Modal -->
+<div class="modal-overlay" id="juryApplyModal">
+  <div class="modal-box" style="max-width:500px;">
+    <div class="modal-icon" style="background:linear-gradient(135deg,var(--gold),var(--cyan));">
+      <i class="fas fa-gavel"></i>
+    </div>
+    <div class="modal-title">申请成为评审员</div>
+    <div class="modal-msg" style="text-align:left;">
+      <div class="jury-apply-info">
+        <p><i class="fas fa-shield-halved" style="color:var(--cyan);"></i> 评审员负责参与社区工单投票，维护社区秩序</p>
+        <p><i class="fas fa-star" style="color:var(--gold);"></i> 需要信誉分 ≥ 80，无重大违规记录</p>
+        <p><i class="fas fa-user-check" style="color:var(--magenta);"></i> 申请通过后由管理员审核决定</p>
+      </div>
+      <textarea id="juryApplyReason" placeholder="请说明您为什么想成为评审员（至少 10 字）..." maxlength="500"
+        style="width:100%;min-height:80px;padding:10px;background:rgba(5,213,255,0.08);border:1px solid var(--border-cyan);border-radius:8px;color:var(--text-main);font-family:inherit;font-size:13px;resize:vertical;margin-top:10px;"></textarea>
+      <div class="char-count" id="juryReasonCount" style="text-align:right;font-size:11px;color:var(--text-dim);margin-top:4px;">0 / 500</div>
+      <textarea id="juryApplyQualification" placeholder="您的相关经验/资历（选填）..." maxlength="500"
+        style="width:100%;min-height:60px;padding:10px;background:rgba(5,213,255,0.08);border:1px solid var(--border-cyan);border-radius:8px;color:var(--text-main);font-family:inherit;font-size:13px;resize:vertical;margin-top:10px;"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-primary" id="juryApplySubmitBtn">提交申请</button>
+      <button class="modal-secondary" id="juryApplyCancelBtn">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script>
+(function() {
+  var AUTH_KEY = 'auth_token';
+  var USER_KEY = 'auth_user';
+
+  var state = {
+    page: 1,
+    pageSize: 10,
+    orderBy: 'latest',
+    keyword: '',
+    total: 0,
+    posts: []
+  };
+
+  function getAuth() {
+    try {
+      var token = localStorage.getItem(AUTH_KEY);
+      var user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+      if (!token || !user) return null;
+      if (user.expires_at && Date.now() > user.expires_at) {
+        localStorage.removeItem(AUTH_KEY);
+        localStorage.removeItem(USER_KEY);
+        return null;
+      }
+      return { token: token, user: user };
+    } catch (e) { return null; }
+  }
+
+  function updateAuthUI() {
+    var auth = getAuth();
+    var authArea = document.getElementById('authArea');
+    var btnCreate = document.getElementById('btnCreate');
+
+    if (auth) {
+      var displayName = auth.user.username || auth.user.email || '用户';
+      var initial = displayName.charAt(0).toUpperCase();
+      var role = auth.user.role || 0;
+      var roleBadge = '';
+      var applyBtn = '';
+
+      if (role >= 3) {
+        roleBadge = '<span class="role-badge admin">管理员</span>';
+      } else if (role >= 2) {
+        roleBadge = '<span class="role-badge jury">评审员</span>';
+      } else {
+        applyBtn = '<button class="btn-jury-apply" id="btnJuryApply">' +
+          '<i class="fas fa-gavel"></i> 申请评审员' +
+        '</button>';
+      }
+
+      authArea.innerHTML =
+        '<div class="user-chip">' +
+          '<div class="avatar">' + initial + '</div>' +
+          '<span class="uname">' + displayName + '</span>' +
+          roleBadge +
+        '</div>' +
+        applyBtn +
+        '<button class="btn-logout" id="btnLogout">退出</button>';
+      btnCreate.style.pointerEvents = 'auto';
+
+      document.getElementById('btnLogout').addEventListener('click', function() {
+        logout(auth.token);
+      });
+
+      if (applyBtn) {
+        document.getElementById('btnJuryApply').addEventListener('click', function() {
+          openJuryApplyModal();
+        });
+      }
+    } else {
+      authArea.innerHTML =
+        '<a href="login.html" class="btn-login" id="btnLogin">' +
+          '<i class="fas fa-right-to-bracket"></i> 登录' +
+        '</a>';
+      btnCreate.style.pointerEvents = 'auto';
+    }
+  }
+
+  function logout(token) {
+    if (token) {
+      fetch('/api/v1/auth/logout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token
+        }
+      }).catch(function() {});
+    }
+    localStorage.removeItem(AUTH_KEY);
+    localStorage.removeItem('auth_refresh_token');
+    localStorage.removeItem(USER_KEY);
+    updateAuthUI();
+    showToast('已退出登录', 'success');
+    loadPosts();
+  }
+
+  function showToast(msg, type) {
+    var toast = document.getElementById('toast');
+    toast.className = 'toast' + (type ? ' ' + type : '');
+    var icon = type === 'error' ? 'fa-circle-xmark' : type === 'success' ? 'fa-circle-check' : 'fa-info-circle';
+    toast.innerHTML = '<i class="fas ' + icon + '"></i>' + msg;
+    toast.classList.add('show');
+    setTimeout(function() { toast.classList.remove('show'); }, 2800);
+  }
+
+  function showLoginModal() {
+    document.getElementById('loginModal').classList.add('show');
+  }
+
+  function hideLoginModal() {
+    document.getElementById('loginModal').classList.remove('show');
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function formatTime(dt) {
+    if (!dt) return '';
+    var d = new Date(dt);
+    if (isNaN(d.getTime())) return '';
+    var now = new Date();
+    var diff = now - d;
+    var mins = Math.floor(diff / 60000);
+    if (mins < 1) return '刚刚';
+    if (mins < 60) return mins + ' 分钟前';
+    var hrs = Math.floor(mins / 60);
+    if (hrs < 24) return hrs + ' 小时前';
+    var days = Math.floor(hrs / 24);
+    if (days < 7) return days + ' 天前';
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function truncate(text, len) {
+    if (!text) return '';
+    if (text.length <= len) return text;
+    return text.substring(0, len) + '...';
+  }
+
+  function renderPosts() {
+    var list = document.getElementById('postList');
+    var posts = state.posts;
+
+    if (!posts || posts.length === 0) {
+      list.innerHTML =
+        '<div class="empty-state">' +
+          '<i class="fas fa-inbox"></i>' +
+          '<p>暂无帖子</p>' +
+          '<p>登录后点击"发帖"按钮创建第一篇帖子吧</p>' +
+        '</div>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < posts.length; i++) {
+      var p = posts[i];
+      var contentPreview = escapeHtml(truncate(p.content || '', 140));
+      var authorName = escapeHtml(p.author_name || '匿名');
+      var initial = authorName.charAt(0).toUpperCase();
+      var title = escapeHtml(p.title || '无标题');
+      var timeStr = formatTime(p.created_at);
+
+      html +=
+        '<a href="community_post.html?id=' + p.id + '" class="post-card">' +
+          '<div class="post-header">' +
+            '<div class="post-author">' +
+              '<div class="post-avatar">' + initial + '</div>' +
+              '<div class="post-meta">' +
+                '<span class="post-author-name">' + authorName + '</span>' +
+                '<span class="post-time">' + timeStr + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="post-badges">';
+
+      if (p.is_mine) {
+        html += '<span class="badge badge-mine"><i class="fas fa-user-check"></i> 我的</span>';
+      }
+
+      html +=
+            '</div>' +
+          '</div>' +
+          '<div class="post-title">' + title + '</div>' +
+          '<div class="post-content">' + contentPreview + '</div>' +
+          '<div class="post-footer">' +
+            '<span class="stat-item likes"><i class="fas fa-heart"></i> ' + (p.like_count || 0) + '</span>' +
+            '<span class="stat-item comments"><i class="fas fa-comment"></i> ' + (p.comment_count || 0) + '</span>' +
+            '<span class="stat-item views"><i class="fas fa-eye"></i> ' + (p.view_count || 0) + '</span>' +
+          '</div>' +
+        '</a>';
+    }
+
+    list.innerHTML = html;
+  }
+
+  function renderPagination() {
+    var pg = document.getElementById('pagination');
+    var totalPages = Math.max(1, Math.ceil(state.total / state.pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+
+    if (state.total === 0) {
+      pg.innerHTML = '';
+      return;
+    }
+
+    var html = '';
+    html += '<button class="page-btn" id="pgPrev" ' + (state.page <= 1 ? 'disabled' : '') + '>';
+    html += '<i class="fas fa-chevron-left"></i> 上一页</button>';
+
+    var startPage = Math.max(1, state.page - 2);
+    var endPage = Math.min(totalPages, startPage + 4);
+    startPage = Math.max(1, endPage - 4);
+
+    for (var i = startPage; i <= endPage; i++) {
+      html += '<button class="page-btn' + (i === state.page ? ' active' : '') + '" data-page="' + i + '">' + i + '</button>';
+    }
+
+    html += '<button class="page-btn" id="pgNext" ' + (state.page >= totalPages ? 'disabled' : '') + '>';
+    html += '下一页 <i class="fas fa-chevron-right"></i></button>';
+
+    pg.innerHTML = html;
+
+    document.getElementById('pgPrev').addEventListener('click', function() {
+      if (state.page > 1) { state.page--; loadPosts(); }
+    });
+    document.getElementById('pgNext').addEventListener('click', function() {
+      if (state.page < totalPages) { state.page++; loadPosts(); }
+    });
+    var pageBtns = pg.querySelectorAll('.page-btn[data-page]');
+    for (var j = 0; j < pageBtns.length; j++) {
+      pageBtns[j].addEventListener('click', function() {
+        state.page = parseInt(this.getAttribute('data-page'), 10);
+        loadPosts();
+      });
+    }
+  }
+
+  function loadPosts() {
+    var list = document.getElementById('postList');
+    list.innerHTML =
+      '<div class="loading">' +
+        '<i class="fas fa-spinner"></i>' +
+        '<div>加载帖子中...</div>' +
+      '</div>';
+
+    var params = {
+      page: state.page,
+      page_size: state.pageSize,
+      order_by: state.orderBy
+    };
+    if (state.keyword) {
+      params.keyword = state.keyword;
+    }
+
+    var qs = [];
+    for (var k in params) {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+        qs.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k]));
+      }
+    }
+
+    var url = API.COMMUNITY.POSTS + '?' + qs.join('&');
+    var auth = getAuth();
+
+    var headers = { 'Content-Type': 'application/json' };
+    if (auth && auth.token) {
+      headers['Authorization'] = 'Bearer ' + auth.token;
+    }
+
+    fetch(url, { headers: headers })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data.code !== 0 && data.code !== 200) {
+          throw new Error(data.msg || '加载失败');
+        }
+        var d = data.data || {};
+        state.total = d.total || 0;
+        state.posts = d.posts || [];
+        document.getElementById('totalCount').textContent = state.total;
+        renderPosts();
+        renderPagination();
+      })
+      .catch(function(err) {
+        console.error('Load posts error:', err);
+        document.getElementById('postList').innerHTML =
+          '<div class="empty-state">' +
+            '<i class="fas fa-triangle-exclamation"></i>' +
+            '<p>加载失败: ' + escapeHtml(err.message || '未知错误') + '</p>' +
+            '<p>请刷新页面重试</p>' +
+          '</div>';
+        showToast('加载失败: ' + (err.message || '未知错误'), 'error');
+      });
+  }
+
+  function handleCreatePost() {
+    var auth = getAuth();
+    if (!auth) {
+      showLoginModal();
+      return;
+    }
+    window.location.href = 'community_editor.html';
+  }
+
+  function initSort() {
+    var btns = document.querySelectorAll('.sort-btn');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].addEventListener('click', function() {
+        for (var j = 0; j < btns.length; j++) {
+          btns[j].classList.remove('active');
+        }
+        this.classList.add('active');
+        state.orderBy = this.getAttribute('data-order');
+        state.page = 1;
+        loadPosts();
+      });
+    }
+  }
+
+  function initSearch() {
+    var input = document.getElementById('keywordInput');
+    var btn = document.getElementById('searchBtn');
+
+    function doSearch() {
+      state.keyword = input.value.trim();
+      state.page = 1;
+      loadPosts();
+    }
+
+    btn.addEventListener('click', doSearch);
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') doSearch();
+    });
+  }
+
+  function openJuryApplyModal() {
+    var auth = getAuth();
+    if (!auth) { showLoginModal(); return; }
+
+    var reasonInput = document.getElementById('juryApplyReason');
+    var qualInput = document.getElementById('juryApplyQualification');
+    var counter = document.getElementById('juryReasonCount');
+
+    reasonInput.value = '';
+    qualInput.value = '';
+    counter.textContent = '0 / 500';
+
+    reasonInput.addEventListener('input', function() {
+      counter.textContent = this.value.length + ' / 500';
+    });
+
+    document.getElementById('juryApplyModal').classList.add('show');
+
+    document.getElementById('juryApplyCancelBtn').onclick = function() {
+      document.getElementById('juryApplyModal').classList.remove('show');
+    };
+    document.getElementById('juryApplyModal').onclick = function(e) {
+      if (e.target === this) this.classList.remove('show');
+    };
+    document.getElementById('juryApplySubmitBtn').onclick = submitJuryApplication;
+
+    checkMyJuryStatus();
+  }
+
+  function checkMyJuryStatus() {
+    var auth = getAuth();
+    if (!auth) return;
+
+    fetch(API.COMMUNITY.JURY_MY_APPLICATION, {
+      headers: { 'Authorization': 'Bearer ' + auth.token }
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.code === 200 && data.data && data.data.application) {
+        var app = data.data.application;
+        var statusText = { 0: '待审核', 1: '已通过', 2: '已驳回', 3: '已撤回' };
+        var msg = '您的申请状态: ' + (statusText[app.status] || '未知');
+        if (app.review_note) msg += '，管理员备注: ' + app.review_note;
+        if (app.status === 2) {
+          showToast(msg, 'error');
+        } else {
+          showToast(msg, 'success');
+        }
+        var reasonEl = document.getElementById('juryApplyReason');
+        var qualEl = document.getElementById('juryApplyQualification');
+        if (reasonEl) reasonEl.value = app.reason || '';
+        if (qualEl) qualEl.value = app.qualification || '';
+      }
+    })
+    .catch(function() {});
+  }
+
+  function submitJuryApplication() {
+    var auth = getAuth();
+    if (!auth) { showLoginModal(); return; }
+
+    var reason = document.getElementById('juryApplyReason').value.trim();
+    var qualification = document.getElementById('juryApplyQualification').value.trim();
+
+    if (!reason || reason.length < 10) {
+      showToast('申请理由至少需要 10 个字', 'error');
+      return;
+    }
+
+    var btn = document.getElementById('juryApplySubmitBtn');
+    btn.disabled = true;
+    btn.textContent = '提交中...';
+
+    fetch(API.COMMUNITY.JURY_APPLY, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + auth.token
+      },
+      body: JSON.stringify({ reason: reason, qualification: qualification })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.code === 200) {
+        showToast('申请已提交，等待管理员审核', 'success');
+        document.getElementById('juryApplyModal').classList.remove('show');
+      } else {
+        showToast(data.msg || '提交失败', 'error');
+      }
+    })
+    .catch(function(err) {
+      showToast('提交失败: ' + (err.message || '未知错误'), 'error');
+    })
+    .finally(function() {
+      btn.disabled = false;
+      btn.textContent = '提交申请';
+    });
+  }
+
+  function init() {
+    updateAuthUI();
+    loadPosts();
+    initSort();
+    initSearch();
+
+    document.getElementById('btnCreate').addEventListener('click', function(e) {
+      e.preventDefault();
+      handleCreatePost();
+    });
+
+    document.getElementById('modalCloseBtn').addEventListener('click', hideLoginModal);
+    document.getElementById('loginModal').addEventListener('click', function(e) {
+      if (e.target === this) hideLoginModal();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+
+</body>
+</html>

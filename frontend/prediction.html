@@ -3,54 +3,61 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>🔮 人口数据预测 · 全球 & 多地区</title>
+  <title>🔮 人口数据预测 · 多模型趋势拟合与预测</title>
   <!-- 本地字体（系统默认） -->
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
-      background: linear-gradient(145deg, #f0f4ff 0%, #e6ecf8 100%);
+      background: linear-gradient(145deg, #eef4ff 0%, #e4ecf8 100%);
       min-height: 100vh;
-      padding: 2rem;
+      padding: 1.5rem;
       display: flex;
       justify-content: center;
+      color: #2c3e50;
     }
     .container {
-      max-width: 1200px;
+      max-width: 1280px;
       width: 100%;
-      background: white;
-      border-radius: 2rem;
-      box-shadow: 0 25px 50px rgba(0,0,0,0.08);
-      padding: 2.5rem;
+      background: #fff;
+      border-radius: 1.5rem;
+      box-shadow: 0 20px 50px rgba(30,58,95,0.10);
+      padding: 2.2rem;
     }
     h1 {
       color: #1e3a5f;
+      font-size: 1.7rem;
       margin-bottom: 0.2rem;
-      font-size: 2rem;
     }
     .subtitle {
-      color: #5a6b7f;
-      margin-bottom: 2rem;
-      font-size: 0.95rem;
+      color: #6c757d;
+      font-size: 0.92rem;
+      margin-bottom: 1.5rem;
     }
     .card {
       background: #f8faff;
-      border-radius: 1.2rem;
-      padding: 1.8rem;
-      margin-bottom: 1.8rem;
+      border-radius: 1rem;
+      padding: 1.4rem;
+      margin-bottom: 1.2rem;
       border: 1px solid #e1e8f0;
     }
     .card h2 {
-      margin-bottom: 1rem;
       color: #1e3a5f;
-      font-size: 1.3rem;
+      font-size: 1.12rem;
+      margin-bottom: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
     }
+    .muted { color: #6c757d; font-size: 0.82rem; }
+
+    /* 表单控件 */
     .controls {
       display: flex;
       flex-wrap: wrap;
-      gap: 1.2rem;
+      gap: 1rem;
       align-items: flex-end;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1rem;
     }
     .control-group {
       display: flex;
@@ -58,80 +65,123 @@
       gap: 0.5rem;
     }
     label {
-      font-weight: 500;
-      color: #2c3e50;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #5a6b7f;
     }
     select, input[type="number"] {
-      padding: 0.5rem 1rem;
+      width: auto;
+      padding: 0.5rem 0.6rem;
       border-radius: 8px;
       border: 1px solid #ccd5e0;
+      background: #fff;
+      font-size: 0.9rem;
+      color: #2c3e50;
       font-family: inherit;
-      background: white;
+    }
+    select:focus, input:focus {
+      outline: none;
+      border-color: #2c7da0;
+      box-shadow: 0 0 0 3px rgba(44,125,160,0.12);
     }
     button {
-      padding: 0.6rem 1.6rem;
-      background: #1e5d7a;
-      color: white;
+      padding: 0.55rem 1.3rem;
+      background: #2c7da0;
+      color: #fff;
       border: none;
-      border-radius: 10px;
+      border-radius: 8px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.2s, transform 0.1s;
+      transition: all 0.15s;
+      font-size: 0.9rem;
       display: flex;
       align-items: center;
       gap: 0.4rem;
     }
-    button:hover { background: #164a63; }
-    button:disabled { background: #a0bcc9; cursor: not-allowed; }
-    .result-section {
-      margin-top: 1.5rem;
-    }
+    button:hover:not(:disabled) { background: #1e5d7a; transform: translateY(-1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary { background: #6c757d; }
+    button.secondary:hover:not(:disabled) { background: #545b62; }
+    button.ghost { background: transparent; color: #2c7da0; border: 1px solid #2c7da0; }
+    button.ghost:hover:not(:disabled) { background: #eaf4f8; }
+
+    .result-section { margin-top: 1.2rem; }
     .loading {
       text-align: center;
       padding: 2rem;
-      color: #7a8b9e;
+      color: #6c757d;
+      font-size: 0.9rem;
     }
     table {
       width: 100%;
       border-collapse: collapse;
       margin-top: 0.8rem;
-      font-size: 0.9rem;
-    }
-    th, td {
-      padding: 0.6rem 1rem;
-      text-align: center;
-      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.88rem;
     }
     th {
       background: #eef2f7;
-      font-weight: 600;
       color: #1e3a5f;
+      padding: 0.55rem 0.5rem;
+      text-align: center;
+      font-weight: 600;
+      border-bottom: 2px solid #adb5bd;
+      white-space: nowrap;
     }
+    td {
+      padding: 0.5rem 0.5rem;
+      text-align: center;
+      border-bottom: 1px solid #e9ecef;
+    }
+    tbody tr:hover { background: #f0f4f8; }
+    .table-scroll { max-height: 320px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 8px; }
+    .chart-box { background: #fff; border-radius: 10px; padding: 0.6rem; border: 1px solid #e1e8f0; }
+
+    /* 模型手动选择（与 user_prediction.html 一致） */
+    .model-radio { width: 18px; height: 18px; cursor: pointer; accent-color: #2c7da0; vertical-align: middle; }
+    .model-row { cursor: pointer; }
+    .model-row.selected { background: #dceaf3 !important; }
+    .model-row.selected td { font-weight: 600; }
+    .model-row .use-cell { width: 56px; }
+    .badge-best {
+      background: #27ae60; color: #fff; font-size: 0.68rem; padding: 1px 6px;
+      border-radius: 6px; margin-left: 0.3rem;
+    }
+    .model-table-wrap { max-height: 240px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 8px; margin-bottom: 0.8rem; }
+    .current-model-badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: linear-gradient(90deg, #2c7da0, #5fb4d6);
+      color: #fff; padding: 0.4rem 0.9rem; border-radius: 20px;
+      font-size: 0.85rem; font-weight: 600; margin-bottom: 0.7rem;
+      box-shadow: 0 2px 8px rgba(44,125,160,0.25);
+    }
+    .current-model-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+
     .factor-badge {
       display: inline-block;
-      padding: 0.2rem 0.6rem;
-      border-radius: 1rem;
-      font-size: 0.8rem;
-      background: #dbeafe;
-      color: #1e40af;
-    }
-    footer {
-      text-align: center;
-      margin-top: 2rem;
-      color: #8b9aad;
-      font-size: 0.85rem;
+      padding: 0.15rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #eaf4f8;
+      color: #2c7da0;
     }
     .note {
       font-size: 0.8rem;
-      color: #6b7b8f;
-      margin-top: 0.5rem;
+      color: #6c757d;
+      margin-top: 0.4rem;
+    }
+    footer {
+      text-align: center;
+      color: #9aa5b1;
+      font-size: 0.8rem;
+      margin-top: 1rem;
     }
   </style>
 </head>
 <body>
 <div class="container">
   <h1>🔮 人口数据预测</h1>
-  <p class="subtitle">基于联合国 WPP 中值方案 · 趋势拟合 · 出生率/死亡率/预期寿命整合</p>
+  <p class="subtitle">多模型趋势拟合 · 4 种模型自动择优 · 联合国 WPP 数据</p>
 
   <!-- ===== 卡片1：全球人口预测 ===== -->
   <div class="card">
@@ -140,7 +190,7 @@
       <button id="predictGlobalBtn">
         <span>📊</span> 开始全球预测
       </button>
-      <span class="note">使用 1950–2020 年数据进行趋势拟合，预测至 2050 年</span>
+      <span class="note">使用 1950–2000 年数据训练，2001–2024 年验证，预测至 2050 年</span>
     </div>
     <div id="globalResult" class="result-section">
       <!-- 动态填充图表、表格、校验信息 -->
@@ -162,6 +212,16 @@
         <label>预测年数</label>
         <input type="number" id="forecastYears" value="30" min="5" max="100" step="5">
       </div>
+      <div class="control-group">
+        <label>预测模型</label>
+        <select id="multiModelSelect">
+          <option value="">自动择优</option>
+          <option value="增长率衰减模型">增长率衰减模型</option>
+          <option value="二次多项式">二次多项式</option>
+          <option value="三次多项式">三次多项式</option>
+          <option value="指数模型">指数模型</option>
+        </select>
+      </div>
       <button id="predictMultiBtn">
         <span>📈</span> 预测选中地区
       </button>
@@ -181,6 +241,6 @@
 <script src="js/lib/plotly.js"></script>
 <script src="js/config.js"></script>
 <script src="js/utils.js"></script>
-<script src="js/prediction.js"></script>
+<script src="js/prediction.js?v=4"></script>
 </body>
 </html>

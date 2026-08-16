@@ -1,0 +1,2006 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>帖子详情 · 社区论坛</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-void: #02040b;
+      --bg-card: rgba(10, 18, 30, 0.5);
+      --cyan: #05d5ff;
+      --magenta: #d946ef;
+      --gold: #fbbf24;
+      --text-main: #e2e8ff;
+      --text-dim: #8399c9;
+      --border-cyan: rgba(5, 213, 255, 0.18);
+      --glow-cyan: 0 0 18px rgba(5, 213, 255, 0.4);
+      --glow-magenta: 0 0 18px rgba(217, 70, 239, 0.35);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-void);
+      min-height: 100vh;
+      padding: 0;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(5, 213, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(5, 213, 255, 0.07) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: gridMove 20s linear infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+    @keyframes gridMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 50px 50px; }
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0, 0, 0, 0.15) 2px, rgba(0, 0, 0, 0.15) 4px
+      );
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    /* --- Top Navigation --- */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 28px;
+      background: rgba(6, 11, 24, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(5, 213, 255, 0.25);
+      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .top-bar::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
+      animation: scanline 3s linear infinite;
+    }
+    @keyframes scanline {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-dim);
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 8px 16px;
+      border-radius: 30px;
+      background: rgba(5, 213, 255, 0.06);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      transition: all 0.3s;
+    }
+    .back-link:hover {
+      background: rgba(5, 213, 255, 0.15);
+      color: var(--cyan);
+      border-color: var(--cyan);
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.4);
+    }
+    .back-link i { color: var(--cyan); }
+
+    .nav-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--magenta) 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      filter: drop-shadow(0 0 10px rgba(5, 213, 255, 0.4));
+    }
+    .nav-title i {
+      background: none;
+      color: var(--cyan);
+      font-size: 1.5rem;
+      filter: drop-shadow(0 0 8px var(--cyan));
+      animation: pulse-icon 2s ease-in-out infinite;
+    }
+    @keyframes pulse-icon {
+      0%, 100% { opacity: 0.8; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .auth-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      background: rgba(5, 213, 255, 0.08);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      border-radius: 30px;
+      font-size: 0.85rem;
+      color: var(--text-main);
+    }
+    .user-chip .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), var(--magenta));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: #02060f;
+    }
+    .user-chip .uname {
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .btn-login {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      border: none;
+      color: #02060f;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 8px 20px;
+      border-radius: 30px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-login:hover {
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.6);
+      transform: translateY(-1px);
+    }
+
+    .btn-logout {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      font-weight: 500;
+      font-size: 0.82rem;
+      padding: 7px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+    }
+    .btn-logout:hover {
+      background: rgba(239, 68, 68, 0.25);
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+    }
+
+    /* --- Container --- */
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    /* --- Post Detail Card --- */
+    .post-card {
+      background: rgba(8, 16, 30, 0.55);
+      backdrop-filter: blur(20px) saturate(200%);
+      -webkit-backdrop-filter: blur(20px) saturate(200%);
+      border-radius: 24px;
+      padding: 32px 34px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      box-shadow: 0 15px 40px -10px rgba(0, 0, 0, 0.9),
+                  inset 0 0 40px -15px rgba(5, 213, 255, 0.1);
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+    .post-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(5, 213, 255, 0.06), transparent);
+      animation: none;
+    }
+    .post-card:hover::before {
+      animation: shimmer 1.5s ease;
+    }
+    @keyframes shimmer {
+      0% { left: -100%; }
+      100% { left: 100%; }
+    }
+
+    .post-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid rgba(5, 213, 255, 0.15);
+    }
+    .post-author {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .post-avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), var(--magenta));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: #02060f;
+      flex-shrink: 0;
+    }
+    .post-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .post-author-name {
+      font-size: 0.95rem;
+      color: var(--text-main);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .post-time {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+
+    .author-role-badge {
+      font-size: 0.65rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .role-admin {
+      background: rgba(217, 70, 239, 0.18);
+      color: var(--magenta);
+      border: 1px solid rgba(217, 70, 239, 0.4);
+    }
+    .role-jury {
+      background: rgba(251, 191, 36, 0.18);
+      color: var(--gold);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+    .role-user {
+      background: rgba(5, 213, 255, 0.18);
+      color: var(--cyan);
+      border: 1px solid rgba(5, 213, 255, 0.4);
+    }
+
+    .post-badges {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 0.7rem;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .badge-visibility {
+      background: rgba(5, 213, 255, 0.18);
+      color: var(--cyan);
+      border: 1px solid rgba(5, 213, 255, 0.4);
+    }
+    .badge-private {
+      background: rgba(239, 68, 68, 0.18);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .badge-status {
+      background: rgba(100, 100, 100, 0.3);
+      color: #aaa;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .post-actions-top {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .post-title {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 20px;
+      line-height: 1.4;
+      letter-spacing: 0.3px;
+      text-shadow: 0 0 18px rgba(5, 213, 255, 0.4);
+    }
+
+    .post-content {
+      color: var(--text-main);
+      font-size: 0.98rem;
+      line-height: 1.85;
+      margin-bottom: 24px;
+      word-wrap: break-word;
+    }
+    .post-content img {
+      max-width: 100%;
+      border-radius: 12px;
+      margin: 12px 0;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+    }
+    .post-content p { margin-bottom: 12px; }
+    .post-content h1, .post-content h2, .post-content h3 { margin: 20px 0 12px; color: #fff; }
+    .post-content ul, .post-content ol { padding-left: 24px; margin-bottom: 12px; }
+    .post-content blockquote {
+      border-left: 4px solid var(--cyan);
+      padding: 10px 18px;
+      margin: 14px 0;
+      background: rgba(5, 213, 255, 0.05);
+      border-radius: 0 12px 12px 0;
+      color: var(--text-dim);
+    }
+    .post-content code {
+      background: rgba(5, 213, 255, 0.1);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.88em;
+      color: var(--cyan);
+    }
+    .post-content pre {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      border-radius: 12px;
+      padding: 16px;
+      overflow-x: auto;
+      margin: 14px 0;
+    }
+    .post-content pre code {
+      background: none;
+      padding: 0;
+      color: var(--text-main);
+    }
+    .post-content a {
+      color: var(--cyan);
+      text-decoration: underline;
+    }
+    .post-content hr {
+      border: none;
+      border-top: 1px solid rgba(5, 213, 255, 0.2);
+      margin: 20px 0;
+    }
+
+    .post-images {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .post-images img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .post-images img:hover {
+      transform: scale(1.02);
+      box-shadow: 0 10px 30px rgba(5, 213, 255, 0.3);
+    }
+
+    .post-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(5, 213, 255, 0.15);
+    }
+
+    .action-btn {
+      background: rgba(5, 213, 255, 0.06);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      border-radius: 25px;
+      padding: 10px 20px;
+      color: var(--text-dim);
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Inter', sans-serif;
+      text-decoration: none;
+    }
+    .action-btn:hover {
+      background: rgba(5, 213, 255, 0.15);
+      color: var(--cyan);
+      border-color: var(--cyan);
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.3);
+      transform: translateY(-1px);
+    }
+    .action-btn.liked {
+      background: rgba(249, 115, 22, 0.15);
+      color: #f97316;
+      border-color: rgba(249, 115, 22, 0.4);
+    }
+    .action-btn.liked:hover {
+      box-shadow: 0 0 20px rgba(249, 115, 22, 0.4);
+    }
+    .action-btn.bookmarked {
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--gold);
+      border-color: rgba(251, 191, 36, 0.4);
+    }
+    .action-btn.bookmarked:hover {
+      box-shadow: 0 0 20px rgba(251, 191, 36, 0.4);
+    }
+    .action-btn.danger {
+      background: rgba(239, 68, 68, 0.08);
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+    .action-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.2);
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+    }
+    .action-btn.magenta:hover {
+      color: var(--magenta);
+      border-color: var(--magenta);
+      box-shadow: 0 0 20px rgba(217, 70, 239, 0.4);
+    }
+    .action-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .action-btn .btn-count {
+      font-weight: 700;
+    }
+    .action-btn.liked .btn-count { color: #f97316; }
+    .action-btn.bookmarked .btn-count { color: var(--gold); }
+
+    /* --- Section Divider --- */
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 32px 0 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(5, 213, 255, 0.2);
+    }
+    .section-title i {
+      color: var(--cyan);
+      font-size: 1.4rem;
+      filter: drop-shadow(0 0 8px var(--cyan));
+    }
+    .section-title h2 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.3px;
+    }
+    .section-title .count {
+      margin-left: auto;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      background: rgba(5, 213, 255, 0.08);
+      padding: 4px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+    }
+
+    /* --- Comment Form --- */
+    .comment-form-card {
+      background: rgba(8, 16, 30, 0.5);
+      backdrop-filter: blur(20px);
+      border-radius: 20px;
+      padding: 22px 24px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      margin-bottom: 24px;
+    }
+    .comment-form-card textarea {
+      width: 100%;
+      min-height: 100px;
+      max-height: 300px;
+      background: rgba(5, 16, 28, 0.6);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      border-radius: 14px;
+      color: var(--text-main);
+      padding: 14px 16px;
+      font-size: 0.92rem;
+      font-family: 'Inter', sans-serif;
+      resize: vertical;
+      outline: none;
+      transition: all 0.3s;
+      line-height: 1.6;
+    }
+    .comment-form-card textarea:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.25);
+    }
+    .comment-form-card textarea::placeholder { color: var(--text-dim); }
+
+    .comment-form-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+    }
+    .char-count {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+    .char-count.over { color: #ef4444; }
+
+    .btn-submit {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      border: none;
+      color: #02060f;
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 10px 26px;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-submit:hover {
+      box-shadow: 0 0 25px rgba(5, 213, 255, 0.6);
+      transform: translateY(-1px);
+    }
+    .btn-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .login-hint {
+      text-align: center;
+      padding: 24px;
+      color: var(--text-dim);
+      background: rgba(5, 213, 255, 0.04);
+      border: 1px dashed rgba(5, 213, 255, 0.25);
+      border-radius: 16px;
+      font-size: 0.88rem;
+    }
+    .login-hint i { margin-right: 6px; color: var(--cyan); }
+    .login-hint a {
+      color: var(--cyan);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .login-hint a:hover { text-shadow: 0 0 10px rgba(5, 213, 255, 0.5); }
+
+    /* --- Comment Tree --- */
+    .comment-tree {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .comment-item {
+      background: rgba(8, 16, 30, 0.5);
+      backdrop-filter: blur(20px);
+      border-radius: 16px;
+      padding: 16px 18px;
+      border: 1px solid rgba(5, 213, 255, 0.15);
+      transition: all 0.3s;
+      position: relative;
+    }
+    .comment-item:hover {
+      border-color: rgba(5, 213, 255, 0.35);
+      background: rgba(8, 16, 30, 0.65);
+    }
+
+    .comment-item.reply {
+      margin-left: 32px;
+      padding-left: 18px;
+      border-left: 2px solid rgba(5, 213, 255, 0.3);
+    }
+    .comment-item.deep-reply {
+      margin-left: 64px;
+      border-left: 2px solid rgba(217, 70, 239, 0.3);
+    }
+
+    .comment-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .comment-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), var(--magenta));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.8rem;
+      color: #02060f;
+      flex-shrink: 0;
+    }
+    .comment-author {
+      font-size: 0.85rem;
+      color: var(--text-main);
+      font-weight: 600;
+    }
+    .comment-role {
+      font-size: 0.6rem;
+      padding: 1px 7px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+    .comment-time {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      margin-left: auto;
+    }
+
+    .comment-content {
+      color: var(--text-main);
+      font-size: 0.9rem;
+      line-height: 1.7;
+      margin-bottom: 10px;
+      word-wrap: break-word;
+    }
+    .comment-content img { max-width: 100%; border-radius: 8px; }
+
+    .collapsed-content {
+      color: var(--text-dim);
+      font-style: italic;
+      font-size: 0.85rem;
+    }
+
+    .comment-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(5, 213, 255, 0.1);
+      font-size: 0.8rem;
+    }
+    .comment-actions .action-btn {
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      border-radius: 18px;
+    }
+    .comment-actions .like-btn.liked {
+      background: rgba(249, 115, 22, 0.15);
+      color: #f97316;
+      border-color: rgba(249, 115, 22, 0.4);
+    }
+
+    .reply-form {
+      margin-top: 12px;
+      padding: 12px;
+      background: rgba(5, 16, 28, 0.5);
+      border-radius: 12px;
+      border: 1px solid rgba(5, 213, 255, 0.15);
+    }
+    .reply-form textarea {
+      width: 100%;
+      min-height: 60px;
+      max-height: 200px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      border-radius: 10px;
+      color: var(--text-main);
+      padding: 10px 14px;
+      font-size: 0.86rem;
+      font-family: 'Inter', sans-serif;
+      resize: vertical;
+      outline: none;
+      line-height: 1.6;
+    }
+    .reply-form textarea:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 15px rgba(5, 213, 255, 0.2);
+    }
+    .reply-form-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .reply-form-actions button {
+      padding: 6px 16px;
+      font-size: 0.82rem;
+      border-radius: 20px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+    }
+    .reply-form-actions .btn-send {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      color: #02060f;
+      font-weight: 600;
+    }
+    .reply-form-actions .btn-send:hover {
+      box-shadow: 0 0 18px rgba(5, 213, 255, 0.5);
+    }
+    .reply-form-actions .btn-cancel {
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .reply-form-actions .btn-cancel:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .replies-container {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .expand-btn {
+      background: rgba(5, 213, 255, 0.1);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      color: var(--cyan);
+      font-size: 0.8rem;
+      padding: 6px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .expand-btn:hover {
+      background: rgba(5, 213, 255, 0.2);
+      box-shadow: 0 0 15px rgba(5, 213, 255, 0.3);
+    }
+
+    /* --- Empty / Loading --- */
+    .loading {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-dim);
+    }
+    .loading i {
+      font-size: 2rem;
+      color: var(--cyan);
+      animation: spin 1s linear infinite;
+      display: block;
+      margin-bottom: 12px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-dim);
+    }
+    .empty-state i {
+      font-size: 2.5rem;
+      color: var(--cyan);
+      opacity: 0.5;
+      margin-bottom: 14px;
+      display: block;
+    }
+    .empty-state p { font-size: 0.92rem; margin-bottom: 6px; }
+
+    /* --- Modal --- */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn 0.3s ease;
+    }
+    .modal-overlay.show { display: flex; }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-box {
+      background: rgba(8, 16, 30, 0.95);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 24px;
+      padding: 36px 32px;
+      max-width: 460px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6),
+                  0 0 40px rgba(5, 213, 255, 0.2);
+    }
+    .modal-icon {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+      font-size: 1.6rem;
+      color: var(--cyan);
+    }
+    .modal-icon.danger {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(239, 68, 68, 0.05));
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      box-shadow: 0 0 30px rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+    }
+    .modal-icon.info {
+      background: linear-gradient(135deg, rgba(5, 213, 255, 0.2), rgba(217, 70, 239, 0.2));
+      border: 1px solid rgba(5, 213, 255, 0.4);
+      box-shadow: 0 0 30px rgba(5, 213, 255, 0.3);
+    }
+    .modal-icon.warning {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(251, 191, 36, 0.05));
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      box-shadow: 0 0 30px rgba(251, 191, 36, 0.3);
+      color: var(--gold);
+    }
+    .modal-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 10px;
+    }
+    .modal-msg {
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      line-height: 1.6;
+      margin-bottom: 22px;
+    }
+    .modal-msg.danger { color: #ef4444; }
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+    .modal-actions a, .modal-actions button {
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 10px 24px;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Inter', sans-serif;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: none;
+    }
+    .modal-primary {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      color: #02060f;
+    }
+    .modal-primary:hover {
+      box-shadow: 0 0 25px rgba(5, 213, 255, 0.6);
+      transform: translateY(-2px);
+    }
+    .modal-danger {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      color: #fff;
+    }
+    .modal-danger:hover {
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.6);
+      transform: translateY(-2px);
+    }
+    .modal-secondary {
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .modal-secondary:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+    }
+
+    /* Report form specific */
+    .report-form {
+      text-align: left;
+    }
+    .report-form label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      margin-top: 14px;
+    }
+    .report-form select, .report-form textarea {
+      width: 100%;
+      background: rgba(5, 16, 28, 0.6);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      border-radius: 10px;
+      color: var(--text-main);
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: all 0.3s;
+    }
+    .report-form select:focus, .report-form textarea:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 15px rgba(5, 213, 255, 0.25);
+    }
+    .report-form textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+    .report-form .form-hint {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    /* --- Toast --- */
+    .toast {
+      position: fixed;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: rgba(8, 16, 30, 0.95);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 14px;
+      padding: 12px 24px;
+      font-size: 0.88rem;
+      color: var(--text-main);
+      z-index: 300;
+      opacity: 0;
+      transition: all 0.4s;
+      pointer-events: none;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast.error { border-color: rgba(239, 68, 68, 0.5); color: #ef4444; }
+    .toast.success { border-color: rgba(34, 197, 94, 0.5); color: #22c55e; }
+    .toast i { margin-right: 8px; }
+
+    /* --- Responsive --- */
+    @media (max-width: 700px) {
+      .top-bar { padding: 12px 16px; gap: 10px; }
+      .nav-title { font-size: 1.05rem; }
+      .container { padding: 16px 14px 40px; }
+      .post-card { padding: 22px 20px; border-radius: 18px; }
+      .post-title { font-size: 1.25rem; }
+      .post-footer { flex-direction: column; align-items: stretch; }
+      .action-btn { justify-content: center; }
+      .comment-item.reply { margin-left: 16px; }
+      .comment-item.deep-reply { margin-left: 32px; }
+      .post-images { grid-template-columns: repeat(2, 1fr); }
+      .post-images img { height: 140px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Top Navigation -->
+<nav class="top-bar">
+  <div class="nav-left">
+    <a href="community.html" class="back-link">
+      <i class="fas fa-arrow-left"></i>
+      <span>返回社区</span>
+    </a>
+    <div class="nav-title">
+      <i class="fas fa-file-lines"></i>
+      <span>帖子详情</span>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="auth-area" id="authArea">
+      <a href="login.html" class="btn-login" id="btnLogin">
+        <i class="fas fa-right-to-bracket"></i> 登录
+      </a>
+    </div>
+  </div>
+</nav>
+
+<div class="container" id="mainContainer">
+  Content rendered by JS
+</div>
+
+<!-- Login Required Modal -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal-box">
+    <div class="modal-icon info">
+      <i class="fas fa-lock"></i>
+    </div>
+    <div class="modal-title">需要登录</div>
+    <div class="modal-msg">
+      您需要登录后才能执行此操作。登录后即可参与社区互动，分享您的数据洞察。
+    </div>
+    <div class="modal-actions">
+      <a href="login.html" class="modal-primary">
+        <i class="fas fa-right-to-bracket"></i> 去登录
+      </a>
+      <button class="modal-secondary" id="loginModalCloseBtn">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal-box">
+    <div class="modal-icon danger">
+      <i class="fas fa-trash-can"></i>
+    </div>
+    <div class="modal-title" id="deleteModalTitle">确认删除</div>
+    <div class="modal-msg danger" id="deleteModalMsg">
+      此操作不可撤销。确定要删除该内容吗？
+    </div>
+    <div class="modal-actions">
+      <button class="modal-secondary" id="deleteModalCancelBtn">取消</button>
+      <button class="modal-danger" id="deleteModalConfirmBtn">
+        <i class="fas fa-trash-can"></i> 删除
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Report Modal -->
+<div class="modal-overlay" id="reportModal">
+  <div class="modal-box report-form">
+    <div class="modal-icon warning" style="text-align:center;">
+      <i class="fas fa-flag"></i>
+    </div>
+    <div class="modal-title" style="text-align:center;">举报</div>
+    <div class="modal-msg" style="text-align:center;">
+      请选择举报原因并填写详细说明，我们会尽快处理。
+    </div>
+    <label>举报类型</label>
+    <select id="reportReasonType">
+      <option value="spam">垃圾广告</option>
+      <option value="abuse">辱骂攻击</option>
+      <option value="pornography">色情低俗</option>
+      <option value="misinformation">虚假信息</option>
+      <option value="other">其他违规</option>
+    </select>
+    <label>详细说明</label>
+    <textarea id="reportReason" placeholder="请详细描述违规情况（必填）" maxlength="500"></textarea>
+    <div class="form-hint" id="reportCharHint">0 / 500</div>
+    <div class="modal-actions" style="margin-top:20px;">
+      <button class="modal-secondary" id="reportModalCancelBtn">取消</button>
+      <button class="modal-primary" id="reportModalSubmitBtn">
+        <i class="fas fa-paper-plane"></i> 提交举报
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script>
+(function() {
+  var AUTH_KEY = 'auth_token';
+  var USER_KEY = 'auth_user';
+
+  var state = {
+    postId: null,
+    post: null,
+    comments: [],
+    totalComments: 0,
+    liked: false,
+    bookmarked: false,
+    deleting: null,
+    reporting: null,
+  };
+
+  function getAuth() {
+    try {
+      var token = localStorage.getItem(AUTH_KEY);
+      var user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+      if (!token || !user) return null;
+      if (user.expires_at && Date.now() > user.expires_at) {
+        localStorage.removeItem(AUTH_KEY);
+        localStorage.removeItem(USER_KEY);
+        return null;
+      }
+      return { token: token, user: user };
+    } catch (e) { return null; }
+  }
+
+  function updateAuthUI() {
+    var auth = getAuth();
+    var authArea = document.getElementById('authArea');
+    if (auth) {
+      var displayName = auth.user.username || auth.user.email || '用户';
+      var initial = displayName.charAt(0).toUpperCase();
+      authArea.innerHTML =
+        '<div class="user-chip">' +
+          '<div class="avatar">' + initial + '</div>' +
+          '<span class="uname">' + displayName + '</span>' +
+        '</div>' +
+        '<button class="btn-logout" id="btnLogout">退出</button>';
+      document.getElementById('btnLogout').addEventListener('click', function() {
+        logout(auth.token);
+      });
+    } else {
+      authArea.innerHTML =
+        '<a href="login.html" class="btn-login" id="btnLogin">' +
+          '<i class="fas fa-right-to-bracket"></i> 登录' +
+        '</a>';
+    }
+  }
+
+  function logout(token) {
+    if (token) {
+      fetch('/api/v1/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
+      }).catch(function() {});
+    }
+    localStorage.removeItem(AUTH_KEY);
+    localStorage.removeItem('auth_refresh_token');
+    localStorage.removeItem(USER_KEY);
+    updateAuthUI();
+    showToast('已退出登录', 'success');
+    loadPostDetail();
+  }
+
+  function showToast(msg, type) {
+    var toast = document.getElementById('toast');
+    toast.className = 'toast' + (type ? ' ' + type : '');
+    var icon = type === 'error' ? 'fa-circle-xmark' : type === 'success' ? 'fa-circle-check' : 'fa-info-circle';
+    toast.innerHTML = '<i class="fas ' + icon + '"></i>' + msg;
+    toast.classList.add('show');
+    setTimeout(function() { toast.classList.remove('show'); }, 2800);
+  }
+
+  function showLoginModal() {
+    document.getElementById('loginModal').classList.add('show');
+  }
+  function hideLoginModal() {
+    document.getElementById('loginModal').classList.remove('show');
+  }
+
+  function showDeleteModal(title, msg, onConfirm) {
+    document.getElementById('deleteModalTitle').textContent = title || '确认删除';
+    document.getElementById('deleteModalMsg').textContent = msg || '此操作不可撤销。';
+    document.getElementById('deleteModal').classList.add('show');
+    var confirmBtn = document.getElementById('deleteModalConfirmBtn');
+    var newBtn = confirmBtn.cloneNode(true);
+    confirmBtn.parentNode.replaceChild(newBtn, confirmBtn);
+    newBtn.addEventListener('click', function() {
+      hideDeleteModal();
+      if (onConfirm) onConfirm();
+    });
+  }
+  function hideDeleteModal() {
+    document.getElementById('deleteModal').classList.remove('show');
+  }
+
+  function showReportModal(targetType, targetId) {
+    state.reporting = { type: targetType, id: targetId };
+    document.getElementById('reportReason').value = '';
+    document.getElementById('reportCharHint').textContent = '0 / 500';
+    document.getElementById('reportModal').classList.add('show');
+  }
+  function hideReportModal() {
+    state.reporting = null;
+    document.getElementById('reportModal').classList.remove('show');
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function formatTime(dt) {
+    if (!dt) return '';
+    var d = new Date(dt);
+    if (isNaN(d.getTime())) return '';
+    var now = new Date();
+    var diff = now - d;
+    var mins = Math.floor(diff / 60000);
+    if (mins < 1) return '刚刚';
+    if (mins < 60) return mins + ' 分钟前';
+    var hrs = Math.floor(mins / 60);
+    if (hrs < 24) return hrs + ' 小时前';
+    var days = Math.floor(hrs / 24);
+    if (days < 7) return days + ' 天前';
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function getRoleBadge(role) {
+    if (role === 1) return '<span class="author-role-badge role-admin"><i class="fas fa-shield-halved"></i> 管理员</span>';
+    if (role === 2) return '<span class="author-role-badge role-jury"><i class="fas fa-gavel"></i> 评审员</span>';
+    return '<span class="author-role-badge role-user"><i class="fas fa-user"></i> 用户</span>';
+  }
+
+  function getVisibilityBadge(v) {
+    if (v === 1) return '<span class="badge badge-visibility"><i class="fas fa-globe"></i> 公开</span>';
+    return '<span class="badge badge-private"><i class="fas fa-lock"></i> 私人</span>';
+  }
+
+  function getStatusBadge(s) {
+    if (s === 2) return '<span class="badge badge-status"><i class="fas fa-hourglass-half"></i> 审核中</span>';
+    if (s === 3) return '<span class="badge badge-status"><i class="fas fa-eye-slash"></i> 已折叠</span>';
+    return '';
+  }
+
+  function getAuthHeaders() {
+    var auth = getAuth();
+    var headers = { 'Content-Type': 'application/json' };
+    if (auth && auth.token) {
+      headers['Authorization'] = 'Bearer ' + auth.token;
+    }
+    return headers;
+  }
+
+  function apiCall(url, options) {
+    options = options || {};
+    var headers = getAuthHeaders();
+    if (options.headers) {
+      for (var k in options.headers) headers[k] = options.headers[k];
+    }
+    options.headers = headers;
+    return fetch(url, options).then(function(res) { return res.json(); });
+  }
+
+  function loadPostDetail() {
+    var container = document.getElementById('mainContainer');
+    container.innerHTML =
+      '<div class="loading">' +
+        '<i class="fas fa-spinner"></i>' +
+        '<div>加载帖子中...</div>' +
+      '</div>';
+
+    var url = API.COMMUNITY.POST(state.postId);
+    apiCall(url, { method: 'GET' })
+      .then(function(data) {
+        if (data.code !== 0 && data.code !== 200) {
+          throw new Error(data.msg || '加载失败');
+        }
+        state.post = data.data;
+        renderPost();
+        loadComments();
+      })
+      .catch(function(err) {
+        console.error('Load post error:', err);
+        container.innerHTML =
+          '<div class="empty-state">' +
+            '<i class="fas fa-triangle-exclamation"></i>' +
+            '<p>加载失败: ' + escapeHtml(err.message || '未知错误') + '</p>' +
+            '<p><a href="community.html" style="color:var(--cyan);">返回社区</a></p>' +
+          '</div>';
+        showToast('加载失败: ' + (err.message || '未知错误'), 'error');
+      });
+  }
+
+  function renderPost() {
+    var container = document.getElementById('mainContainer');
+    var post = state.post;
+    if (!post) return;
+
+    var auth = getAuth();
+    var isAuthor = post.is_author;
+    var canEdit = post.can_edit;
+    var canDelete = post.can_edit;
+
+    var title = escapeHtml(post.title || '无标题');
+    var content = post.content || '';
+    var authorName = escapeHtml(post.author_name || ('用户#' + post.author_uid));
+    var authorInitial = authorName.charAt(0).toUpperCase();
+    var timeStr = formatTime(post.created_at);
+    var imagesHtml = '';
+
+    if (post.images && post.images.length > 0) {
+      imagesHtml = '<div class="post-images">';
+      for (var i = 0; i < post.images.length; i++) {
+        var img = post.images[i];
+        imagesHtml += '<img src="' + escapeHtml(img.url) + '" alt="图片' + (i + 1) + '" loading="lazy">';
+      }
+      imagesHtml += '</div>';
+    }
+
+    var actionsTopHtml = '';
+    if (canEdit && isAuthor) {
+      actionsTopHtml =
+        '<div class="post-actions-top">' +
+          '<button class="action-btn magenta" id="btnEditPost">' +
+            '<i class="fas fa-pen"></i> 编辑' +
+          '</button>' +
+          '<button class="action-btn danger" id="btnDeletePost">' +
+            '<i class="fas fa-trash-can"></i> 删除' +
+          '</button>' +
+        '</div>';
+    } else if (canDelete) {
+      actionsTopHtml =
+        '<div class="post-actions-top">' +
+          '<button class="action-btn danger" id="btnDeletePost">' +
+            '<i class="fas fa-trash-can"></i> 删除' +
+          '</button>' +
+        '</div>';
+    }
+
+    var postHtml =
+      '<div class="post-card">' +
+        '<div class="post-header">' +
+          '<div class="post-author">' +
+            '<div class="post-avatar">' + authorInitial + '</div>' +
+            '<div class="post-meta">' +
+              '<span class="post-author-name">' +
+                authorName +
+                getRoleBadge(post.author_role) +
+              '</span>' +
+              '<span class="post-time"><i class="fas fa-clock"></i> ' + timeStr + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="post-badges">' +
+            getVisibilityBadge(post.visibility) +
+            getStatusBadge(post.status) +
+          '</div>' +
+          actionsTopHtml +
+        '</div>' +
+        '<div class="post-title">' + title + '</div>' +
+        imagesHtml +
+        '<div class="post-content" id="postContent">' + content + '</div>' +
+        '<div class="post-footer">' +
+          '<button class="action-btn" id="btnLikePost">' +
+            '<i class="fas fa-heart"></i>' +
+            '<span>点赞</span>' +
+            '<span class="btn-count" id="likeCount">' + (post.like_count || 0) + '</span>' +
+          '</button>' +
+          '<button class="action-btn" id="btnBookmarkPost">' +
+            '<i class="fas fa-bookmark"></i>' +
+            '<span>收藏</span>' +
+            '<span class="btn-count" id="bookmarkCount">' + (post.bookmark_count || 0) + '</span>' +
+          '</button>' +
+          '<button class="action-btn" id="btnCommentCount">' +
+            '<i class="fas fa-comment"></i>' +
+            '<span>评论</span>' +
+            '<span class="btn-count" id="commentCount">' + (post.comment_count || 0) + '</span>' +
+          '</button>' +
+          '<button class="action-btn" disabled>' +
+            '<i class="fas fa-eye"></i>' +
+            '<span>浏览</span>' +
+            '<span class="btn-count">' + (post.view_count || 0) + '</span>' +
+          '</button>' +
+          '<button class="action-btn magenta" id="btnReportPost">' +
+            '<i class="fas fa-flag"></i> 举报' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+
+    var commentsSectionHtml =
+      '<div class="section-title">' +
+        '<i class="fas fa-comments"></i>' +
+        '<h2>评论</h2>' +
+        '<span class="count" id="commentsCount">加载中...</span>' +
+      '</div>' +
+      '<div id="commentFormContainer"></div>' +
+      '<div class="comment-tree" id="commentTree">' +
+        '<div class="loading"><i class="fas fa-spinner"></i><div>加载评论中...</div></div>' +
+      '</div>';
+
+    container.innerHTML = postHtml + commentsSectionHtml;
+
+    var formContainer = document.getElementById('commentFormContainer');
+    if (auth) {
+      formContainer.innerHTML =
+        '<div class="comment-form-card">' +
+          '<textarea id="commentInput" placeholder="写下你的评论... (支持 Markdown 和 HTML)" maxlength="1000"></textarea>' +
+          '<div class="comment-form-actions">' +
+            '<span class="char-count" id="commentCharCount">0 / 1000</span>' +
+            '<button class="btn-submit" id="btnSubmitComment">' +
+              '<i class="fas fa-paper-plane"></i> 发表评论' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+
+      var commentInput = document.getElementById('commentInput');
+      var charCount = document.getElementById('commentCharCount');
+      commentInput.addEventListener('input', function() {
+        var len = commentInput.value.length;
+        charCount.textContent = len + ' / 1000';
+        if (len > 1000) charCount.classList.add('over');
+        else charCount.classList.remove('over');
+      });
+
+      document.getElementById('btnSubmitComment').addEventListener('click', function() { submitComment(); });
+    } else {
+      formContainer.innerHTML =
+        '<div class="login-hint">' +
+          '<i class="fas fa-lock"></i>' +
+          '请 <a href="login.html">登录</a> 后发表评论' +
+        '</div>';
+    }
+
+    document.getElementById('btnLikePost').addEventListener('click', function() {
+      toggleLike('post', state.postId, this);
+    });
+    document.getElementById('btnBookmarkPost').addEventListener('click', function() {
+      toggleBookmark();
+    });
+    document.getElementById('btnReportPost').addEventListener('click', function() {
+      if (!auth) { showLoginModal(); return; }
+      showReportModal('post', state.postId);
+    });
+    document.getElementById('btnCommentCount').addEventListener('click', function() {
+      var input = document.getElementById('commentInput');
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        input.focus();
+      }
+    });
+
+    if (document.getElementById('btnEditPost')) {
+      document.getElementById('btnEditPost').addEventListener('click', function() {
+        window.location.href = 'community_editor.html?id=' + state.postId;
+      });
+    }
+    if (document.getElementById('btnDeletePost')) {
+      document.getElementById('btnDeletePost').addEventListener('click', function() {
+        showDeleteModal('确认删除帖子', '此操作不可撤销，帖子的所有评论也会被一并删除。确定要删除吗？', function() {
+          deletePost();
+        });
+      });
+    }
+  }
+
+  function toggleLike(targetType, targetId, btnEl) {
+    var auth = getAuth();
+    if (!auth) { showLoginModal(); return; }
+
+    apiCall(API.COMMUNITY.LIKE, {
+      method: 'POST',
+      body: JSON.stringify({ target_type: targetType, target_id: targetId })
+    }).then(function(data) {
+      if (data.code !== 0 && data.code !== 200) {
+        throw new Error(data.msg || '操作失败');
+      }
+      var liked = data.data && data.data.liked;
+      if (targetType === 'post' && btnEl) {
+        var countEl = document.getElementById('likeCount');
+        var curr = parseInt(countEl.textContent, 10) || 0;
+        countEl.textContent = liked ? (curr + 1) : Math.max(0, curr - 1);
+        btnEl.classList.toggle('liked', liked);
+        btnEl.querySelector('i').className = liked ? 'fas fa-heart' : 'far fa-heart';
+      } else if (targetType === 'comment' && btnEl) {
+        var countSpan = btnEl.querySelector('.btn-count');
+        var c = parseInt(countSpan.textContent, 10) || 0;
+        countSpan.textContent = liked ? (c + 1) : Math.max(0, c - 1);
+        btnEl.classList.toggle('liked', liked);
+        btnEl.querySelector('i').className = liked ? 'fas fa-heart' : 'far fa-heart';
+      }
+      showToast(liked ? '已点赞' : '已取消点赞', 'success');
+    }).catch(function(err) {
+      showToast(err.message || '操作失败', 'error');
+    });
+  }
+
+  function toggleBookmark() {
+    var auth = getAuth();
+    if (!auth) { showLoginModal(); return; }
+
+    apiCall(API.COMMUNITY.BOOKMARK, {
+      method: 'POST',
+      body: JSON.stringify({ post_id: state.postId })
+    }).then(function(data) {
+      if (data.code !== 0 && data.code !== 200) {
+        throw new Error(data.msg || '操作失败');
+      }
+      var bookmarked = data.data && data.data.bookmarked;
+      var btn = document.getElementById('btnBookmarkPost');
+      var countEl = document.getElementById('bookmarkCount');
+      var curr = parseInt(countEl.textContent, 10) || 0;
+      countEl.textContent = bookmarked ? (curr + 1) : Math.max(0, curr - 1);
+      btn.classList.toggle('bookmarked', bookmarked);
+      btn.querySelector('i').className = bookmarked ? 'fas fa-bookmark' : 'far fa-bookmark';
+      showToast(bookmarked ? '已收藏' : '已取消收藏', 'success');
+    }).catch(function(err) {
+      showToast(err.message || '操作失败', 'error');
+    });
+  }
+
+  function deletePost() {
+    apiCall(API.COMMUNITY.POST(state.postId), {
+      method: 'DELETE'
+    }).then(function(data) {
+      if (data.code !== 0 && data.code !== 200) {
+        throw new Error(data.msg || '删除失败');
+      }
+      showToast('帖子已删除', 'success');
+      setTimeout(function() {
+        window.location.href = 'community.html';
+      }, 1000);
+    }).catch(function(err) {
+      showToast(err.message || '删除失败', 'error');
+    });
+  }
+
+  function deleteComment(commentId) {
+    showDeleteModal('确认删除评论', '此操作不可撤销。确定要删除该评论吗？', function() {
+      var auth = getAuth();
+      if (!auth) { showLoginModal(); return; }
+      apiCall('/api/v1/community/comments/' + commentId, {
+        method: 'DELETE'
+      }).then(function(data) {
+        if (data.code !== 0 && data.code !== 200) {
+          throw new Error(data.msg || '删除失败');
+        }
+        showToast('评论已删除', 'success');
+        loadComments();
+      }).catch(function(err) {
+        showToast(err.message || '删除失败', 'error');
+      });
+    });
+  }
+
+  function submitComment(parentId) {
+    var auth = getAuth();
+    if (!auth) { showLoginModal(); return; }
+
+    var isReply = typeof parentId === 'number' && parentId > 0;
+    var input = isReply ? document.getElementById('replyInput_' + parentId) : document.getElementById('commentInput');
+    if (!input) return;
+
+    var content = input.value.trim();
+    if (!content) { showToast('评论内容不能为空', 'error'); return; }
+    if (content.length > 1000) { showToast('评论内容超过1000字', 'error'); return; }
+
+    var body = { content: content };
+    if (isReply) body.parent_id = parentId;
+
+    var url = API.COMMUNITY.CREATE_COMMENT + '?post_id=' + state.postId;
+    apiCall(url, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    }).then(function(data) {
+      if (data.code !== 0 && data.code !== 200) {
+        throw new Error(data.msg || '评论失败');
+      }
+      showToast(isReply ? '回复成功' : '评论成功', 'success');
+      if (isReply) {
+        hideReplyForm(parentId);
+      } else {
+        input.value = '';
+        document.getElementById('commentCharCount').textContent = '0 / 1000';
+      }
+      loadComments();
+      if (state.post) {
+        state.post.comment_count = (state.post.comment_count || 0) + 1;
+        var cc = document.getElementById('commentCount');
+        if (cc) cc.textContent = state.post.comment_count;
+      }
+    }).catch(function(err) {
+      showToast(err.message || '评论失败', 'error');
+    });
+  }
+
+  function loadComments() {
+    var tree = document.getElementById('commentTree');
+    if (!tree) return;
+    tree.innerHTML =
+      '<div class="loading"><i class="fas fa-spinner"></i><div>加载评论中...</div></div>';
+
+    var url = API.COMMUNITY.POST_COMMENTS(state.postId);
+    apiCall(url, { method: 'GET' })
+      .then(function(data) {
+        if (data.code !== 0 && data.code !== 200) {
+          throw new Error(data.msg || '加载评论失败');
+        }
+        state.totalComments = (data.data && data.data.total) || 0;
+        state.comments = (data.data && data.data.comments) || [];
+        var countEl = document.getElementById('commentsCount');
+        if (countEl) countEl.textContent = '共 ' + state.totalComments + ' 条';
+        renderComments();
+      })
+      .catch(function(err) {
+        console.error('Load comments error:', err);
+        tree.innerHTML =
+          '<div class="empty-state">' +
+            '<i class="fas fa-triangle-exclamation"></i>' +
+            '<p>加载评论失败: ' + escapeHtml(err.message || '未知错误') + '</p>' +
+          '</div>';
+      });
+  }
+
+  function renderComments() {
+    var tree = document.getElementById('commentTree');
+    if (!tree) return;
+    var comments = state.comments;
+
+    if (!comments || comments.length === 0) {
+      tree.innerHTML =
+        '<div class="empty-state">' +
+          '<i class="fas fa-comments"></i>' +
+          '<p>暂无评论</p>' +
+          '<p>来发表第一条评论吧</p>' +
+        '</div>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < comments.length; i++) {
+      html += renderCommentItem(comments[i], 0);
+    }
+    tree.innerHTML = html;
+  }
+
+  function renderCommentItem(c, depth) {
+    if (!c) return '';
+    var auth = getAuth();
+    var isAuthor = c.is_author || (auth && auth.user && auth.user.uid === c.author_uid);
+    var canDelete = isAuthor || (auth && auth.user && auth.user.role === 1);
+    var canReply = depth < 2;
+
+    var authorName = escapeHtml(c.author_name || '未知用户');
+    var initial = authorName.charAt(0).toUpperCase();
+    var timeStr = formatTime(c.created_at);
+    var content = c.content || '';
+    var contentHtml = '';
+
+    if (c.is_collapsed) {
+      if (c.can_expand) {
+        contentHtml =
+          '<div class="collapsed-content">' +
+            '<i class="fas fa-eye-slash"></i> 该评论已折叠（点击展开查看）' +
+          '</div>' +
+          '<button class="expand-btn" data-expand="' + c.id + '">' +
+            '<i class="fas fa-chevron-down"></i> 展开评论' +
+          '</button>' +
+          '<div class="collapsible-content" id="collapsible_' + c.id + '" style="display:none; margin-top:12px;">' +
+            '<div class="comment-content">' + content + '</div>' +
+          '</div>';
+      } else {
+        contentHtml =
+          '<div class="collapsed-content">' +
+            '<i class="fas fa-eye-slash"></i> 该评论已折叠' +
+          '</div>';
+      }
+    } else {
+      contentHtml = '<div class="comment-content">' + content + '</div>';
+    }
+
+    var actionsHtml = '<div class="comment-actions">';
+    actionsHtml +=
+      '<button class="action-btn like-btn" data-like="' + c.id + '">' +
+        '<i class="far fa-heart"></i>' +
+        '<span class="btn-count">' + (c.like_count || 0) + '</span>' +
+      '</button>';
+
+    if (canReply && !c.is_collapsed) {
+      actionsHtml +=
+        '<button class="action-btn reply-btn" data-reply="' + c.id + '">' +
+          '<i class="fas fa-reply"></i> 回复' +
+        '</button>';
+    }
+
+    actionsHtml +=
+      '<button class="action-btn" data-report-comment="' + c.id + '">' +
+        '<i class="fas fa-flag"></i> 举报' +
+      '</button>';
+
+    if (canDelete) {
+      actionsHtml +=
+        '<button class="action-btn danger" data-delete-comment="' + c.id + '">' +
+          '<i class="fas fa-trash-can"></i> 删除' +
+        '</button>';
+    }
+
+    actionsHtml += '</div>';
+
+    var replyFormHtml = '';
+    if (canReply && !c.is_collapsed) {
+      replyFormHtml =
+        '<div class="reply-form" id="replyForm_' + c.id + '" style="display:none;">' +
+          '<textarea id="replyInput_' + c.id + '" placeholder="写下你的回复..." maxlength="1000"></textarea>' +
+          '<div class="reply-form-actions">' +
+            '<button class="btn-send" data-send-reply="' + c.id + '">' +
+              '<i class="fas fa-paper-plane"></i> 发送' +
+            '</button>' +
+            '<button class="btn-cancel" data-cancel-reply="' + c.id + '">取消</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var repliesHtml = '';
+    if (c.replies && c.replies.length > 0 && depth < 2) {
+      repliesHtml = '<div class="replies-container">';
+      for (var i = 0; i < c.replies.length; i++) {
+        repliesHtml += renderCommentItem(c.replies[i], depth + 1);
+      }
+      repliesHtml += '</div>';
+    }
+
+    var depthClass = depth === 0 ? '' : (depth === 1 ? 'reply' : 'deep-reply');
+    var visibleClass = (c.is_collapsed && !c.can_expand) ? ' style="display:none;"' : '';
+
+    return
+      '<div class="comment-item ' + depthClass + '"' + visibleClass + ' data-id="' + c.id + '">' +
+        '<div class="comment-header">' +
+          '<div class="comment-avatar">' + initial + '</div>' +
+          '<span class="comment-author">' + authorName + '</span>' +
+          getRoleBadge(c.author_role) +
+          '<span class="comment-time"><i class="fas fa-clock"></i> ' + timeStr + '</span>' +
+        '</div>' +
+        contentHtml +
+        actionsHtml +
+        replyFormHtml +
+        repliesHtml +
+      '</div>';
+  }
+
+  function showReplyForm(commentId) {
+    var form = document.getElementById('replyForm_' + commentId);
+    if (form) {
+      form.style.display = 'block';
+      var input = document.getElementById('replyInput_' + commentId);
+      if (input) input.focus();
+    }
+  }
+
+  function hideReplyForm(commentId) {
+    var form = document.getElementById('replyForm_' + commentId);
+    if (form) {
+      form.style.display = 'none';
+      var input = document.getElementById('replyInput_' + commentId);
+      if (input) input.value = '';
+    }
+  }
+
+  function expandComment(commentId) {
+    var collapsible = document.getElementById('collapsible_' + commentId);
+    var btn = document.querySelector('[data-expand="' + commentId + '"]');
+    if (collapsible && btn) {
+      if (collapsible.style.display === 'none') {
+        collapsible.style.display = 'block';
+        btn.innerHTML = '<i class="fas fa-chevron-up"></i> 收起评论';
+      } else {
+        collapsible.style.display = 'none';
+        btn.innerHTML = '<i class="fas fa-chevron-down"></i> 展开评论';
+      }
+    }
+  }
+
+  function submitReport() {
+    if (!state.reporting) return;
+    var auth = getAuth();
+    if (!auth) { hideReportModal(); showLoginModal(); return; }
+
+    var reasonType = document.getElementById('reportReasonType').value;
+    var reason = document.getElementById('reportReason').value.trim();
+
+    if (!reason) { showToast('请填写举报说明', 'error'); return; }
+
+    apiCall(API.COMMUNITY.REPORT, {
+      method: 'POST',
+      body: JSON.stringify({
+        target_type: state.reporting.type,
+        target_id: state.reporting.id,
+        reason: reason,
+        reason_type: reasonType
+      })
+    }).then(function(data) {
+      if (data.code !== 0 && data.code !== 200) {
+        throw new Error(data.msg || '举报失败');
+      }
+      hideReportModal();
+      showToast('举报已提交，感谢反馈', 'success');
+    }).catch(function(err) {
+      showToast(err.message || '举报失败', 'error');
+    });
+  }
+
+  function initCommentEvents() {
+    var tree = document.getElementById('commentTree');
+    if (!tree) return;
+
+    tree.addEventListener('click', function(e) {
+      var target = e.target.closest('[data-like]');
+      if (target) {
+        e.preventDefault();
+        var cid = parseInt(target.getAttribute('data-like'), 10);
+        toggleLike('comment', cid, target);
+        return;
+      }
+
+      target = e.target.closest('[data-reply]');
+      if (target) {
+        e.preventDefault();
+        var rid = parseInt(target.getAttribute('data-reply'), 10);
+        showReplyForm(rid);
+        return;
+      }
+
+      target = e.target.closest('[data-cancel-reply]');
+      if (target) {
+        e.preventDefault();
+        var cid2 = parseInt(target.getAttribute('data-cancel-reply'), 10);
+        hideReplyForm(cid2);
+        return;
+      }
+
+      target = e.target.closest('[data-send-reply]');
+      if (target) {
+        e.preventDefault();
+        var sid = parseInt(target.getAttribute('data-send-reply'), 10);
+        submitComment(sid);
+        return;
+      }
+
+      target = e.target.closest('[data-delete-comment]');
+      if (target) {
+        e.preventDefault();
+        var did = parseInt(target.getAttribute('data-delete-comment'), 10);
+        deleteComment(did);
+        return;
+      }
+
+      target = e.target.closest('[data-report-comment]');
+      if (target) {
+        e.preventDefault();
+        var rid2 = parseInt(target.getAttribute('data-report-comment'), 10);
+        var auth = getAuth();
+        if (!auth) { showLoginModal(); return; }
+        showReportModal('comment', rid2);
+        return;
+      }
+
+      target = e.target.closest('[data-expand]');
+      if (target) {
+        e.preventDefault();
+        var eid = parseInt(target.getAttribute('data-expand'), 10);
+        expandComment(eid);
+        return;
+      }
+    });
+  }
+
+  function init() {
+    var params = new URLSearchParams(window.location.search);
+    var idStr = params.get('id');
+    if (!idStr) {
+      document.getElementById('mainContainer').innerHTML =
+        '<div class="empty-state">' +
+          '<i class="fas fa-exclamation-circle"></i>' +
+          '<p>缺少帖子 ID</p>' +
+          '<p><a href="community.html" style="color:var(--cyan);">返回社区</a></p>' +
+        '</div>';
+      return;
+    }
+    state.postId = parseInt(idStr, 10);
+    if (!state.postId) {
+      document.getElementById('mainContainer').innerHTML =
+        '<div class="empty-state">' +
+          '<i class="fas fa-exclamation-circle"></i>' +
+          '<p>无效的帖子 ID</p>' +
+          '<p><a href="community.html" style="color:var(--cyan);">返回社区</a></p>' +
+        '</div>';
+      return;
+    }
+
+    updateAuthUI();
+
+    document.getElementById('loginModalCloseBtn').addEventListener('click', hideLoginModal);
+    document.getElementById('loginModal').addEventListener('click', function(e) {
+      if (e.target === this) hideLoginModal();
+    });
+
+    document.getElementById('deleteModalCancelBtn').addEventListener('click', hideDeleteModal);
+    document.getElementById('deleteModal').addEventListener('click', function(e) {
+      if (e.target === this) hideDeleteModal();
+    });
+
+    document.getElementById('reportModalCancelBtn').addEventListener('click', hideReportModal);
+    document.getElementById('reportModalSubmitBtn').addEventListener('click', submitReport);
+    document.getElementById('reportReason').addEventListener('input', function() {
+      var len = this.value.length;
+      document.getElementById('reportCharHint').textContent = len + ' / 500';
+    });
+    document.getElementById('reportModal').addEventListener('click', function(e) {
+      if (e.target === this) hideReportModal();
+    });
+
+    loadPostDetail();
+
+    var observer = new MutationObserver(function() {
+      initCommentEvents();
+    });
+    observer.observe(document.getElementById('mainContainer'), { childList: true, subtree: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+
+</body>
+</html>

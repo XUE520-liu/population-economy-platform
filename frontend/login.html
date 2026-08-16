@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🔐 用户登录 · 人口与经济数据分析平台</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-void: #02040b;
+      --cyan: #05d5ff;
+      --magenta: #d946ef;
+      --text-main: #e2e8ff;
+      --text-dim: #8399c9;
+      --error: #ef4444;
+      --success: #22c55e;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-void);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(5, 213, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(5, 213, 255, 0.05) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: gridMove 20s linear infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+    @keyframes gridMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 50px 50px; }
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0, 0, 0, 0.12) 2px, rgba(0, 0, 0, 0.12) 4px
+      );
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.4;
+    }
+
+    .auth-container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 440px;
+    }
+
+    .auth-card {
+      background: rgba(10, 18, 30, 0.6);
+      backdrop-filter: blur(20px) saturate(200%);
+      -webkit-backdrop-filter: blur(20px) saturate(200%);
+      border-radius: 28px;
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      box-shadow:
+        0 0 60px -20px rgba(5, 213, 255, 0.35),
+        inset 0 0 60px -30px rgba(5, 213, 255, 0.2);
+      overflow: hidden;
+    }
+
+    .auth-header {
+      padding: 36px 36px 0;
+      text-align: center;
+    }
+
+    .auth-logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 16px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(5, 213, 255, 0.3), rgba(217, 70, 239, 0.3));
+      border: 1px solid rgba(5, 213, 255, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      color: var(--cyan);
+      box-shadow: 0 0 30px rgba(5, 213, 255, 0.4);
+      animation: pulse-icon 2s ease-in-out infinite;
+    }
+    @keyframes pulse-icon {
+      0%, 100% { opacity: 0.8; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.08); }
+    }
+
+    .auth-header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--magenta) 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .auth-header p {
+      color: var(--text-dim);
+      font-size: 0.88rem;
+    }
+
+    .auth-form {
+      padding: 28px 36px 32px;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .input-wrapper {
+      position: relative;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 44px;
+      background: rgba(4, 10, 22, 0.7);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      border-radius: 14px;
+      color: var(--text-main);
+      font-size: 0.92rem;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: all 0.3s;
+    }
+    .form-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px rgba(5, 213, 255, 0.35);
+      background: rgba(4, 10, 22, 0.9);
+    }
+    .form-input.error {
+      border-color: var(--error);
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.35);
+    }
+    .form-input::placeholder { color: #4a5c7a; }
+
+    .input-icon {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--cyan);
+      font-size: 0.9rem;
+      opacity: 0.7;
+    }
+
+    .input-toggle {
+      position: absolute;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      cursor: pointer;
+      background: none;
+      border: none;
+      transition: color 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .input-toggle:hover { color: var(--cyan); }
+
+    .form-error {
+      font-size: 0.78rem;
+      color: var(--error);
+      margin-top: 6px;
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+    .form-error.show { display: flex; }
+
+    .form-hint {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-top: 6px;
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--cyan), var(--magenta));
+      border: none;
+      border-radius: 14px;
+      color: #02060f;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      letter-spacing: 0.5px;
+      font-family: 'Inter', sans-serif;
+      margin-top: 8px;
+    }
+    .btn-submit:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(5, 213, 255, 0.5);
+    }
+    .btn-submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-submit i { margin-right: 8px; }
+
+    .form-footer {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+    .form-footer a {
+      color: var(--cyan);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .form-footer a:hover { text-decoration: underline; }
+
+    .back-link {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      z-index: 10;
+      color: var(--text-dim);
+      text-decoration: none;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.3s;
+    }
+    .back-link:hover { color: var(--cyan); }
+
+    .forgot-link {
+      display: block;
+      text-align: right;
+      font-size: 0.8rem;
+      color: var(--cyan);
+      text-decoration: none;
+      margin-top: -4px;
+      margin-bottom: 4px;
+      opacity: 0.8;
+      transition: opacity 0.3s;
+    }
+    .forgot-link:hover { opacity: 1; }
+
+    .email-prefilled-notice {
+      display: none;
+      background: rgba(5, 213, 255, 0.1);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 0.82rem;
+      color: var(--cyan);
+      align-items: center;
+      gap: 8px;
+    }
+    .email-prefilled-notice.show { display: flex; }
+    .email-prefilled-notice i { font-size: 0.9rem; }
+    .email-prefilled-notice .clear-email {
+      margin-left: auto;
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: color 0.3s;
+    }
+    .email-prefilled-notice .clear-email:hover { color: var(--error); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      padding: 14px 20px;
+      border-radius: 14px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      z-index: 2000;
+      opacity: 0;
+      transform: translateX(120%);
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      max-width: 360px;
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    .toast.success {
+      background: rgba(34, 197, 94, 0.2);
+      border: 1px solid rgba(34, 197, 94, 0.5);
+      color: #22c55e;
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.3);
+    }
+    .toast.error {
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #ef4444;
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.3);
+    }
+    .toast.info {
+      background: rgba(5, 213, 255, 0.15);
+      border: 1px solid rgba(5, 213, 255, 0.5);
+      color: var(--cyan);
+      box-shadow: 0 0 24px rgba(5, 213, 255, 0.3);
+    }
+
+    /* Loading spinner */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #02060f;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 500px) {
+      .auth-container { max-width: 100%; }
+      .auth-form { padding: 24px 24px 28px; }
+      .auth-header { padding: 28px 24px 0; }
+    }
+  </style>
+</head>
+<body>
+
+<a href="/" class="back-link"><i class="fas fa-arrow-left"></i> 返回首页</a>
+
+<div class="auth-container">
+  <div class="auth-card">
+    <div class="auth-header">
+      <div class="auth-logo"><i class="fas fa-shield-halved"></i></div>
+      <h1>欢迎回来</h1>
+      <p>登录以继续使用全部功能</p>
+    </div>
+
+    <div class="auth-form">
+      <!-- Pre-filled notice -->
+      <div class="email-prefilled-notice" id="emailNotice">
+        <i class="fas fa-info-circle"></i>
+        <span>已为您填充邮箱 <strong id="prefilledEmail"></strong></span>
+        <button type="button" class="clear-email" id="clearEmail" title="清除邮箱"><i class="fas fa-xmark"></i></button>
+      </div>
+
+      <form id="loginForm" novalidate>
+        <!-- Email -->
+        <div class="form-group">
+          <label class="form-label" for="loginEmail">邮箱地址</label>
+          <div class="input-wrapper">
+            <i class="fas fa-envelope input-icon"></i>
+            <input type="email" class="form-input" id="loginEmail" placeholder="your@email.com" autocomplete="email" required>
+          </div>
+          <div class="form-error" id="errEmail"></div>
+        </div>
+
+        <!-- Password -->
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">密码</label>
+          <div class="input-wrapper">
+            <i class="fas fa-lock input-icon"></i>
+            <input type="password" class="form-input" id="loginPassword" placeholder="请输入密码" autocomplete="current-password" required>
+            <button type="button" class="input-toggle" id="togglePassword" aria-label="切换密码可见性">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
+          <a href="#" class="forgot-link" id="forgotLink">忘记密码？</a>
+          <div class="form-error" id="errPassword"></div>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" class="btn-submit" id="loginBtn">
+          <i class="fas fa-right-to-bracket"></i> 登 录
+        </button>
+
+        <div class="form-footer">
+          还没有账号？<a href="register.html">立即注册</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  const API_BASE = '';
+  const EMAIL_REGEX = /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/;
+
+  // ============================================================
+  // Unified API request handler
+  // ============================================================
+  async function apiRequest(path, data, options = {}) {
+    try {
+      const res = await fetch(API_BASE + path, {
+        method: options.method || 'POST',
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        body: data ? JSON.stringify(data) : undefined,
+        ...options
+      });
+
+      const result = await res.json();
+
+      if (!res.ok || (result.code && result.code >= 400)) {
+        let errMsg = result.msg || `请求失败 (${res.status})`;
+        if (res.status === 422 && result.detail) {
+          const detail = Array.isArray(result.detail) ? result.detail : [result.detail];
+          errMsg = detail.map(d => d.msg ? d.msg.replace(/^Value error,\s*/, '') : JSON.stringify(d)).join('; ');
+        }
+        const error = new Error(errMsg);
+        error.code = result.code || res.status;
+        throw error;
+      }
+
+      return result.data !== undefined ? result.data : result;
+    } catch (err) {
+      if (err instanceof TypeError) {
+        throw new Error('网络连接异常，请检查网络后重试');
+      }
+      throw err;
+    }
+  }
+
+  // ============================================================
+  // Toast
+  // ============================================================
+  let toastTimer;
+  function showToast(message, type = 'info') {
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 4000);
+  }
+
+  // ============================================================
+  // URL email auto-fill and cleanup
+  // ============================================================
+  function handleEmailFromURL() {
+    const params = new URLSearchParams(window.location.search);
+    const email = params.get('email');
+
+    if (email) {
+      const emailInput = document.getElementById('loginEmail');
+      if (EMAIL_REGEX.test(email)) {
+        emailInput.value = email;
+        const notice = document.getElementById('emailNotice');
+        document.getElementById('prefilledEmail').textContent = email;
+        notice.classList.add('show');
+        showToast('邮箱已自动填充，请输入密码登录', 'info');
+      }
+
+      // Clean URL after processing
+      const cleanUrl = window.location.pathname + window.location.hash;
+      window.history.replaceState({}, document.title, cleanUrl);
+    }
+  }
+
+  document.getElementById('clearEmail').addEventListener('click', function() {
+    document.getElementById('loginEmail').value = '';
+    document.getElementById('emailNotice').classList.remove('show');
+    document.getElementById('loginEmail').focus();
+  });
+
+  // ============================================================
+  // Password visibility toggle
+  // ============================================================
+  document.getElementById('togglePassword').addEventListener('click', function() {
+    const pwd = document.getElementById('loginPassword');
+    const icon = this.querySelector('i');
+    if (pwd.type === 'password') {
+      pwd.type = 'text';
+      icon.className = 'fas fa-eye-slash';
+    } else {
+      pwd.type = 'password';
+      icon.className = 'fas fa-eye';
+    }
+  });
+
+  // ============================================================
+  // Forgot password placeholder
+  // ============================================================
+  document.getElementById('forgotLink').addEventListener('click', function(e) {
+    e.preventDefault();
+    showToast('密码重置功能开发中，请联系管理员', 'info');
+  });
+
+  // ============================================================
+  // Validation helpers
+  // ============================================================
+  function setError(fieldId, message) {
+    const errEl = document.getElementById('err' + fieldId.charAt(0).toUpperCase() + fieldId.slice(1));
+    const input = document.getElementById(fieldId);
+    if (errEl) {
+      if (message) {
+        errEl.textContent = message;
+        errEl.classList.add('show');
+      } else {
+        errEl.classList.remove('show');
+      }
+    }
+    if (input) {
+      if (message) input.classList.add('error');
+      else input.classList.remove('error');
+    }
+  }
+
+  // Real-time validation on blur
+  document.getElementById('loginEmail').addEventListener('blur', function() {
+    if (!this.value.trim()) {
+      setError('loginEmail', '请输入邮箱地址');
+    } else if (!EMAIL_REGEX.test(this.value.trim())) {
+      setError('loginEmail', '邮箱格式不正确');
+    } else {
+      setError('loginEmail', '');
+    }
+  });
+
+  document.getElementById('loginPassword').addEventListener('blur', function() {
+    if (!this.value) {
+      setError('loginPassword', '请输入密码');
+    } else {
+      setError('loginPassword', '');
+    }
+  });
+
+  // ============================================================
+  // Login form submission
+  // ============================================================
+  document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+
+    let hasError = false;
+
+    if (!email) { setError('loginEmail', '请输入邮箱地址'); hasError = true; }
+    else if (!EMAIL_REGEX.test(email)) { setError('loginEmail', '邮箱格式不正确'); hasError = true; }
+
+    if (!password) { setError('loginPassword', '请输入密码'); hasError = true; }
+
+    if (hasError) {
+      showToast('请检查并修正表单中的错误', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 登录中...';
+
+    try {
+      const data = await apiRequest('/api/v1/auth/login', { email, password });
+
+      // Store auth data
+      localStorage.setItem('auth_token', data.token.access_token);
+      localStorage.setItem('auth_refresh_token', data.token.refresh_token);
+      localStorage.setItem('auth_user', JSON.stringify({
+        ...data.user,
+        expires_at: Date.now() + (data.token.expires_in * 1000)
+      }));
+
+      showToast(`欢迎回来，${data.user.username}！`, 'success');
+
+      // Redirect after short delay
+      setTimeout(() => {
+        window.location.href = '/';
+      }, 1200);
+    } catch (err) {
+      showToast(err.message, 'error');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-right-to-bracket"></i> 登 录';
+    }
+  });
+
+  // ============================================================
+  // Init
+  // ============================================================
+  handleEmailFromURL();
+
+})();
+</script>
+</body>
+</html>

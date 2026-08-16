@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """FastAPI application entry point for the Population & Economic Data Analysis Platform.
 
-This module wires every domain router (population, predict, economy, 3D, tiles)
+This module wires every domain router (population, predict, economy, 3D, tiles, auth)
 into a single application served on one port (8000). The frontend static files
 are served directly from ``/`` so that all pages share the same origin as the
 API — no CORS, no second port.
@@ -13,14 +13,28 @@ Run from the ``backend/`` directory::
 
 import os
 import logging
+import time
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
 from app.config import FRONTEND_DIR, TEST_RESULTS_DIR, HOST, PORT
-from app.routers import population, predict, economy, tiles, three_d
+from app.routers import population, predict, economy, tiles, three_d, auth
+from app.routers import user_predict as user_predict_router
+from app.routers import admin as admin_router
+from app.routers import analytics as analytics_router
+from app.routers import community as community_router
+from app.routers import admin_community as admin_community_router
+from app.database import init_db
+from app.access_log import init_access_db, log_request, _client_ip
+from app.utils.exceptions import AuthException
+from app.utils.response import error_response
+from app.utils.security import decode_token
+from app.database import SessionLocal
+from app.models.auth import TokenBlacklist
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -37,21 +51,201 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# --------------------------------------------------------------------------- #
+# Access logging middleware — records every request to access_log.db.
+# Skipped for: /favicon.ico and paths that start with "/_/" (reserved).
+# Errors are swallowed so analytics never breaks the user request.
+# --------------------------------------------------------------------------- #
+_PATH_SKIP_PREFIXES = ("/favicon.ico", "/_/",)
+_EXT_SKIP = (
+    ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".webp",
+    ".css", ".js", ".map", ".woff", ".woff2", ".ttf", ".eot",
+    ".mp4", ".mp3", ".ogg", ".wav",
+)
+
+
+def _should_record(path: str) -> bool:
+    if any(path.startswith(p) for p in _PATH_SKIP_PREFIXES):
+        return False
+    if any(path.endswith(ext) or ext + "?" in path for ext in _EXT_SKIP):
+        return False
+    return True
+
+
+def _extract_uid_from_headers(request: Request) -> int | None:
+    """Cheap best-effort JWT uid lookup (no DB call unless necessary)."""
+    auth = request.headers.get("authorization") or ""
+    if not auth.lower().startswith("bearer "):
+        return None
+    token = auth.split(None, 1)[1].strip()
+    payload = decode_token(token)
+    if not payload or payload.get("type") != "access":
+        return None
+    jti = payload.get("jti", "")
+    uid_str = payload.get("sub")
+    if not uid_str:
+        return None
+    try:
+        uid = int(uid_str)
+    except Exception:
+        return None
+    # Expensive check: blacklist & token version
+    try:
+        with SessionLocal() as db:
+            if jti and db.query(TokenBlacklist).filter(TokenBlacklist.jti == jti).first():
+                return None
+            from app.models.auth import User as _U
+            u = db.query(_U).filter(_U.uid == uid).first()
+            if u is None or u.status == 0:
+                return None
+            tv = payload.get("token_version", -1)
+            if u.token_version != tv:
+                return None
+    except Exception:
+        return None
+    return uid
+
+
+@app.middleware("http")
+async def access_log_middleware(request: Request, call_next):
+    t0 = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    except Exception:
+        status_code = 500
+        raise
+    finally:
+        try:
+            path = request.url.path or "/"
+            if _should_record(path):
+                latency_ms = int((time.perf_counter() - t0) * 1000)
+                log_request(
+                    ip=_client_ip(request),
+                    method=request.method,
+                    path=path,
+                    status_code=status_code,
+                    latency_ms=latency_ms,
+                    user_agent=request.headers.get("user-agent"),
+                    referer=request.headers.get("referer"),
+                    uid=_extract_uid_from_headers(request),
+                )
+        except Exception:
+            logger.warning("access_log middleware exception (ignored)", exc_info=True)
+
+
+# --------------------------------------------------------------------------- #
+# Global exception handlers
+# --------------------------------------------------------------------------- #
+
+@app.exception_handler(AuthException)
+async def auth_exception_handler(request: Request, exc: AuthException):
+    """Handle AuthException and return unified JSON response."""
+    return JSONResponse(
+        status_code=exc.code,
+        content=error_response(
+            msg=exc.msg,
+            code=exc.code,
+            data=exc.data,
+        ),
+    )
+
+
+@app.exception_handler(ValidationError)
+async def validation_exception_handler(request: Request, exc: ValidationError):
+    """Handle Pydantic validation errors and return unified JSON response."""
+    errors = exc.errors()
+    error_details = []
+    for err in errors:
+        loc = " -> ".join(str(l) for l in err["loc"])
+        error_details.append({
+            "field": loc,
+            "message": err["msg"],
+        })
+
+    return JSONResponse(
+        status_code=422,
+        content=error_response(
+            msg="参数校验失败",
+            code=422,
+            data=error_details,
+        ),
+    )
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """Handle HTTPException and return unified JSON response."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=error_response(
+            msg=exc.detail if isinstance(exc.detail, str) else str(exc.detail),
+            code=exc.status_code,
+        ),
+    )
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Catch-all exception handler for unhandled errors."""
+    logger.exception("Unhandled exception: %s", str(exc))
+    return JSONResponse(
+        status_code=500,
+        content=error_response(
+            msg="服务器内部错误",
+            code=500,
+        ),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Database initialization
+# --------------------------------------------------------------------------- #
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize database tables on application startup."""
+    init_db()
+    init_access_db()
+    logger.info("Database initialized successfully.")
+
+
 # --------------------------------------------------------------------------- #
 # Routers
 # --------------------------------------------------------------------------- #
 # population & predict share the /api prefix (their paths are disjoint);
-# economy is namespaced under /api/economy; 3D under /api/3d; tiles at root.
+# economy is namespaced under /api/economy; 3D under /api/3d; tiles at root;
+# auth and admin are namespaced under /api/v1 per the new spec.
 app.include_router(population.router, prefix="/api", tags=["population"])
 app.include_router(predict.router, prefix="/api", tags=["predict"])
+app.include_router(user_predict_router.router, prefix="/api/user-predict", tags=["user-predict"])
 app.include_router(economy.router, prefix="/api/economy", tags=["economy"])
 app.include_router(tiles.router, tags=["tiles"])
 app.include_router(three_d.router, prefix="/api/3d", tags=["3d"])
+app.include_router(auth.router, prefix="/api/v1", tags=["authentication"])
+app.include_router(admin_router.router, prefix="/api/v1", tags=["admin"])
+app.include_router(analytics_router.router, prefix="/api/v1", tags=["analytics"])
+app.include_router(community_router.router, prefix="/api/v1", tags=["community"])
+app.include_router(admin_community_router.router, prefix="/api/v1", tags=["admin-community"])
 
 
 # --------------------------------------------------------------------------- #
 # Auxiliary routes (must be registered before the catch-all StaticFiles mount)
 # --------------------------------------------------------------------------- #
+@app.get("/", response_class=Response)
+async def serve_hub():
+    """Serve the main hub/portal page as the landing page."""
+    hub_path = os.path.join(FRONTEND_DIR, "hub.html")
+    if not os.path.exists(hub_path):
+        raise HTTPException(status_code=404, detail="hub.html not found")
+    with open(hub_path, "r", encoding="utf-8") as f:
+        html = f.read()
+    return Response(content=html, media_type="text/html")
+
+
 @app.get("/favicon.ico", response_class=Response)
 async def favicon():
     svg = (
@@ -70,6 +264,14 @@ async def download_file(filename: str):
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="文件不存在")
     return FileResponse(file_path, media_type="application/octet-stream", filename=filename)
+
+
+# --------------------------------------------------------------------------- #
+# Uploaded files — served from backend/uploads/community/ directory
+# --------------------------------------------------------------------------- #
+UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads", "community")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=os.path.dirname(UPLOAD_DIR)), name="uploads")
 
 
 # --------------------------------------------------------------------------- #

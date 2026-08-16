@@ -221,7 +221,8 @@ async function plotPopulation() {
     setTimeout(() => {
       if (window.Plotly) {
         Plotly.relayout(chartDiv, { autosize: true });
-        Plotly.resize(chartDiv);
+        // Plotly.resize 在精简版 plotly.js 中可能缺失，做能力检测避免报错
+        if (typeof Plotly.resize === 'function') Plotly.resize(chartDiv);
       }
     }, 300);
     highlightActiveButton(location);

@@ -7,12 +7,102 @@ const countryMultiSelect = document.getElementById('countryMultiSelect');
 const forecastYearsInput = document.getElementById('forecastYears');
 const predictMultiBtn = document.getElementById('predictMultiBtn');
 const multiResultDiv = document.getElementById('multiResult');
+const multiModelSelect = document.getElementById('multiModelSelect');
 
 let allCountries = [];
 
+// 全局预测上下文：保存数据与所有模型，支持手动切换模型即时重绘
+let globalState = null; // { time, values, trainCutoff, forecastEnd, indicators, ctx, selectedModel }
+
 // polyfit / expFit / evaluateModel 已抽离至 utils.js，此处直接复用。
 
-function forecastPopulation(years, values, trainCutoff, forecastEndYear) {
+// R² 着色（与 user_prediction.js 一致）
+function r2Color(r2) {
+  if (r2 == null || isNaN(r2)) return '#6c757d';
+  if (r2 >= 0.9) return '#2ecc71';
+  if (r2 >= 0.7) return '#f39c12';
+  return '#e74c3c';
+}
+
+// --------------------------------------------------------------------------- #
+// 趋势模型构造（二次 / 三次 / 指数）
+// --------------------------------------------------------------------------- #
+function buildTrendModels(xTrain, yTrain) {
+  const models = [];
+
+  // 中心化/归一化年份到 [-1,1] 避免高次幂数值不稳定（x=2000 时 x³=8e9 导致病态矩阵）
+  const xMin = xTrain[0];
+  const xMax = xTrain[xTrain.length - 1];
+  const xCenter = (xMin + xMax) / 2;
+  const xScale = (xMax - xMin) / 2 || 1;
+  const xNorm = xTrain.map(x => (x - xCenter) / xScale);
+
+  const quadCoeffs = polyfit(xNorm, yTrain, 2);
+  if (quadCoeffs) {
+    models.push({
+      name: '二次多项式',
+      pred: (x) => { const xn = (x - xCenter) / xScale; return quadCoeffs.reduce((s, c, d) => s + c * Math.pow(xn, d), 0); },
+      coeffs: quadCoeffs,
+    });
+  }
+
+  const cubicCoeffs = polyfit(xNorm, yTrain, 3);
+  if (cubicCoeffs) {
+    models.push({
+      name: '三次多项式',
+      pred: (x) => { const xn = (x - xCenter) / xScale; return cubicCoeffs.reduce((s, c, d) => s + c * Math.pow(xn, d), 0); },
+      coeffs: cubicCoeffs,
+    });
+  }
+
+  const exp = expFit(xTrain, yTrain);
+  if (exp) {
+    models.push({
+      name: '指数模型',
+      pred: (x) => exp.a * Math.exp(exp.b * x),
+      coeffs: [exp.a, exp.b],
+    });
+  }
+
+  // 增长率衰减模型：拟合逐年对数增长率的线性趋势，捕捉人口增长率下降的 demographic transition。
+  // 比多项式/指数更适合长期外推：增长率 ≈ a + b*year，人口 = lastPop * Π exp(rate)。
+  if (xTrain.length >= 3 && yTrain.every(v => v > 0)) {
+    const grYears = [], logGr = [];
+    for (let i = 1; i < xTrain.length; i++) {
+      logGr.push(Math.log(yTrain[i]) - Math.log(yTrain[i - 1]));
+      grYears.push(xTrain[i]);
+    }
+    const grCoeffs = polyfit(grYears, logGr, 1);
+    if (grCoeffs && isFinite(grCoeffs[0]) && isFinite(grCoeffs[1])) {
+      const lastTrainYear = xTrain[xTrain.length - 1];
+      const lastTrainPop = yTrain[yTrain.length - 1];
+      const cache = new Map();
+      function growthPred(x) {
+        if (x <= lastTrainYear) return lastTrainPop;
+        if (cache.has(x)) return cache.get(x);
+        let pop = lastTrainPop;
+        for (let y = lastTrainYear + 1; y <= x; y++) {
+          pop *= Math.exp(grCoeffs[0] + grCoeffs[1] * y);
+        }
+        cache.set(x, pop);
+        return pop;
+      }
+      models.push({
+        name: '增长率衰减模型',
+        pred: growthPred,
+        coeffs: grCoeffs,
+      });
+    }
+  }
+
+  return models;
+}
+
+// --------------------------------------------------------------------------- #
+// forecastPopulation：训练 4 种趋势模型，返回包含所有模型的上下文。
+// ctx.forecastFor(modelName) 可对任一模型生成预测序列，供手动切换。
+// --------------------------------------------------------------------------- #
+function forecastPopulation(years, values, trainCutoff, validEndYear, forecastEndYear) {
   const cleanY = [], cleanV = [];
   for (let i = 0; i < years.length; i++) {
     const y = years[i], v = values[i];
@@ -28,73 +118,76 @@ function forecastPopulation(years, values, trainCutoff, forecastEndYear) {
   const yTrain = trainIdx.map(i => cleanV[i]);
   if (xTrain.length < 5) return null;
 
+  // 验证集 = 训练截止后 ~ validEndYear 的已知数据（实际观测），用于计算 R²
   const validIdx = [];
-  cleanY.forEach((y, i) => { if (y > trainCutoff && y <= forecastEndYear) validIdx.push(i); });
+  cleanY.forEach((y, i) => { if (y > trainCutoff && y <= validEndYear) validIdx.push(i); });
   const validX = validIdx.map(i => cleanY[i]);
   const validY = validIdx.map(i => cleanV[i]);
 
-  const models = [];
-
-  const quadCoeffs = polyfit(xTrain, yTrain, 2);
-  if (quadCoeffs) {
-    const pred = (x) => quadCoeffs.reduce((sum, c, d) => sum + c * Math.pow(x, d), 0);
-    models.push({ name: '二次多项式', pred, coeffs: quadCoeffs });
-  }
-
-  const cubicCoeffs = polyfit(xTrain, yTrain, 3);
-  if (cubicCoeffs) {
-    const pred = (x) => cubicCoeffs.reduce((sum, c, d) => sum + c * Math.pow(x, d), 0);
-    models.push({ name: '三次多项式', pred, coeffs: cubicCoeffs });
-  }
-
-  const exp = expFit(xTrain, yTrain);
-  if (exp) {
-    const pred = (x) => exp.a * Math.exp(exp.b * x);
-    models.push({ name: '指数模型', pred, coeffs: [exp.a, exp.b] });
-  }
-
+  const models = buildTrendModels(xTrain, yTrain);
   if (models.length === 0) return null;
 
-  let bestModel = null;
-  let bestScore = -Infinity;
-  const evaluations = [];
-  models.forEach(m => {
-    const evalResult = evaluateModel(m.pred, validX, validY);
-    if (evalResult && evalResult.r2 !== null) {
-      evaluations.push({ ...m, ...evalResult });
-      if (evalResult.r2 > bestScore) {
-        bestScore = evalResult.r2;
-        bestModel = { ...m, ...evalResult };
-      }
-    }
+  // 评估每个模型（验证集）
+  const evaluations = models.map(m => {
+    const er = evaluateModel(m.pred, validX, validY);
+    return {
+      ...m,
+      mae: er ? er.mae : null,
+      rmse: er ? er.rmse : null,
+      r2: er ? er.r2 : null,
+    };
   });
 
-  if (!bestModel) {
-    bestModel = models.find(m => m.name === '三次多项式') || models[0];
-    bestModel.mae = bestModel.rmse = bestModel.r2 = null;
-  }
+  // 自动择优：R² 最高
+  let best = null;
+  let bestScore = -Infinity;
+  evaluations.forEach(m => {
+    if (m.r2 !== null && m.r2 > bestScore) {
+      bestScore = m.r2;
+      best = m;
+    }
+  });
+  if (!best) best = evaluations.find(m => m.name === '三次多项式') || evaluations[0];
 
   const forecastX = [];
   for (let y = trainCutoff + 1; y <= forecastEndYear; y++) forecastX.push(y);
-  const forecastY = forecastX.map(x => Math.max(0, bestModel.pred(x)));
 
-  let methodDesc = `最佳模型: ${bestModel.name}`;
-  if (bestModel.name === '二次多项式' || bestModel.name === '三次多项式') {
-    const c = bestModel.coeffs;
-    methodDesc += `\n系数: [${c.map((v, i) => v.toFixed(i === 0 ? 1 : 6)).join(', ')}]`;
-  } else if (bestModel.name === '指数模型') {
-    methodDesc += `\ny = ${bestModel.coeffs[0].toFixed(2)} * exp(${bestModel.coeffs[1].toFixed(6)} * x)`;
+  // 对指定模型生成完整预测结果（与旧返回结构兼容）
+  function forecastFor(modelName) {
+    const m = evaluations.find(e => e.name === modelName) || best;
+    const forecastY = forecastX.map(x => Math.max(0, m.pred(x)));
+    const predictedOnValid = validX.map(x => m.pred(x));
+
+    let method = `模型: ${m.name}`;
+    if (m.name === '二次多项式' || m.name === '三次多项式') {
+      method += `\n系数: [${m.coeffs.map((v, i) => v.toFixed(i === 0 ? 1 : 6)).join(', ')}]`;
+    } else if (m.name === '指数模型') {
+      method += `\ny = ${m.coeffs[0].toFixed(2)} * exp(${m.coeffs[1].toFixed(6)} * x)`;
+    } else if (m.name === '增长率衰减模型') {
+      method += `\n对数增长率 ≈ ${m.coeffs[0].toFixed(6)} + ${m.coeffs[1].toFixed(8)} × 年份`;
+    }
+
+    const metrics = (m.r2 !== null && m.r2 !== undefined)
+      ? { mae: m.mae, rmse: m.rmse, r2: m.r2 }
+      : null;
+
+    return {
+      modelName: m.name,
+      method,
+      trainX: xTrain, trainY: yTrain,
+      forecastX, forecastY,
+      validX, validY, predictedOnValid,
+      metrics,
+      isBest: m.name === best.name,
+    };
   }
 
   return {
-    modelName: bestModel.name,
-    method: methodDesc,
+    bestName: best.name,
+    models: evaluations,   // [{name, coeffs, pred, r2, mae, rmse}]
+    forecastFor,
     trainX: xTrain, trainY: yTrain,
-    forecastX, forecastY,
-    validX, validY,
-    predictedOnValid: bestModel.pred ? validX.map(x => bestModel.pred(x)) : [],
-    metrics: bestModel.r2 !== null ? { mae: bestModel.mae, rmse: bestModel.rmse, r2: bestModel.r2 } : null,
-    allModels: evaluations.slice(0, 3)
+    validX, validY, forecastX,
   };
 }
 
@@ -125,81 +218,168 @@ async function globalPrediction() {
     const { time, values } = resp.data;
     if (!time || time.length < 10) throw new Error('数据不足');
 
-    const trainCutoff = 2026;
+    const trainCutoff = 2000;
+    const validEndYear = 2024;
     const forecastEnd = 2050;
 
-    const forecast = forecastPopulation(time, values, trainCutoff, forecastEnd);
-    if (!forecast) throw new Error('所有模型均无法拟合');
+    const ctx = forecastPopulation(time, values, trainCutoff, validEndYear, forecastEnd);
+    if (!ctx) throw new Error('所有模型均无法拟合');
 
     const indicators = await fetchKeyIndicators('World');
 
-    const traces = [];
-    const histIdx = time.filter(y => y <= trainCutoff).map(y => time.indexOf(y));
-    traces.push({
-      x: histIdx.map(i => time[i]),
-      y: histIdx.map(i => values[i]),
-      mode: 'lines', name: '历史 (至2026)',
-      line: { color: '#2c7da0', width: 3 }
-    });
-    traces.push({
-      x: forecast.forecastX, y: forecast.forecastY,
-      mode: 'lines+markers', name: '预测 (2027‑2050)',
-      line: { color: '#e67e22', width: 3, dash: 'dash' },
-      marker: { size: 5 }
-    });
-    if (forecast.validX.length > 0) {
-      traces.push({
-        x: forecast.validX, y: forecast.validY,
-        mode: 'markers+lines', name: '实际观测',
-        line: { color: '#27ae60', width: 2 },
-        marker: { size: 7, symbol: 'x' }
-      });
-    }
-
-    const layout = {
-      title: '🌍 全球人口预测 vs 实际 (多模型自动择优)',
-      xaxis: { title: '年份' },
-      yaxis: { title: '人口', tickformat: ',.0f' },
-      legend: { orientation: 'h', y: 1.1 }
+    globalState = {
+      time, values, trainCutoff, validEndYear, forecastEnd, indicators, ctx,
+      selectedModel: ctx.bestName,
     };
 
-    let html = '<div id="globalChartDiv" style="height:450px;"></div>';
-    html += `<div class="info"><b>🏆 ${forecast.modelName} 最终胜出</b><br>${forecast.method.replace(/\n/g, '<br>')}</div>`;
-    html += `<div>训练点数: ${forecast.trainX.length} | 验证点数: ${forecast.validX.length}</div>`;
+    // 结果骨架：徽章 + 模型表 + 图表 + 信息
+    globalResultDiv.innerHTML = `
+      <div id="globalModelBadge" class="current-model-badge"></div>
+      <div class="model-table-wrap"><table>
+        <thead><tr><th>选用</th><th>模型</th><th>R²</th><th>MAE</th><th>RMSE</th></tr></thead>
+        <tbody id="globalModelBody"></tbody>
+      </table></div>
+      <div id="globalChartDiv" style="height:450px;"></div>
+      <div id="globalInfo" style="margin-top:0.6rem;"></div>
+    `;
 
-    if (indicators) {
-      html += `<div><b>近期指标：</b>
-        <span class="factor-badge">CBR ${indicators.cbr?.toFixed(2)??'N/A'}‰</span>
-        <span class="factor-badge">CDR ${indicators.cdr?.toFixed(2)??'N/A'}‰</span>
-        <span class="factor-badge">TFR ${indicators.tfr?.toFixed(2)??'N/A'}</span>
-        <span class="factor-badge">寿命 ${indicators.lex?.toFixed(1)??'N/A'}岁</span>
-      </div>`;
-    }
-
-    if (forecast.metrics) {
-      html += `<div style="margin-top:0.5rem;"><b>📊 验证集拟合度 (2027‑${forecastEnd})</b><br>
-        MAE: ${forecast.metrics.mae.toLocaleString(undefined, {maximumFractionDigits:0})} 人<br>
-        RMSE: ${forecast.metrics.rmse.toLocaleString(undefined, {maximumFractionDigits:0})} 人<br>
-        R²: ${forecast.metrics.r2.toFixed(4)} 
-        ${forecast.metrics.r2 > 0.99 ? '✅ 极佳' : forecast.metrics.r2 > 0.95 ? '✔️ 良好' : forecast.metrics.r2 > 0.9 ? '⚠️ 一般' : '❌ 欠拟合'}</div>`;
-    }
-
-    if (forecast.allModels && forecast.allModels.length > 1) {
-      html += '<details style="margin-top:0.5rem;"><summary>📋 各模型验证对比</summary><ul>';
-      forecast.allModels.forEach(m => {
-        html += `<li><b>${m.name}</b>: R² = ${m.r2?.toFixed(4) ?? 'N/A'}, MAE = ${m.mae?.toLocaleString() ?? 'N/A'}</li>`;
-      });
-      html += '</ul></details>';
-    }
-
-    globalResultDiv.innerHTML = html;
-    setTimeout(() => Plotly.newPlot('globalChartDiv', traces, layout, { responsive: true }), 0);
+    bindGlobalModelTable();
+    renderGlobalModelTable();
+    renderGlobalInfo();
+    setTimeout(renderGlobalChart, 0);
 
   } catch (err) {
     if (globalResultDiv) globalResultDiv.innerHTML = `<p style="color:red;">❌ ${err.message}</p>`;
   } finally {
     if (predictGlobalBtn) predictGlobalBtn.disabled = false;
   }
+}
+
+// 模型表行点击（事件委托，tbody 在骨架内常驻）
+function bindGlobalModelTable() {
+  const body = document.getElementById('globalModelBody');
+  if (!body) return;
+  body.addEventListener('click', (e) => {
+    const row = e.target.closest('.model-row');
+    if (!row) return;
+    selectGlobalModel(row.dataset.model);
+  });
+}
+
+function renderGlobalModelTable() {
+  const s = globalState;
+  if (!s) return;
+  const body = document.getElementById('globalModelBody');
+  if (!body) return;
+
+  body.innerHTML = s.ctx.models.map(m => {
+    const isBest = m.name === s.ctx.bestName;
+    const isSel = m.name === s.selectedModel;
+    const r2Txt = (m.r2 == null || isNaN(m.r2)) ? '—' : m.r2.toFixed(4);
+    const maeTxt = (m.mae == null) ? '—' : Math.round(m.mae).toLocaleString();
+    const rmseTxt = (m.rmse == null) ? '—' : Math.round(m.rmse).toLocaleString();
+    return `<tr class="model-row${isSel ? ' selected' : ''}" data-model="${m.name}">
+      <td class="use-cell"><input type="radio" name="globalModelRadio" class="model-radio" value="${m.name}" ${isSel ? 'checked' : ''} title="选用此模型进行预测"></td>
+      <td>${m.name}${isBest ? ' <span class="badge-best">最佳</span>' : ''}</td>
+      <td><span style="color:${r2Color(m.r2)};font-weight:700;">${r2Txt}</span></td>
+      <td>${maeTxt}</td>
+      <td>${rmseTxt}</td>
+    </tr>`;
+  }).join('');
+
+  renderGlobalBadge();
+}
+
+function renderGlobalBadge() {
+  const s = globalState;
+  if (!s) return;
+  const el = document.getElementById('globalModelBadge');
+  if (!el) return;
+  const f = s.ctx.forecastFor(s.selectedModel);
+  const r2Txt = (f.metrics && f.metrics.r2 != null && !isNaN(f.metrics.r2)) ? f.metrics.r2.toFixed(4) : '—';
+  el.innerHTML =
+    `<span class="dot"></span>当前预测模型：${f.modelName}（R²=${r2Txt}）` +
+    `${f.isBest ? ' · 推荐' : ' · 手动指定'}`;
+}
+
+function selectGlobalModel(name) {
+  const s = globalState;
+  if (!s || !name) return;
+  if (name === s.selectedModel) { renderGlobalModelTable(); return; }
+  s.selectedModel = name;
+  renderGlobalModelTable();
+  renderGlobalInfo();
+  renderGlobalChart();
+}
+
+function renderGlobalInfo() {
+  const s = globalState;
+  if (!s) return;
+  const el = document.getElementById('globalInfo');
+  if (!el) return;
+  const f = s.ctx.forecastFor(s.selectedModel);
+
+  let html = `<div class="info"><b>🏆 ${f.modelName}</b>${f.isBest ? '（自动择优）' : '（手动指定）'}<br>${f.method.replace(/\n/g, '<br>')}</div>`;
+  html += `<div>训练点数: ${f.trainX.length} | 验证点数: ${f.validX.length}</div>`;
+
+  if (s.indicators) {
+    html += `<div><b>近期指标：</b>
+      <span class="factor-badge">CBR ${s.indicators.cbr?.toFixed(2) ?? 'N/A'}‰</span>
+      <span class="factor-badge">CDR ${s.indicators.cdr?.toFixed(2) ?? 'N/A'}‰</span>
+      <span class="factor-badge">TFR ${s.indicators.tfr?.toFixed(2) ?? 'N/A'}</span>
+      <span class="factor-badge">寿命 ${s.indicators.lex?.toFixed(1) ?? 'N/A'}岁</span>
+    </div>`;
+  }
+
+  if (f.metrics) {
+    html += `<div style="margin-top:0.5rem;"><b>📊 验证集拟合度 (${s.trainCutoff + 1}‑${s.validEndYear})</b><br>
+      MAE: ${f.metrics.mae.toLocaleString(undefined, { maximumFractionDigits: 0 })} 人<br>
+      RMSE: ${f.metrics.rmse.toLocaleString(undefined, { maximumFractionDigits: 0 })} 人<br>
+      R²: ${f.metrics.r2.toFixed(4)}
+      ${f.metrics.r2 > 0.99 ? '✅ 极佳' : f.metrics.r2 > 0.95 ? '✔️ 良好' : f.metrics.r2 > 0.9 ? '⚠️ 一般' : '❌ 欠拟合'}</div>`;
+  }
+
+  el.innerHTML = html;
+}
+
+function renderGlobalChart() {
+  const s = globalState;
+  if (!s) return;
+  const el = document.getElementById('globalChartDiv');
+  if (!el) return;
+  const f = s.ctx.forecastFor(s.selectedModel);
+  const { time, values, trainCutoff, forecastEnd } = s;
+
+  const traces = [];
+
+  const histX = [], histY = [];
+  for (let i = 0; i < time.length; i++) {
+    if (time[i] <= trainCutoff) { histX.push(time[i]); histY.push(values[i]); }
+  }
+  traces.push({
+    x: histX, y: histY, mode: 'lines', name: `历史 (至${trainCutoff})`,
+    line: { color: '#2c7da0', width: 3 }
+  });
+  traces.push({
+    x: f.forecastX, y: f.forecastY, mode: 'lines+markers',
+    name: `预测 (${trainCutoff + 1}‑${forecastEnd})`,
+    line: { color: '#e67e22', width: 3, dash: 'dash' }, marker: { size: 5 }
+  });
+  if (f.validX.length > 0) {
+    traces.push({
+      x: f.validX, y: f.validY, mode: 'markers+lines', name: '实际观测',
+      line: { color: '#27ae60', width: 2 }, marker: { size: 7, symbol: 'x' }
+    });
+  }
+
+  const r2Txt = (f.metrics && f.metrics.r2 != null) ? f.metrics.r2.toFixed(4) : '—';
+  const layout = {
+    title: `🌍 全球人口预测 · ${f.modelName} (R²=${r2Txt})`,
+    xaxis: { title: '年份' },
+    yaxis: { title: '人口', tickformat: ',.0f' },
+    legend: { orientation: 'h', y: 1.1 }
+  };
+  Plotly.newPlot(el, traces, layout, { responsive: true });
 }
 
 // ============ 多地区预测 ============
@@ -209,8 +389,10 @@ async function multiRegionPrediction() {
   if (!selected.length) return alert('请至少选择一个地区');
 
   const inputYears = parseInt(forecastYearsInput.value) || 0;
-  const trainCutoff = 2026;
-  const forecastEnd = inputYears > 0 ? trainCutoff + inputYears : 2050;
+  const trainCutoff = 2000;
+  const validEndYear = 2024;
+  const forecastEnd = inputYears > 0 ? validEndYear + inputYears : 2050;
+  const forcedModel = multiModelSelect ? multiModelSelect.value : '';
 
   multiResultDiv.innerHTML = '<div class="loading">⏳ 并行竞标预测中...</div>';
   if (predictMultiBtn) predictMultiBtn.disabled = true;
@@ -221,10 +403,11 @@ async function multiRegionPrediction() {
         params: { location: loc, attribute: 'TPopulation1July', start_year: 1950, end_year: 2100 }
       });
       if (!resp.data || resp.data.time.length < 5) return { location: loc, error: '数据不足' };
-      const forecast = forecastPopulation(resp.data.time, resp.data.values, trainCutoff, forecastEnd);
-      if (!forecast) return { location: loc, error: '拟合失败' };
+      const ctx = forecastPopulation(resp.data.time, resp.data.values, trainCutoff, validEndYear, forecastEnd);
+      if (!ctx) return { location: loc, error: '拟合失败' };
+      const f = ctx.forecastFor(forcedModel || ctx.bestName);
       const indicators = await fetchKeyIndicators(loc);
-      return { location: loc, forecast, indicators };
+      return { location: loc, forecast: f, isAuto: !forcedModel, indicators };
     });
 
     const results = await Promise.all(promises);
@@ -233,7 +416,7 @@ async function multiRegionPrediction() {
 
     results.forEach(res => {
       if (res.error) { html += `<p>${res.location}: ❌ ${res.error}</p>`; return; }
-      const { location, forecast, indicators } = res;
+      const { location, forecast, indicators, isAuto } = res;
       traces.push({
         x: forecast.trainX, y: forecast.trainY,
         mode: 'lines', name: `${location} 历史`, line: { width: 2 }
@@ -251,13 +434,13 @@ async function multiRegionPrediction() {
         });
       }
 
-      let card = `<details><summary><b>${location}</b> (${forecast.modelName})</summary>`;
+      let card = `<details><summary><b>${location}</b> (${forecast.modelName}${isAuto ? ' · 自动择优' : ' · 手动指定'})</summary>`;
       card += `<p>${forecast.method.replace(/\n/g, '<br>')}</p>`;
       if (indicators) {
-        card += `<p>近期指标: <span class="factor-badge">CBR ${indicators.cbr?.toFixed(2)??'N/A'}‰</span> ...</p>`;
+        card += `<p>近期指标: <span class="factor-badge">CBR ${indicators.cbr?.toFixed(2) ?? 'N/A'}‰</span> ...</p>`;
       }
       if (forecast.metrics) {
-        card += `<p>R²: ${forecast.metrics.r2?.toFixed(4) ?? 'N/A'}, MAE: ${forecast.metrics.mae?.toLocaleString()}</p>`;
+        card += `<p>R²: ${forecast.metrics.r2?.toFixed(4) ?? 'N/A'}, MAE: ${forecast.metrics.mae.toLocaleString()}</p>`;
       }
       card += '</details>';
       html += card;
@@ -268,7 +451,7 @@ async function multiRegionPrediction() {
 
     if (traces.length) {
       const layout = {
-        title: `多地区预测 (训练至${trainCutoff})`,
+        title: `多地区预测 (训练至${trainCutoff}${forcedModel ? ` · 统一模型:${forcedModel}` : ''})`,
         xaxis: { title: '年份' },
         yaxis: { title: '人口', tickformat: ',.0f' },
         legend: { orientation: 'h', y: 1.1 }

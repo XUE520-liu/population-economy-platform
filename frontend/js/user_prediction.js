@@ -1,558 +1,517 @@
-// ==================== 全局状态 ====================
-let dataPoints = [];
-let loadedIndicators = null;
-let latestFactors = {};
+// ==================== 用户自定义多因素人口预测 ====================
+// 调用后端 /api/user-predict 的多模型训练 / 指标覆盖预测 / 敏感度分析，
+// 真正实现“改一个指标 → 看人口响应”的自定义预测体验。
 
-const FACTOR_DEFS = [
-  { key: 'CBR', label: '粗出生率 ‰' },
-  { key: 'CDR', label: '粗死亡率 ‰' },
-  { key: 'TFR', label: '总和生育率' },
-  { key: 'LEx', label: '预期寿命 (岁)' },
-  { key: 'IMR', label: '婴儿死亡率 (‰)' },
-  { key: 'NetMigrations', label: '净迁移人数' }
-];
+const UP = API.USER_PREDICT;
 
-const BUILT_IN_WORLD_INDICATORS = (() => {
-  const years = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
-  return {
-    time: years,
-    columns: {
-      CBR: [36.5, 34.1, 31.4, 27.6, 24.3, 21.4, 19.0, 17.5],
-      CDR: [19.6, 15.8, 12.3, 9.7, 8.8, 8.0, 7.5, 7.6],
-      TFR: [5.0, 4.9, 4.6, 3.6, 3.1, 2.7, 2.5, 2.4],
-      LEx: [46.5, 50.3, 56.4, 62.8, 65.3, 67.8, 70.2, 72.6],
-      IMR: [141.5, 114.8, 88.4, 62.3, 48.3, 37.6, 28.9, 21.8],
-      NetMigrations: [-100000, -150000, -120000, 80000, 200000, 1800000, 2500000, 3200000],
-      TPopulation1July: [2.54e9,3.03e9,3.69e9,4.44e9,5.31e9,6.12e9,6.94e9,7.85e9],
-      TPopulationMale1July:[1.27e9,1.52e9,1.85e9,2.23e9,2.67e9,3.08e9,3.49e9,3.95e9],
-      TPopulationFemale1July:[1.27e9,1.51e9,1.84e9,2.21e9,2.64e9,3.04e9,3.45e9,3.90e9],
-      PopDensity: [19.5,23.3,28.3,34.1,40.8,47.0,53.3,60.2]
-    }
-  };
-})();
+// ---------------- 全局状态 ----------------
+const state = {
+  locations: [],
+  targets: [],          // [{key,label}]
+  indicatorDefs: [],    // [{key,label}]
+  trainResult: null,    // /train 完整响应
+  selectedModel: null,  // 当前展示的模型名
+  overrides: {},        // {CBR: [逐年份绝对值], ...} 待应用的覆盖
+  forecastResult: null, // /forecast 响应
+  sensitivityResult: null,
+  busy: false,
+};
 
-// DOM 元素
-const newYearInput = document.getElementById('newYear');
-const newValueInput = document.getElementById('newValue');
-const addRowBtn = document.getElementById('addRowBtn');
-const loadSampleBtn = document.getElementById('loadSampleBtn');
-const clearAllBtn = document.getElementById('clearAllBtn');
-const dataTableBody = document.querySelector('#dataTable tbody');
-const countryLoader = document.getElementById('countryLoader');
-const loadFromApiBtn = document.getElementById('loadFromApiBtn');
-const forecastYearsInput = document.getElementById('forecastYears');
-const modelSelect = document.getElementById('modelSelect');
-const curvePredictBtn = document.getElementById('curvePredictBtn');
-const multiFactorPredictBtn = document.getElementById('multiFactorPredictBtn');
-const targetSelect = document.getElementById('targetSelect');
-const extrapMethodSelect = document.getElementById('extrapMethodSelect');
-const resultContent = document.getElementById('resultContent');
-const factorInputsDiv = document.getElementById('factorInputs');
-const futureFeaturePreview = document.getElementById('futureFeaturePreview');
+// 指标中文标签（与后端 _indicator_label 对齐）
+const INDICATOR_LABELS = {
+  CBR: '粗出生率 (‰)',
+  CDR: '粗死亡率 (‰)',
+  TFR: '总和生育率',
+  LEx: '预期寿命 (岁)',
+  IMR: '婴儿死亡率 (‰)',
+  NetMigrations: '净迁移人数',
+};
 
-// ================== 初始化 ==================
+// ---------------- DOM 引用 ----------------
+const $ = (id) => document.getElementById(id);
+const els = {};
+
+function cacheEls() {
+  ['locationSelect','targetSelect','trainStart','trainEnd','forecastYears','extrapMethod','trainBtn',
+   'trainStatus','modelCard','modelTableBody','mainArea','mainChart','currentModelBadge','importanceDiv',
+   'adjustCard','indicatorPanel','applyOverridesBtn','resetOverridesBtn',
+   'advancedCard','advancedToggle','futureTableWrap','applyTableBtn',
+   'sensitivityIndicator','sensitivityBtn','sensitivityChart','sensitivityNote',
+   'resultTableHead','resultTableBody','loadingOverlay'
+  ].forEach(k => { els[k] = $(k); });
+}
+
+// ---------------- 工具 ----------------
+function isPopulationTarget(targetKey) {
+  return targetKey.includes('Population');
+}
+function fmtValue(v, targetKey) {
+  if (v == null || isNaN(v)) return '-';
+  if (isPopulationTarget(targetKey)) return Math.round(v).toLocaleString();
+  return Number(v).toLocaleString(undefined, {maximumFractionDigits: 2});
+}
+function fmtIndicator(key, v) {
+  if (v == null || isNaN(v)) return '-';
+  return (key === 'NetMigrations') ? Math.round(v).toLocaleString() : Number(v).toFixed(2);
+}
+function r2Color(r2) {
+  if (isNaN(r2)) return '#6c757d';
+  if (r2 >= 0.9) return '#2ecc71';
+  if (r2 >= 0.7) return '#f39c12';
+  return '#e74c3c';
+}
+async function apiPost(url, body) {
+  const resp = await fetch(API.BASE + url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body),
+  });
+  const data = await resp.json();
+  if (!resp.ok) throw new Error(data.detail || data.msg || `请求失败 (${resp.status})`);
+  return data;
+}
+async function apiGet(url) {
+  const resp = await fetch(API.BASE + url);
+  const data = await resp.json();
+  if (!resp.ok) throw new Error(data.detail || data.msg || `请求失败 (${resp.status})`);
+  return data;
+}
+function setBusy(b) {
+  state.busy = b;
+  if (els.loadingOverlay) els.loadingOverlay.style.display = b ? 'flex' : 'none';
+  document.querySelectorAll('button').forEach(btn => btn.disabled = b);
+}
+
+// ==================== 初始化 ====================
 async function init() {
-  renderTable();
-  latestFactors = { CBR: 17.5, CDR: 7.6, TFR: 2.4, LEx: 72.6, IMR: 21.8, NetMigrations: 3200000 };
-  renderFactorInputs();
+  cacheEls();
+  els.trainStart.value = 1950;
+  els.trainEnd.value = 2020;
+  els.forecastYears.value = 25;
+
   try {
-    const resp = await fetch(API.BASE + API.POPULATION.LOCATIONS);
-    const data = await resp.json();
-    countryLoader.innerHTML = '<option value="">— 从联合国加载真实国家（可选）—</option>';
-    data.locations.forEach(loc => {
-      const opt = document.createElement('option');
-      opt.value = loc;
-      opt.textContent = loc;
-      countryLoader.appendChild(opt);
+    const [locResp, tgtResp] = await Promise.all([
+      apiGet(UP.LOCATIONS), apiGet(UP.TARGETS),
+    ]);
+    state.locations = locResp.locations;
+    state.targets = tgtResp.targets;
+    state.indicatorDefs = tgtResp.indicators;
+
+    // 默认把常见大区排在前面
+    const priority = ['World','China','India','United States of America','Japan','Brazil'];
+    state.locations.sort((a,b) => {
+      const ai = priority.indexOf(a), bi = priority.indexOf(b);
+      if (ai !== -1 && bi !== -1) return ai - bi;
+      if (ai !== -1) return -1;
+      if (bi !== -1) return 1;
+      return a.localeCompare(b);
+    });
+    state.locations.forEach(l => {
+      const o = document.createElement('option');
+      o.value = l; o.textContent = l;
+      if (l === 'World') o.selected = true;
+      els.locationSelect.appendChild(o);
+    });
+    state.targets.forEach(t => {
+      const o = document.createElement('option');
+      o.value = t.key; o.textContent = t.label;
+      els.targetSelect.appendChild(o);
+    });
+    state.indicatorDefs.forEach(d => {
+      const o = document.createElement('option');
+      o.value = d.key; o.textContent = d.label;
+      els.sensitivityIndicator.appendChild(o);
     });
   } catch (e) {
-    console.warn('后端未连接，将使用内置世界数据');
+    els.trainStatus.textContent = '⚠ 后端未连接：' + e.message;
+    els.trainStatus.style.color = '#e74c3c';
   }
 }
 
-// ================== 表格操作 ==================
-function renderTable() {
-  dataTableBody.innerHTML = '';
-  if (dataPoints.length === 0) {
-    dataTableBody.innerHTML = '<tr><td colspan="4" style="color:#888;">暂无数据，请手动添加或加载示例</td></tr>';
+// ==================== 训练 ====================
+async function doTrain() {
+  if (state.busy) return;
+  setBusy(true);
+  els.trainStatus.textContent = '⏳ 正在训练 6 种模型…';
+  els.trainStatus.style.color = '#2c7da0';
+  try {
+    const body = {
+      location: els.locationSelect.value || 'World',
+      target: els.targetSelect.value || 'TPopulation1July',
+      train_start: parseInt(els.trainStart.value) || null,
+      train_end: parseInt(els.trainEnd.value) || null,
+      forecast_years: parseInt(els.forecastYears.value) || 25,
+      extrap_method: els.extrapMethod.value,
+    };
+    const res = await apiPost(UP.TRAIN, body);
+    state.trainResult = res;
+    state.forecastResult = null;
+    state.overrides = {};
+    state.selectedModel = res.best_model;
+
+    els.trainStatus.textContent = `✅ 训练完成：${res.location} · ${res.target_label} · ${res.models.length} 个模型 · 最佳=${res.models.find(m=>m.name===res.best_model).label}`;
+    els.modelCard.style.display = 'block';
+    els.mainArea.style.display = 'grid';
+    els.adjustCard.style.display = 'block';
+    els.advancedCard.style.display = 'block';
+    renderModelTable();
+    renderIndicatorPanel();
+    renderFutureTable();
+    renderMainChart();
+    renderImportance();
+    renderResultTable();
+  } catch (e) {
+    els.trainStatus.textContent = '❌ ' + e.message;
+    els.trainStatus.style.color = '#e74c3c';
+  } finally {
+    setBusy(false);
+  }
+}
+
+// ==================== 模型对比表 ====================
+function renderModelTable() {
+  const models = state.trainResult.models;
+  els.modelTableBody.innerHTML = models.map(m => {
+    const isBest = m.name === state.trainResult.best_model;
+    const isSel = m.name === state.selectedModel;
+    const r2Txt = isNaN(m.r2) ? '—' : m.r2.toFixed(4);
+    return `<tr class="model-row${isSel ? ' selected' : ''}" data-model="${m.name}" style="cursor:pointer;">
+      <td class="use-cell"><input type="radio" name="modelRadio" class="model-radio" value="${m.name}" ${isSel?'checked':''} title="选用此模型进行预测"></td>
+      <td>${m.label}${isBest ? ' <span class="badge-best">最佳</span>' : ''}</td>
+      <td><span style="color:${r2Color(m.r2)};font-weight:700;">${r2Txt}</span></td>
+      <td>${fmtValue(m.mae, state.trainResult.target)}</td>
+      <td>${fmtValue(m.rmse, state.trainResult.target)}</td>
+      <td>${m.baseline_forecast ? fmtValue(m.baseline_forecast[m.baseline_forecast.length-1], state.trainResult.target) : '-'}</td>
+    </tr>`;
+  }).join('');
+  document.querySelectorAll('.model-row').forEach(row => {
+    row.addEventListener('click', (e) => {
+      if (state.busy) return;
+      // 忽略对按钮/链接等子元素的重复处理（radio 会冒泡到这里，统一由行处理）
+      selectModel(row.dataset.model);
+    });
+  });
+  renderCurrentModelBadge();
+}
+
+function selectModel(name) {
+  if (!name || name === state.selectedModel) {
+    // 即使相同也刷新一下展示，确保 radio 状态正确
+    renderModelTable();
     return;
   }
-  dataPoints.forEach((p, i) => {
-    const row = document.createElement('tr');
-    row.innerHTML = `<td>${i + 1}</td><td>${p.year}</td><td>${p.value.toLocaleString()}</td><td><button class="danger" data-index="${i}">🗑️</button></td>`;
-    dataTableBody.appendChild(row);
-  });
-  document.querySelectorAll('#dataTable button.danger').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      dataPoints.splice(parseInt(e.target.dataset.index), 1);
-      renderTable();
-    });
-  });
+  state.selectedModel = name;
+  renderModelTable();
+  renderMainChart();
+  renderImportance();
+  renderResultTable();
+  // 若有覆盖，用新模型重新预测
+  if (Object.keys(state.overrides).length) runForecast();
 }
 
-function addDataPoint() {
-  const year = parseInt(newYearInput.value);
-  const value = parseFloat(newValueInput.value);
-  if (isNaN(year) || isNaN(value) || value < 0) return alert('请输入有效年份和人口数');
-  if (dataPoints.some(p => p.year === year)) return alert('该年份已存在');
-  dataPoints.push({ year, value });
-  dataPoints.sort((a, b) => a.year - b.year);
-  renderTable();
-  newYearInput.value = newValueInput.value = '';
+function renderCurrentModelBadge() {
+  if (!els.currentModelBadge || !state.trainResult) return;
+  const m = state.trainResult.models.find(x => x.name === state.selectedModel) || state.trainResult.models[0];
+  const r2Txt = isNaN(m.r2) ? '—' : m.r2.toFixed(4);
+  const isBest = m.name === state.trainResult.best_model;
+  els.currentModelBadge.innerHTML =
+    `<span class="dot"></span>当前预测模型：${m.label}` +
+    `（R²=${r2Txt}）${isBest ? '· 推荐' : '· 手动指定'}`;
 }
 
-function loadSampleData() {
-  dataPoints = [
-    { year: 1950, value: 2536300000 }, { year: 1960, value: 3034860000 },
-    { year: 1970, value: 3692360000 }, { year: 1980, value: 4443100000 },
-    { year: 1990, value: 5312790000 }, { year: 2000, value: 6127700000 },
-    { year: 2010, value: 6939900000 }, { year: 2020, value: 7849900000 }
+// ==================== 主图：历史 + 拟合 + 预测 ====================
+function renderMainChart() {
+  const tr = state.trainResult;
+  if (!tr) return;
+  const model = tr.models.find(m => m.name === state.selectedModel) || tr.models[0];
+  const targetKey = tr.target;
+  const isPop = isPopulationTarget(targetKey);
+
+  const histYears = tr.historical.years;
+  const histVals = tr.historical.values;
+  const fitted = model.fitted;
+  const futureYears = tr.future_years;
+  const baseline = model.baseline_forecast;
+
+  const traces = [
+    { x: histYears, y: histVals, mode: 'lines+markers', name: '历史实际',
+      line: {color: '#2c7da0', width: 2.5} },
+    { x: histYears, y: fitted, mode: 'lines', name: `${model.label} 拟合`,
+      line: {color: '#6c757d', dash: 'dot', width: 2} },
+    { x: futureYears, y: baseline, mode: 'lines+markers', name: '基线预测',
+      line: {color: '#27ae60', dash: 'dash', width: 2} },
   ];
-  renderTable();
+
+  if (state.forecastResult && state.forecastResult.model_name === state.selectedModel) {
+    traces.push({
+      x: futureYears, y: state.forecastResult.modified_forecast,
+      mode: 'lines+markers', name: '调整后预测',
+      line: {color: '#e67e22', dash: 'dash', width: 2.5},
+    });
+  }
+
+  const layout = {
+    title: `${tr.target_label} · ${model.label} (R²=${isNaN(model.r2)?'—':model.r2.toFixed(4)})`,
+    xaxis: {title: '年份', gridcolor: '#eef2f7'},
+    yaxis: {title: tr.target_label, tickformat: isPop ? ',.0f' : '.2f', gridcolor: '#eef2f7'},
+    legend: {orientation: 'h', y: -0.2},
+    margin: {l: 70, r: 30, t: 60, b: 60},
+    hovermode: 'x unified',
+  };
+  Plotly.newPlot(els.mainChart, traces, layout, {responsive: true, displayModeBar: false});
 }
 
-async function loadFromApi() {
-  const country = countryLoader.value;
-  if (!country) return alert('请选择一个国家');
+// ==================== 特征重要性 ====================
+function renderImportance() {
+  const tr = state.trainResult;
+  if (!tr) return;
+  const model = tr.models.find(m => m.name === state.selectedModel) || tr.models[0];
+  const imps = model.feature_importance.filter(i => i.feature !== 'year_norm');
+  // 按占比降序
+  imps.sort((a,b) => b.pct - a.pct);
+  const maxPct = Math.max(...imps.map(i => i.pct), 1);
+
+  els.importanceDiv.innerHTML = `
+    <p class="muted">指标对 <b>${tr.target_label}</b> 的影响（排列重要性占比，模型：${model.label}）</p>
+    <div class="importance-list">
+      ${imps.map(i => `
+        <div class="imp-row">
+          <span class="imp-label">${INDICATOR_LABELS[i.feature] || i.feature}</span>
+          <div class="imp-bar-bg"><div class="imp-bar" style="width:${(i.pct/maxPct*100).toFixed(1)}%;"></div></div>
+          <span class="imp-pct">${i.pct.toFixed(1)}%</span>
+        </div>
+      `).join('')}
+    </div>`;
+}
+
+// ==================== 指标调节面板（滑块） ====================
+function renderIndicatorPanel() {
+  const tr = state.trainResult;
+  if (!tr) return;
+  const lastIdx = tr.indicators.time.length - 1;
+  const cols = tr.indicators.columns;
+
+  els.indicatorPanel.innerHTML = state.indicatorDefs.map(d => {
+    const series = cols[d.key] || [];
+    const lastVal = series[lastIdx] != null ? series[lastIdx] : 0;
+    return `<div class="ind-card" data-key="${d.key}">
+      <div class="ind-head">
+        <span class="ind-name">${d.label}</span>
+        <span class="ind-mult">×1.00</span>
+      </div>
+      <div class="ind-current">当前: <b>${fmtIndicator(d.key, lastVal)}</b> → <span class="ind-target">${fmtIndicator(d.key, lastVal)}</span></div>
+      <input type="range" class="ind-slider" min="0.5" max="1.5" step="0.05" value="1.0" data-key="${d.key}">
+    </div>`;
+  }).join('');
+
+  document.querySelectorAll('.ind-slider').forEach(sl => {
+    sl.addEventListener('input', () => {
+      const key = sl.dataset.key;
+      const mult = parseFloat(sl.value);
+      const card = sl.closest('.ind-card');
+      card.querySelector('.ind-mult').textContent = '×' + mult.toFixed(2);
+      const series = tr.indicators.columns[key] || [];
+      const lastIdx2 = tr.indicators.time.length - 1;
+      const lastVal = series[lastIdx2] != null ? series[lastIdx2] : 0;
+      card.querySelector('.ind-target').textContent = fmtIndicator(key, lastVal * mult);
+    });
+  });
+}
+
+function buildOverridesFromSliders() {
+  const tr = state.trainResult;
+  const overrides = {};
+  const futureYears = tr.future_years;
+  document.querySelectorAll('.ind-slider').forEach(sl => {
+    const mult = parseFloat(sl.value);
+    if (Math.abs(mult - 1.0) < 1e-6) return;
+    const key = sl.dataset.key;
+    const baseline = tr.future_indicators[key] || [];
+    overrides[key] = baseline.map(v => v * mult);
+  });
+  return overrides;
+}
+
+async function applyOverrides() {
+  if (!state.trainResult || state.busy) return;
+  state.overrides = buildOverridesFromSliders();
+  await runForecast();
+}
+
+async function runForecast() {
+  if (!state.trainResult) return;
+  if (Object.keys(state.overrides).length === 0) {
+    state.forecastResult = null;
+    renderMainChart();
+    renderFutureTable();
+    renderResultTable();
+    return;
+  }
+  setBusy(true);
   try {
-    const [popResp, indResp] = await Promise.all([
-      fetch(`${API.BASE}${API.POPULATION.ATTRIBUTE_SERIES}?location=${encodeURIComponent(country)}&attribute=TPopulation1July&start_year=1950&end_year=2026`),
-      fetch(`${API.BASE}${API.POPULATION.INDICATORS}?location=${encodeURIComponent(country)}&start_year=1950&end_year=2026&columns=CBR,CDR,TFR,LEx,IMR,NetMigrations,TPopulation1July,TPopulationMale1July,TPopulationFemale1July,PopDensity`)
-    ]);
-    const popData = await popResp.json();
-    const indData = await indResp.json();
-
-    dataPoints = popData.time.map((y, i) => ({ year: y, value: popData.values[i] })).filter(p => p.value != null);
-    dataPoints.sort((a, b) => a.year - b.year);
-    renderTable();
-
-    loadedIndicators = indData;
-    const lastIdx = indData.time.length - 1;
-    FACTOR_DEFS.forEach(f => {
-      const vals = indData.columns[f.key];
-      latestFactors[f.key] = (vals && vals[lastIdx] != null) ? vals[lastIdx] : 0;
+    const res = await apiPost(UP.FORECAST, {
+      location: state.trainResult.location,
+      target: state.trainResult.target,
+      model_name: state.selectedModel,
+      overrides: state.overrides,
     });
-    renderFactorInputs();
-    resultContent.innerHTML = '<p style="color:#2c7da0;">✅ 真实数据加载成功，已替换默认训练数据。</p>';
-  } catch (err) {
-    alert('加载失败：' + err.message);
+    state.forecastResult = res;
+    renderMainChart();
+    renderFutureTable();
+    renderResultTable();
+  } catch (e) {
+    alert('预测失败：' + e.message);
+  } finally {
+    setBusy(false);
   }
 }
 
-// ================== 因素面板 ==================
-function renderFactorInputs() {
-  factorInputsDiv.innerHTML = '';
-  FACTOR_DEFS.forEach(f => {
-    const val = latestFactors[f.key] ?? 0;
-    const displayVal = f.key === 'NetMigrations' ? Math.round(val) : val.toFixed(2);
-    const div = document.createElement('div');
-    div.className = 'factor-item';
-    div.innerHTML = `<label for="factor_${f.key}">${f.label}</label>
-                     <input type="number" id="factor_${f.key}" value="${displayVal}" step="any">`;
-    factorInputsDiv.appendChild(div);
+function resetOverrides() {
+  document.querySelectorAll('.ind-slider').forEach(sl => {
+    sl.value = 1.0;
+    const card = sl.closest('.ind-card');
+    card.querySelector('.ind-mult').textContent = '×1.00';
+    const key = sl.dataset.key;
+    const tr = state.trainResult;
+    const series = tr.indicators.columns[key] || [];
+    const lastIdx = tr.indicators.time.length - 1;
+    const lastVal = series[lastIdx] != null ? series[lastIdx] : 0;
+    card.querySelector('.ind-target').textContent = fmtIndicator(key, lastVal);
   });
+  state.overrides = {};
+  state.forecastResult = null;
+  renderMainChart();
+  renderFutureTable();
 }
 
-function getUserFactors() {
-  const factors = {};
-  FACTOR_DEFS.forEach(f => {
-    const input = document.getElementById(`factor_${f.key}`);
-    factors[f.key] = input ? parseFloat(input.value) || 0 : (latestFactors[f.key] || 0);
-  });
-  return factors;
-}
+// ==================== 高级：逐年编辑表 ====================
+function renderFutureTable() {
+  const tr = state.trainResult;
+  if (!tr) return;
+  const futureYears = tr.future_years;
+  const keys = state.indicatorDefs.map(d => d.key);
+  // 若有覆盖结果，显示覆盖后的值；否则显示基线
+  const source = state.forecastResult ? state.forecastResult.future_indicators : tr.future_indicators;
 
-// ================== 特征外推 ==================
-function extrapolateFeature(series, years, futureYears, method) {
-  const n = series.length;
-  if (method === 'last') {
-    return futureYears.map(() => series[n - 1]);
-  } else if (method === 'linear') {
-    const xMean = years.reduce((s, v) => s + v, 0) / n;
-    const yMean = series.reduce((s, v) => s + v, 0) / n;
-    let num = 0, den = 0;
-    for (let i = 0; i < n; i++) {
-      num += (years[i] - xMean) * (series[i] - yMean);
-      den += (years[i] - xMean) ** 2;
-    }
-    if (den === 0) return futureYears.map(() => series[n - 1]);
-    const slope = num / den;
-    const intercept = yMean - slope * xMean;
-    return futureYears.map(y => intercept + slope * y);
-  } else if (method === 'average5') {
-    const recent = series.slice(-5);
-    const avg = recent.reduce((s, v) => s + v, 0) / recent.length;
-    return futureYears.map(() => avg);
-  }
-  return futureYears.map(() => series[n - 1]);
-}
-
-function computeFutureFeatures(indicators, featureKeys, futureYears, method) {
-  const time = indicators.time;
-  const futureFeatures = {};
-  featureKeys.forEach(key => {
-    const series = indicators.columns[key];
-    if (!series || series.length < 2) {
-      futureFeatures[key] = futureYears.map(() => 0);
-    } else {
-      futureFeatures[key] = extrapolateFeature(series, time, futureYears, method);
-    }
-  });
-  return futureFeatures;
-}
-
-function renderFeaturePreview(futureYears, futureFeatures, method) {
-  const keys = FACTOR_DEFS.map(f => f.key);
-  let html = `<p><strong>🔮 未来特征预览（外推方法：${method==='last'?'沿用当前值':method==='linear'?'线性外推':'近5年均值'}）</strong></p>
-              <table class="data-table"><thead><tr><th>年份</th>${keys.map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>`;
-  futureYears.forEach((year, idx) => {
-    html += `<tr><td>${year}</td>`;
+  let html = `<table class="future-table"><thead><tr><th>年份</th>`;
+  keys.forEach(k => { html += `<th>${INDICATOR_LABELS[k] || k}</th>`; });
+  html += `</tr></thead><tbody>`;
+  futureYears.forEach((yr, i) => {
+    html += `<tr><td>${yr}</td>`;
     keys.forEach(k => {
-      const val = futureFeatures[k][idx];
-      const display = (k === 'NetMigrations' ? Math.round(val) : val.toFixed(2));
-      html += `<td><input class="feature-edit" data-feature="${k}" data-idx="${idx}" value="${display}" style="width:90px;"></td>`;
+      const v = source[k] ? source[k][i] : 0;
+      html += `<td><input class="ft-edit" data-key="${k}" data-idx="${i}" value="${fmtIndicator(k, v)}" step="any"></td>`;
     });
-    html += '</tr>';
+    html += `</tr>`;
   });
-  html += '</tbody></table><p class="note">✏️ 可直接修改表格数值，预测将实时响应。</p>';
-  futureFeaturePreview.innerHTML = html;
+  html += `</tbody></table>`;
+  els.futureTableWrap.innerHTML = html;
 
-  document.querySelectorAll('.feature-edit').forEach(input => {
-    input.addEventListener('change', function () {
-      const feature = this.dataset.feature;
+  document.querySelectorAll('.ft-edit').forEach(inp => {
+    inp.addEventListener('change', function() {
+      const key = this.dataset.key;
       const idx = parseInt(this.dataset.idx);
-      const newVal = parseFloat(this.value);
-      if (!isNaN(newVal) && futureFeatures[feature]) {
-        futureFeatures[feature][idx] = newVal;
+      const v = parseFloat(this.value);
+      if (!isNaN(v)) {
+        // 写入 overrides（逐年份）
+        if (!state.overrides[key]) {
+          const baseline = state.trainResult.future_indicators[key] || [];
+          state.overrides[key] = baseline.slice();
+        }
+        state.overrides[key][idx] = v;
       }
     });
   });
 }
 
-// ================== 多因素回归 ==================
-function multiLinearRegression(X, y) {
-  const m = X.length, n = X[0].length;
-  const A = Array.from({ length: m }, (_, i) => [1, ...X[i]]);
-  const nCol = n + 1;
-  const ATA = Array(nCol).fill().map(() => Array(nCol).fill(0));
-  const ATy = Array(nCol).fill(0);
-  for (let i = 0; i < m; i++) {
-    for (let j = 0; j < nCol; j++) {
-      ATy[j] += A[i][j] * y[i];
-      for (let k = 0; k < nCol; k++) ATA[j][k] += A[i][j] * A[i][k];
-    }
-  }
-  const aug = ATA.map((row, i) => [...row, ATy[i]]);
-  for (let i = 0; i < nCol; i++) {
-    let max = i;
-    for (let k = i + 1; k < nCol; k++) if (Math.abs(aug[k][i]) > Math.abs(aug[max][i])) max = k;
-    [aug[i], aug[max]] = [aug[max], aug[i]];
-    for (let k = i + 1; k < nCol; k++) {
-      const f = aug[k][i] / aug[i][i];
-      for (let j = i; j <= nCol; j++) aug[k][j] -= f * aug[i][j];
-    }
-  }
-  const beta = Array(nCol).fill(0);
-  for (let i = nCol - 1; i >= 0; i--) {
-    let sum = aug[i][nCol];
-    for (let j = i + 1; j < nCol; j++) sum -= aug[i][j] * beta[j];
-    beta[i] = sum / aug[i][i];
-  }
-  return beta;
-}
-
-function standardizedCoefs(X, y, betas) {
-  const m = X.length, n = X[0].length;
-  const Xnorm = X.map(row => [...row]);
-  const yMean = y.reduce((s,v)=>s+v,0)/m;
-  const yStd = Math.sqrt(y.reduce((s,v)=>s+(v-yMean)**2,0)/m) || 1;
-  const yNorm = y.map(v => (v - yMean) / yStd);
-  const means = [], stds = [];
-  for (let j = 0; j < n; j++) {
-    const colMean = X.reduce((s,row)=>s+row[j],0)/m;
-    const colStd = Math.sqrt(X.reduce((s,row)=>s+(row[j]-colMean)**2,0)/m) || 1;
-    means.push(colMean);
-    stds.push(colStd);
-    Xnorm.forEach(row => row[j] = (row[j] - colMean) / colStd);
-  }
-  const betaStd = multiLinearRegression(Xnorm, yNorm);
-  return betaStd.slice(1);
-}
-
-async function performMultiFactorPrediction() {
-  if (!loadedIndicators) {
-    loadedIndicators = BUILT_IN_WORLD_INDICATORS;
-    latestFactors = { CBR: 17.5, CDR: 7.6, TFR: 2.4, LEx: 72.6, IMR: 21.8, NetMigrations: 3200000 };
-    renderFactorInputs();
-  }
-
-  const targetKey = targetSelect.value;
-  const featureKeys = FACTOR_DEFS.map(f => f.key);
-  const timeList = loadedIndicators.time;
-  const columns = loadedIndicators.columns;
-
-  if (!columns[targetKey]) {
-    alert(`数据中不包含目标列：${targetKey}`);
+async function applyTableOverrides() {
+  if (Object.keys(state.overrides).length === 0) {
+    alert('请先在表格中修改任意指标值');
     return;
   }
+  await runForecast();
+}
 
-  const Xtrain = [], Ytrain = [], trainYears = [];
-  for (let i = 0; i < timeList.length; i++) {
-    const y = columns[targetKey][i];
-    if (y == null || isNaN(y)) continue;
-    const xRow = [];
-    let valid = true;
-    for (const fk of featureKeys) {
-      const val = columns[fk] ? columns[fk][i] : null;
-      if (val == null || isNaN(val)) { valid = false; break; }
-      xRow.push(val);
-    }
-    if (valid) {
-      Xtrain.push(xRow);
-      Ytrain.push(y);
-      trainYears.push(timeList[i]);
-    }
+// ==================== 敏感度分析 ====================
+async function doSensitivity() {
+  if (!state.trainResult || state.busy) return;
+  const indicator = els.sensitivityIndicator.value;
+  setBusy(true);
+  try {
+    const res = await apiPost(UP.SENSITIVITY, {
+      location: state.trainResult.location,
+      target: state.trainResult.target,
+      model_name: state.selectedModel,
+      indicator: indicator,
+      num_points: 40,
+    });
+    state.sensitivityResult = res;
+    renderSensitivityChart();
+    els.sensitivityNote.textContent = `基线 ${INDICATOR_LABELS[indicator]||indicator} = ${fmtIndicator(indicator, res.baseline_value)} → 预测 ${fmtValue(res.baseline_prediction, state.trainResult.target)}`;
+  } catch (e) {
+    alert('敏感度分析失败：' + e.message);
+  } finally {
+    setBusy(false);
   }
+}
 
-  if (Xtrain.length < featureKeys.length + 2) {
-    resultContent.innerHTML = '<p style="color:red;">❌ 训练样本不足，无法进行多因素回归。</p>';
-    return;
-  }
+function renderSensitivityChart() {
+  const r = state.sensitivityResult;
+  const tr = state.trainResult;
+  if (!r) return;
+  const indLabel = INDICATOR_LABELS[r.indicator] || r.indicator;
 
-  const betas = multiLinearRegression(Xtrain, Ytrain);
-  const stdBetas = standardizedCoefs(Xtrain, Ytrain, betas);
+  const traces = [
+    { x: r.sweep_values, y: r.predictions, mode: 'lines+markers', name: '响应曲线',
+      line: {color: '#8e44ad', width: 3} },
+    { x: [r.baseline_value], y: [r.baseline_prediction], mode: 'markers', name: '当前基线',
+      marker: {color: '#e74c3c', size: 12, symbol: 'star'} },
+  ];
+  const layout = {
+    title: `${indLabel} 对 ${tr.target_label} 的影响（模型：${tr.models.find(m=>m.name===r.model_name).label}）`,
+    xaxis: {title: indLabel, gridcolor: '#eef2f7'},
+    yaxis: {title: tr.target_label, tickformat: isPopulationTarget(tr.target) ? ',.0f' : '.2f', gridcolor: '#eef2f7'},
+    legend: {orientation: 'h', y: -0.2},
+    margin: {l: 70, r: 30, t: 60, b: 60},
+  };
+  Plotly.newPlot(els.sensitivityChart, traces, layout, {responsive: true, displayModeBar: false});
+}
 
-  const method = extrapMethodSelect.value;
-  const forecastYears = parseInt(forecastYearsInput.value) || 25;
-  const lastTrainYear = trainYears[trainYears.length - 1];
-  const futureYears = Array.from({ length: forecastYears }, (_, i) => lastTrainYear + i + 1);
+// ==================== 预测结果表 ====================
+function renderResultTable() {
+  const tr = state.trainResult;
+  if (!tr) return;
+  const model = tr.models.find(m => m.name === state.selectedModel) || tr.models[0];
+  const futureYears = tr.future_years;
+  const baseline = model.baseline_forecast;
+  const modified = state.forecastResult && state.forecastResult.model_name === state.selectedModel
+    ? state.forecastResult.modified_forecast : null;
 
-  let futureFeatures = computeFutureFeatures(loadedIndicators, featureKeys, futureYears, method);
-  renderFeaturePreview(futureYears, futureFeatures, method);
-
-  const futurePred = futureYears.map((_, idx) => {
-    let pred = betas[0];
-    for (let i = 0; i < featureKeys.length; i++) {
-      pred += betas[i + 1] * futureFeatures[featureKeys[i]][idx];
+  els.resultTableHead.innerHTML = `<tr><th>年份</th><th>基线预测</th>${modified ? '<th>调整后</th><th>差异</th>' : ''}</tr>`;
+  let html = '';
+  futureYears.forEach((yr, i) => {
+    html += `<tr><td>${yr}</td><td>${fmtValue(baseline[i], tr.target)}</td>`;
+    if (modified) {
+      const diff = modified[i] - baseline[i];
+      const sign = diff >= 0 ? '+' : '';
+      html += `<td>${fmtValue(modified[i], tr.target)}</td><td style="color:${diff>=0?'#27ae60':'#e74c3c'};">${sign}${fmtValue(diff, tr.target)}</td>`;
     }
-    return pred;
+    html += `</tr>`;
   });
-
-  const fitted = Xtrain.map(x => betas[0] + x.reduce((s, xi, i) => s + betas[i+1]*xi, 0));
-
-  const absSum = stdBetas.reduce((s, v) => s + Math.abs(v), 0) || 1;
-  const importance = stdBetas.map((v, i) => ({ name: featureKeys[i], coef: v, pct: Math.abs(v)/absSum*100 }));
-
-  const traceActual = { x: trainYears, y: Ytrain, mode: 'lines+markers', name: '训练实际', line: { color: '#2c7da0' } };
-  const traceFit = { x: trainYears, y: fitted, mode: 'lines', name: '回归拟合', line: { dash: 'dot', color: '#6c757d' } };
-  const tracePred = { x: futureYears, y: futurePred, mode: 'lines+markers', name: '多因素预测', line: { dash: 'dash', color: '#e67e22' } };
-
-  const layout = { title: `多因素预测 (${targetSelect.selectedOptions[0].text})`, xaxis: { title: '年份' }, yaxis: { title: targetKey } };
-
-  let html = `<div id="chartDiv" style="height:420px;"></div>
-    <div style="margin-top:1rem;">
-      <h3>📊 特征重要性（标准化系数绝对值占比）</h3>
-      ${importance.map(imp => `
-        <div style="display:flex; align-items:center; gap:0.5rem; margin:0.3rem 0;">
-          <span style="width:120px;">${imp.name}</span>
-          <div style="flex:1; height:16px; background:#dee2e6; border-radius:8px; overflow:hidden;">
-            <div style="width:${imp.pct.toFixed(1)}%; height:100%; background:#2c7da0; border-radius:8px;"></div>
-          </div>
-          <span style="width:60px; text-align:right;">${imp.pct.toFixed(1)}%</span>
-          <span style="width:70px; font-size:0.8em; color:#6c757d;">(${imp.coef.toFixed(4)})</span>
-        </div>
-      `).join('')}
-      <p><b>📐 回归截距：</b>${betas[0].toFixed(4)}</p>
-    </div>
-    <div style="margin-top:1rem;">
-      <h3>📅 未来预测值（全部 ${futureYears.length} 年）</h3>
-      <div class="table-scroll">
-        <table class="result-table">
-          <thead>
-            <tr>
-              <th>年份</th>
-              <th>预测值</th>
-              ${featureKeys.map(k => `<th>${FACTOR_DEFS.find(f=>f.key===k)?.label || k}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>
-            ${futureYears.map((y, i) => `
-              <tr>
-                <td>${y}</td>
-                <td>${targetKey.includes('Population') ? futurePred[i].toLocaleString(undefined, {maximumFractionDigits:0}) : futurePred[i].toFixed(2)}</td>
-                ${featureKeys.map(k => {
-                  const val = futureFeatures[k][i];
-                  const isInt = (k === 'NetMigrations' || k.includes('Population'));
-                  return `<td>${isInt ? Math.round(val).toLocaleString() : val.toFixed(2)}</td>`;
-                }).join('')}
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>`;
-
-  resultContent.innerHTML = html;
-  setTimeout(() => Plotly.newPlot('chartDiv', [traceActual, traceFit, tracePred], layout, { responsive: true }), 0);
+  els.resultTableBody.innerHTML = html;
 }
 
-// ================== 曲线拟合相关 ==================
-function calculateRSquared(actual, predicted) {
-  const mean = actual.reduce((s, v) => s + v, 0) / actual.length;
-  const ssRes = actual.reduce((s, y, i) => s + Math.pow(y - predicted[i], 2), 0);
-  const ssTot = actual.reduce((s, y) => s + Math.pow(y - mean, 2), 0);
-  return ssTot === 0 ? 0 : 1 - ssRes / ssTot;
-}
-
-function polyfit(x, y, degree) {
-  const n = x.length;
-  if (n < degree + 1) return null;
-  const A = Array.from({ length: n }, (_, i) => Array.from({ length: degree + 1 }, (_, d) => Math.pow(x[i], d)));
-  const AT = A[0].map((_, c) => A.map(row => row[c]));
-  const ATA = Array(degree + 1).fill().map(() => Array(degree + 1).fill(0));
-  const ATy = Array(degree + 1).fill(0);
-  for (let i = 0; i <= degree; i++) {
-    for (let k = 0; k < n; k++) {
-      ATy[i] += AT[i][k] * y[k];
-      for (let j = 0; j <= degree; j++) ATA[i][j] += AT[i][k] * A[k][j];
-    }
-  }
-  const aug = ATA.map((row, i) => [...row, ATy[i]]);
-  for (let i = 0; i <= degree; i++) {
-    let max = i;
-    for (let k = i + 1; k <= degree; k++) if (Math.abs(aug[k][i]) > Math.abs(aug[max][i])) max = k;
-    [aug[i], aug[max]] = [aug[max], aug[i]];
-    for (let k = i + 1; k <= degree; k++) {
-      const f = aug[k][i] / aug[i][i];
-      for (let j = i; j <= degree + 1; j++) aug[k][j] -= f * aug[i][j];
-    }
-  }
-  const coeffs = Array(degree + 1).fill(0);
-  for (let i = degree; i >= 0; i--) {
-    let sum = aug[i][degree + 1];
-    for (let j = i + 1; j <= degree; j++) sum -= aug[i][j] * coeffs[j];
-    coeffs[i] = sum / aug[i][i];
-  }
-  return coeffs.every(c => isFinite(c) && Math.abs(c) < 1e8) ? coeffs : null;
-}
-
-function expFit(x, y) {
-  const n = x.length;
-  let sx = 0, sy = 0, sxy = 0, sx2 = 0;
-  for (let i = 0; i < n; i++) {
-    const lnY = Math.log(y[i]);
-    sx += x[i]; sy += lnY; sxy += x[i] * lnY; sx2 += x[i] * x[i];
-  }
-  const b = (n * sxy - sx * sy) / (n * sx2 - sx * sx);
-  const a = Math.exp((sy - b * sx) / n);
-  return isFinite(a) && isFinite(b) && Math.abs(b) < 5 ? { a, b } : null;
-}
-
-function fitAllModels(x, y) {
-  const models = [];
-  const quad = polyfit(x, y, 2);
-  if (quad) {
-    const pred = x.map(xi => quad.reduce((s, c, d) => s + c * Math.pow(xi, d), 0));
-    models.push({ name: '二次多项式', r2: calculateRSquared(y, pred), predict: xi => quad.reduce((s, c, d) => s + c * Math.pow(xi, d), 0), formula: `y = ${quad.map((c,i)=> c.toFixed(i===0?2:6)+(i>0?'x^'+i:'')).join(' + ')}` });
-  }
-  const cubic = polyfit(x, y, 3);
-  if (cubic) {
-    const pred = x.map(xi => cubic.reduce((s, c, d) => s + c * Math.pow(xi, d), 0));
-    models.push({ name: '三次多项式', r2: calculateRSquared(y, pred), predict: xi => cubic.reduce((s, c, d) => s + c * Math.pow(xi, d), 0), formula: `y = ${cubic.map((c,i)=> c.toFixed(i===0?2:6)+(i>0?'x^'+i:'')).join(' + ')}` });
-  }
-  if (y.every(v => v > 0)) {
-    const expModel = expFit(x, y);
-    if (expModel) {
-      const pred = x.map(xi => expModel.a * Math.exp(expModel.b * xi));
-      models.push({ name: '指数模型', r2: calculateRSquared(y, pred), predict: xi => expModel.a * Math.exp(expModel.b * xi), formula: `y = ${expModel.a.toFixed(2)} * exp(${expModel.b.toFixed(6)} * x)` });
-    }
-  }
-  if (x.every(v => v > 0)) {
-    const lnX = x.map(Math.log);
-    const linLog = polyfit(lnX, y, 1);
-    if (linLog) {
-      const pred = x.map(xi => linLog[0] + linLog[1] * Math.log(xi));
-      models.push({ name: '对数模型', r2: calculateRSquared(y, pred), predict: xi => xi > 0 ? linLog[0] + linLog[1] * Math.log(xi) : 0, formula: `y = ${linLog[0].toFixed(2)} + ${linLog[1].toFixed(4)} * ln(x)` });
-    }
-  }
-  if (x.every(v => v > 0) && y.every(v => v > 0)) {
-    const lnX = x.map(Math.log), lnY = y.map(Math.log);
-    const powerFit = polyfit(lnX, lnY, 1);
-    if (powerFit) {
-      const a = Math.exp(powerFit[0]), b = powerFit[1];
-      const pred = x.map(xi => a * Math.pow(xi, b));
-      models.push({ name: '幂函数模型', r2: calculateRSquared(y, pred), predict: xi => xi > 0 ? a * Math.pow(xi, b) : 0, formula: `y = ${a.toFixed(2)} * x^${b.toFixed(4)}` });
-    }
-  }
-  const K = Math.max(...y) * 1.2;
-  if (y.every(v => v > 0 && v < K)) {
-    const transY = y.map(v => Math.log(K / v - 1));
-    const logFit = polyfit(x, transY, 1);
-    if (logFit && logFit[1] !== 0) {
-      const r = logFit[1], x0 = -logFit[0] / r;
-      const pred = x.map(xi => K / (1 + Math.exp(-r * (xi - x0))));
-      models.push({ name: '逻辑斯蒂 (S型)', r2: calculateRSquared(y, pred), predict: xi => K / (1 + Math.exp(-r * (xi - x0))), formula: `y = ${K.toFixed(0)} / (1 + exp(-${r.toFixed(4)} * (x - ${x0.toFixed(2)})))` });
-    }
-  }
-  return models;
-}
-
-function performCurvePrediction() {
-  if (dataPoints.length < 3) {
-    alert('至少需要3个数据点');
-    return;
-  }
-  const years = dataPoints.map(p => p.year);
-  const values = dataPoints.map(p => p.value);
-  const forecastYears = parseInt(forecastYearsInput.value) || 25;
-  const modelChoice = modelSelect.value;
-
-  const allModels = fitAllModels(years, values);
-  if (allModels.length === 0) {
-    resultContent.innerHTML = '<p style="color:red;">❌ 当前数据无法拟合任何模型</p>';
-    return;
-  }
-
-  let selectedModel;
-  if (modelChoice === 'auto') {
-    allModels.sort((a, b) => b.r2 - a.r2);
-    selectedModel = allModels[0];
-  } else {
-    const map = { quadratic: '二次多项式', cubic: '三次多项式', exponential: '指数模型', logarithmic: '对数模型', power: '幂函数模型', logistic: '逻辑斯蒂 (S型)' };
-    selectedModel = allModels.find(m => m.name === map[modelChoice]);
-    if (!selectedModel) return alert('所选模型无法拟合');
-  }
-
-  const lastYear = years[years.length - 1];
-  const futureX = Array.from({ length: forecastYears }, (_, i) => lastYear + i + 1);
-  const futureY = futureX.map(x => Math.max(0, selectedModel.predict(x)));
-
-  const traceHist = { x: years, y: values, mode: 'lines+markers', name: '历史数据', line: { color: '#2c7da0' } };
-  const traceFit = { x: years, y: years.map(selectedModel.predict), mode: 'lines', name: '拟合曲线', line: { dash: 'dot', color: '#6c757d' } };
-  const tracePred = { x: futureX, y: futureY, mode: 'lines+markers', name: '预测值', line: { dash: 'dash', color: '#e67e22' } };
-
-  const layout = { title: `曲线预测 (${selectedModel.name})  R² = ${selectedModel.r2.toFixed(4)}`, xaxis: { title: '年份' }, yaxis: { title: '人口', tickformat: ',.0f' } };
-
-  let html = `<div id="chartDiv" style="height:420px;"></div>
-    <div style="margin-top:1rem;"><b>🏆 模型：</b>${selectedModel.name} | <b>R²：</b>${selectedModel.r2.toFixed(4)}<br><b>📐 公式：</b>${selectedModel.formula}</div>
-    <div class="table-scroll" style="margin-top:1rem;">
-      <table class="result-table">
-        <thead><tr><th>年份</th><th>预测人口</th></tr></thead>
-        <tbody>
-          ${futureX.map((x, i) => `<tr><td>${x}</td><td>${Math.round(futureY[i]).toLocaleString()}</td></tr>`).join('')}
-        </tbody>
-      </table>
-    </div>`;
-  resultContent.innerHTML = html;
-  setTimeout(() => Plotly.newPlot('chartDiv', [traceHist, traceFit, tracePred], layout, { responsive: true }), 0);
-}
-
-// ================== 事件绑定 ==================
-addRowBtn.addEventListener('click', addDataPoint);
-loadSampleBtn.addEventListener('click', loadSampleData);
-clearAllBtn.addEventListener('click', () => { dataPoints = []; renderTable(); });
-loadFromApiBtn.addEventListener('click', loadFromApi);
-curvePredictBtn.addEventListener('click', performCurvePrediction);
-multiFactorPredictBtn.addEventListener('click', performMultiFactorPrediction);
-
-window.addEventListener('DOMContentLoaded', init);
+// ==================== 事件绑定 ====================
+document.addEventListener('DOMContentLoaded', () => {
+  cacheEls();
+  init();
+  els.trainBtn.addEventListener('click', doTrain);
+  els.applyOverridesBtn.addEventListener('click', applyOverrides);
+  els.resetOverridesBtn.addEventListener('click', resetOverrides);
+  els.applyTableBtn.addEventListener('click', applyTableOverrides);
+  els.sensitivityBtn.addEventListener('click', doSensitivity);
+  els.advancedToggle.addEventListener('click', () => {
+    els.advancedCard.classList.toggle('collapsed');
+    els.advancedToggle.textContent = els.advancedCard.classList.contains('collapsed') ? '展开逐年编辑' : '收起逐年编辑';
+  });
+});

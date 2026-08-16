@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>社区管理后台 · 人口与经济数据分析平台</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-void: #02040b;
+      --bg-card: rgba(10, 18, 30, 0.5);
+      --cyan: #05d5ff;
+      --magenta: #d946ef;
+      --gold: #fbbf24;
+      --text-main: #e2e8ff;
+      --text-dim: #8399c9;
+      --border-cyan: rgba(5, 213, 255, 0.18);
+      --glow-cyan: 0 0 18px rgba(5, 213, 255, 0.4);
+      --glow-magenta: 0 0 18px rgba(217, 70, 239, 0.35);
+      --red: #ef4444;
+      --green: #22c55e;
+      --orange: #f97316;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-void);
+      min-height: 100vh;
+      padding: 24px 20px;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(5, 213, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(5, 213, 255, 0.07) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: gridMove 20s linear infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+    @keyframes gridMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 50px 50px; }
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0, 0, 0, 0.15) 2px, rgba(0, 0, 0, 0.15) 4px
+      );
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(5, 213, 255, 0.08);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      border-radius: 40px;
+      padding: 10px 22px;
+      color: var(--cyan);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: all 0.3s;
+      backdrop-filter: blur(4px);
+    }
+    .back-btn:hover {
+      background: rgba(5, 213, 255, 0.18);
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.4);
+      transform: translateX(-3px);
+    }
+
+    .admin-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(217, 70, 239, 0.15));
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      border-radius: 40px;
+      padding: 10px 20px;
+      color: var(--red);
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.25);
+    }
+    .admin-badge i { filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.6)); }
+
+    .hero {
+      background: linear-gradient(105deg,
+        rgba(5, 213, 255, 0.08) 0%,
+        rgba(217, 70, 239, 0.08) 100%);
+      border-radius: 28px;
+      padding: 36px 36px 28px;
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      box-shadow:
+        0 0 60px -20px rgba(5, 213, 255, 0.3),
+        inset 0 0 60px -30px rgba(5, 213, 255, 0.15);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
+      animation: scanline 3s linear infinite;
+    }
+    @keyframes scanline {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .hero h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--magenta) 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      filter: drop-shadow(0 0 14px rgba(5, 213, 255, 0.5));
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+    }
+    .hero h1 i {
+      background: none;
+      color: var(--cyan);
+      font-size: 2.4rem;
+      filter: drop-shadow(0 0 10px var(--cyan));
+      animation: pulse-icon 2s ease-in-out infinite;
+    }
+    @keyframes pulse-icon {
+      0%, 100% { opacity: 0.8; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+
+    .hero-sub {
+      border-left: 4px solid var(--cyan);
+      padding-left: 16px;
+      color: var(--text-dim);
+      font-weight: 450;
+      font-size: 0.95rem;
+      max-width: 800px;
+    }
+
+    .hero-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 20px;
+    }
+    .stat-pill {
+      background: rgba(5, 213, 255, 0.08);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      border-radius: 40px;
+      padding: 10px 20px;
+      font-size: 0.85rem;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(4px);
+    }
+    .stat-pill strong { color: #fff; font-weight: 700; }
+
+    .locked-state {
+      text-align: center;
+      padding: 80px 40px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-cyan);
+      border-radius: 24px;
+      backdrop-filter: blur(20px);
+    }
+    .locked-state i {
+      font-size: 4rem;
+      color: var(--red);
+      filter: drop-shadow(0 0 20px rgba(239, 68, 68, 0.5));
+      margin-bottom: 20px;
+    }
+    .locked-state h2 {
+      font-size: 1.5rem;
+      color: #fff;
+      margin-bottom: 10px;
+    }
+    .locked-state p {
+      color: var(--text-dim);
+      margin-bottom: 24px;
+    }
+    .locked-state a {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      color: #02060f;
+      font-weight: 600;
+      padding: 12px 32px;
+      border-radius: 40px;
+      text-decoration: none;
+      transition: all 0.3s;
+    }
+    .locked-state a:hover {
+      box-shadow: 0 0 25px rgba(5, 213, 255, 0.6);
+      transform: translateY(-2px);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 20px;
+      background: rgba(8, 16, 30, 0.6);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      border-radius: 18px;
+      padding: 6px;
+      backdrop-filter: blur(12px);
+      overflow-x: auto;
+    }
+    .tab-btn {
+      flex: 1;
+      min-width: 180px;
+      background: transparent;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 20px;
+      color: var(--text-dim);
+      font-size: 0.92rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: all 0.3s;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+    .tab-btn i { font-size: 1rem; }
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(5, 213, 255, 0.08);
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      color: #02060f;
+      box-shadow: 0 0 20px rgba(5, 213, 255, 0.5);
+    }
+    .tab-btn.active i { color: #02060f; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .panel {
+      background: rgba(8, 16, 30, 0.5);
+      backdrop-filter: blur(20px);
+      border-radius: 24px;
+      padding: 24px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      box-shadow: 0 15px 40px -10px rgba(0, 0, 0, 0.9),
+                  inset 0 0 40px -15px rgba(5, 213, 255, 0.1);
+      margin-bottom: 20px;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(5, 213, 255, 0.15);
+    }
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .filter-group label {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+    .filter-group select,
+    .filter-group input {
+      background: rgba(4, 10, 22, 0.7);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 20px;
+      padding: 7px 14px;
+      color: var(--text-main);
+      font-size: 0.85rem;
+      font-family: inherit;
+      outline: none;
+      transition: all 0.2s;
+      min-width: 140px;
+    }
+    .filter-group select:focus,
+    .filter-group input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(5, 213, 255, 0.4);
+    }
+    .filter-group select option {
+      background: #07101e;
+      color: var(--text-main);
+    }
+    .filter-group input[type="date"] { cursor: pointer; }
+
+    .btn {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      border: none;
+      padding: 8px 22px;
+      border-radius: 40px;
+      color: #02060f;
+      font-weight: 600;
+      font-size: 0.85rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 0 15px rgba(5, 213, 255, 0.4);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn:hover {
+      box-shadow: 0 0 25px rgba(5, 213, 255, 0.7);
+      transform: translateY(-2px);
+    }
+    .btn-secondary {
+      background: rgba(5, 213, 255, 0.1);
+      color: var(--cyan);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      box-shadow: none;
+    }
+    .btn-secondary:hover {
+      background: rgba(5, 213, 255, 0.2);
+      box-shadow: 0 0 15px rgba(5, 213, 255, 0.3);
+    }
+    .btn-danger {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      color: #fff;
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+    }
+    .btn-danger:hover {
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.7);
+    }
+    .btn-magenta {
+      background: linear-gradient(135deg, var(--magenta), #a21caf);
+      color: #fff;
+      box-shadow: 0 0 15px rgba(217, 70, 239, 0.4);
+    }
+    .btn-magenta:hover {
+      box-shadow: 0 0 25px rgba(217, 70, 239, 0.7);
+    }
+    .btn-sm {
+      padding: 5px 14px;
+      font-size: 0.8rem;
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .report-list, .user-list, .config-list, .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .report-item, .user-item, .config-item, .log-item {
+      background: rgba(4, 10, 22, 0.6);
+      border: 1px solid rgba(5, 213, 255, 0.15);
+      border-radius: 16px;
+      padding: 16px 18px;
+      transition: all 0.3s;
+    }
+    .report-item, .user-item, .log-item { cursor: pointer; }
+    .report-item:hover, .user-item:hover, .log-item:hover {
+      border-color: rgba(5, 213, 255, 0.45);
+      background: rgba(8, 18, 34, 0.7);
+      transform: translateX(4px);
+    }
+    .config-item { cursor: default; }
+    .config-item:hover {
+      border-color: rgba(5, 213, 255, 0.45);
+      background: rgba(8, 18, 34, 0.7);
+    }
+
+    .report-header, .user-header, .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .report-id, .user-name, .log-id {
+      font-weight: 700;
+      color: #fff;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .report-id i, .user-name i, .log-id i { color: var(--cyan); }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      padding: 3px 12px;
+      border-radius: 12px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .badge-pending { background: rgba(251, 191, 36, 0.18); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.4); }
+    .badge-resolved { background: rgba(34, 197, 94, 0.18); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-rejected { background: rgba(239, 68, 68, 0.18); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-low { background: rgba(34, 197, 94, 0.18); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-medium { background: rgba(251, 191, 36, 0.18); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.4); }
+    .badge-high { background: rgba(249, 115, 22, 0.18); color: var(--orange); border: 1px solid rgba(249, 115, 22, 0.4); }
+    .badge-critical { background: rgba(239, 68, 68, 0.18); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-active { background: rgba(34, 197, 94, 0.18); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-banned { background: rgba(239, 68, 68, 0.18); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-jury { background: rgba(217, 70, 239, 0.18); color: var(--magenta); border: 1px solid rgba(217, 70, 239, 0.4); }
+
+    .report-body, .user-body, .log-body {
+      margin-top: 12px;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+    .report-body .meta-row, .log-body .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 8px;
+    }
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+    .meta-item i { color: var(--cyan); font-size: 0.75rem; }
+
+    .report-detail {
+      display: none;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px dashed rgba(5, 213, 255, 0.2);
+    }
+    .report-detail.open { display: block; }
+
+    .detail-section { margin-bottom: 18px; }
+    .detail-section h4 {
+      font-size: 0.88rem;
+      color: var(--cyan);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .detail-field {
+      background: rgba(4, 10, 22, 0.5);
+      border-radius: 10px;
+      padding: 10px 14px;
+      border: 1px solid rgba(5, 213, 255, 0.1);
+    }
+    .detail-field .label { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 4px; }
+    .detail-field .value { font-size: 0.88rem; color: #fff; font-weight: 500; word-break: break-all; }
+
+    .jury-votes { display: flex; gap: 12px; margin-top: 8px; }
+    .jury-bar {
+      flex: 1;
+      background: rgba(4, 10, 22, 0.6);
+      border-radius: 12px;
+      padding: 10px 14px;
+      text-align: center;
+      border: 1px solid rgba(5, 213, 255, 0.15);
+    }
+    .jury-bar .count { font-size: 1.3rem; font-weight: 700; }
+    .jury-bar .label { font-size: 0.75rem; color: var(--text-dim); }
+    .jury-bar.jury-yes .count { color: var(--green); }
+    .jury-bar.jury-no .count { color: var(--red); }
+    .jury-bar.jury-pending .count { color: var(--gold); }
+
+    .resolve-form {
+      background: rgba(4, 10, 22, 0.6);
+      border-radius: 14px;
+      padding: 18px;
+      border: 1px solid rgba(5, 213, 255, 0.2);
+    }
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+    .form-group label .required { color: var(--red); }
+    .form-group select,
+    .form-group textarea,
+    .form-group input {
+      width: 100%;
+      background: rgba(4, 10, 22, 0.7);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: var(--text-main);
+      font-size: 0.88rem;
+      font-family: inherit;
+      outline: none;
+      transition: all 0.2s;
+      resize: vertical;
+    }
+    .form-group select:focus,
+    .form-group textarea:focus,
+    .form-group input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(5, 213, 255, 0.4);
+    }
+    .form-group select option { background: #07101e; color: var(--text-main); }
+    .form-group textarea { min-height: 80px; }
+
+    .decision-row { display: flex; gap: 12px; }
+    .decision-option {
+      flex: 1;
+      background: rgba(4, 10, 22, 0.5);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.3s;
+      text-align: center;
+    }
+    .decision-option:hover { border-color: var(--cyan); }
+    .decision-option.selected {
+      background: rgba(5, 213, 255, 0.15);
+      border-color: var(--cyan);
+      box-shadow: 0 0 15px rgba(5, 213, 255, 0.3);
+    }
+    .decision-option.violation.selected {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--red);
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
+    }
+    .decision-option.not-violation.selected {
+      background: rgba(34, 197, 94, 0.15);
+      border-color: var(--green);
+      box-shadow: 0 0 15px rgba(34, 197, 94, 0.3);
+    }
+    .decision-option .label { font-weight: 600; font-size: 0.92rem; margin-bottom: 4px; }
+    .decision-option .desc { font-size: 0.78rem; color: var(--text-dim); }
+    .decision-option.not-violation .label { color: var(--green); }
+    .decision-option.violation .label { color: var(--red); }
+
+    .penalty-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+    }
+    .penalty-option {
+      background: rgba(4, 10, 22, 0.5);
+      border: 1px solid rgba(5, 213, 255, 0.2);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .penalty-option:hover { border-color: var(--cyan); }
+    .penalty-option.selected {
+      background: rgba(217, 70, 239, 0.15);
+      border-color: var(--magenta);
+      box-shadow: 0 0 12px rgba(217, 70, 239, 0.3);
+    }
+    .penalty-option .p-icon { font-size: 1.2rem; margin-bottom: 4px; color: var(--magenta); }
+    .penalty-option .p-label { font-size: 0.8rem; font-weight: 600; color: var(--text-main); }
+
+    .action-row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+    .pagination button {
+      background: rgba(5, 213, 255, 0.08);
+      border: 1px solid rgba(5, 213, 255, 0.25);
+      color: var(--text-main);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    .pagination button:hover:not(:disabled) {
+      background: rgba(5, 213, 255, 0.2);
+      border-color: var(--cyan);
+    }
+    .pagination button.active {
+      background: linear-gradient(135deg, var(--cyan), #0a98c0);
+      color: #02060f;
+      border-color: transparent;
+    }
+    .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .pagination .page-info { color: var(--text-dim); font-size: 0.82rem; margin: 0 10px; }
+
+    .empty-state { text-align: center; padding: 50px 20px; color: var(--text-dim); }
+    .empty-state i { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.4; }
+    .empty-state p { font-size: 0.9rem; }
+
+    .loading { text-align: center; padding: 40px 20px; color: var(--text-dim); }
+    .loading i { font-size: 1.5rem; color: var(--cyan); animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast {
+      position: fixed;
+      top: 30px;
+      right: 30px;
+      padding: 14px 24px;
+      border-radius: 14px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      z-index: 9999;
+      opacity: 0;
+      transform: translateX(100%);
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 360px;
+    }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.success { background: rgba(34, 197, 94, 0.2); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.5); backdrop-filter: blur(12px); box-shadow: 0 0 30px rgba(34, 197, 94, 0.3); }
+    .toast.error { background: rgba(239, 68, 68, 0.2); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.5); backdrop-filter: blur(12px); box-shadow: 0 0 30px rgba(239, 68, 68, 0.3); }
+    .toast.info { background: rgba(5, 213, 255, 0.2); color: var(--cyan); border: 1px solid rgba(5, 213, 255, 0.5); backdrop-filter: blur(12px); box-shadow: 0 0 30px rgba(5, 213, 255, 0.3); }
+
+    .config-item { cursor: default; }
+    .config-item .config-key {
+      font-weight: 700;
+      color: var(--cyan);
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 0.88rem;
+      margin-bottom: 6px;
+    }
+    .config-item .config-desc { color: var(--text-dim); font-size: 0.82rem; margin-bottom: 12px; }
+    .config-edit { display: flex; gap: 10px; align-items: center; }
+    .config-edit input {
+      flex: 1;
+      background: rgba(4, 10, 22, 0.7);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 10px;
+      padding: 8px 14px;
+      color: var(--text-main);
+      font-size: 0.88rem;
+      font-family: 'Consolas', 'Monaco', monospace;
+      outline: none;
+      transition: all 0.2s;
+    }
+    .config-edit input:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(5, 213, 255, 0.4); }
+
+    .log-item { cursor: default; }
+    .log-detail {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(5, 213, 255, 0.15);
+      display: none;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+    .log-detail.open { display: block; }
+    .log-detail pre {
+      background: rgba(4, 10, 22, 0.8);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      color: var(--cyan);
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+
+    .user-search { display: flex; gap: 10px; margin-bottom: 16px; }
+    .user-search input {
+      flex: 1;
+      background: rgba(4, 10, 22, 0.7);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 20px;
+      padding: 9px 16px;
+      color: var(--text-main);
+      font-size: 0.88rem;
+      font-family: inherit;
+      outline: none;
+      transition: all 0.2s;
+    }
+    .user-search input:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(5, 213, 255, 0.4); }
+
+    .user-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .user-info { display: flex; align-items: center; gap: 14px; }
+    .user-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(5, 213, 255, 0.3), rgba(217, 70, 239, 0.3));
+      border: 1px solid rgba(5, 213, 255, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--cyan);
+      font-size: 1.2rem;
+    }
+    .user-details { flex: 1; }
+    .user-details .u-name {
+      font-weight: 700;
+      color: #fff;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .user-details .u-meta {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .user-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9998;
+      padding: 20px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: rgba(8, 16, 30, 0.95);
+      border: 1px solid rgba(5, 213, 255, 0.3);
+      border-radius: 20px;
+      padding: 28px;
+      max-width: 440px;
+      width: 100%;
+      box-shadow: 0 30px 80px -10px rgba(0, 0, 0, 0.9);
+    }
+    .modal h3 {
+      color: #fff;
+      font-size: 1.2rem;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .modal h3 i { color: var(--cyan); }
+
+    @media (max-width: 700px) {
+      body { padding: 14px; }
+      .hero { padding: 24px 20px 20px; }
+      .hero h1 { font-size: 1.6rem; }
+      .tab-btn { font-size: 0.82rem; min-width: 140px; padding: 12px 14px; }
+      .panel { padding: 16px; }
+      .filter-bar { flex-direction: column; align-items: stretch; }
+      .user-card { flex-direction: column; align-items: stretch; }
+      .user-actions { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="top-bar">
+    <a href="hub.html" class="back-btn"><i class="fas fa-arrow-left"></i> 返回主页</a>
+    <div class="admin-badge"><i class="fas fa-shield-alt"></i> 管理员后台</div>
+  </div>
+
+  <div class="hero">
+    <h1><i class="fas fa-gavel"></i> 社区管理中心</h1>
+    <div class="hero-sub">
+      管理举报工单、用户权限、系统配置与审计日志 — 维护社区秩序，保障良好的讨论环境
+    </div>
+    <div class="hero-stats" id="heroStats">
+      <div class="stat-pill"><i class="fas fa-clock"></i> 待处理 <strong id="pendingCount">-</strong></div>
+      <div class="stat-pill"><i class="fas fa-check-circle"></i> 已处理 <strong id="resolvedCount">-</strong></div>
+      <div class="stat-pill"><i class="fas fa-users"></i> 今日工单 <strong id="todayCount">-</strong></div>
+    </div>
+  </div>
+
+  <div id="lockedState" style="display:none;">
+    <div class="locked-state">
+      <i class="fas fa-lock"></i>
+      <h2>访问受限</h2>
+      <p>您需要以管理员身份登录才能访问此页面。</p>
+      <a href="login.html">前往登录</a>
+    </div>
+  </div>
+
+  <div id="adminContent" style="display:none;">
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="reports"><i class="fas fa-flag"></i> 举报工单</button>
+      <button class="tab-btn" data-tab="jury"><i class="fas fa-gavel"></i> 评审员申请</button>
+      <button class="tab-btn" data-tab="users"><i class="fas fa-users-gear"></i> 用户管理</button>
+      <button class="tab-btn" data-tab="configs"><i class="fas fa-cogs"></i> 系统配置</button>
+      <button class="tab-btn" data-tab="logs"><i class="fas fa-clipboard-list"></i> 审计日志</button>
+    </div>
+
+    <div class="tab-content active" id="tab-reports">
+      <div class="panel">
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label><i class="fas fa-filter"></i> 状态</label>
+            <select id="filterStatus">
+              <option value="">全部</option>
+              <option value="0">待处理</option>
+              <option value="1">陪审中</option>
+              <option value="2">待裁决</option>
+              <option value="3">已处理</option>
+              <option value="4">已驳回</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label><i class="fas fa-exclamation-triangle"></i> 严重程度</label>
+            <select id="filterSeverity">
+              <option value="">全部</option>
+              <option value="0">一般</option>
+              <option value="1">严重</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label><i class="fas fa-search"></i> 关键词</label>
+            <input type="text" id="filterKeyword" placeholder="搜索举报原因...">
+          </div>
+          <button class="btn" id="refreshReports"><i class="fas fa-sync"></i> 刷新</button>
+        </div>
+        <div id="reportList" class="report-list">
+          <div class="loading"><i class="fas fa-spinner"></i> 加载举报列表...</div>
+        </div>
+        <div class="pagination" id="reportsPagination"></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-jury">
+      <div class="panel">
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label><i class="fas fa-filter"></i> 状态</label>
+            <select id="juryStatusFilter">
+              <option value="">全部</option>
+              <option value="0">待审核</option>
+              <option value="1">已通过</option>
+              <option value="2">已驳回</option>
+            </select>
+          </div>
+          <button class="btn" id="refreshJuryApplications"><i class="fas fa-sync"></i> 刷新</button>
+        </div>
+        <div id="juryAppList" class="report-list">
+          <div class="loading"><i class="fas fa-spinner"></i> 加载评审员申请...</div>
+        </div>
+        <div class="pagination" id="juryPagination"></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-users">
+      <div class="panel">
+        <div class="user-search">
+          <input type="text" id="userSearchInput" placeholder="搜索用户名或邮箱...">
+          <button class="btn" id="searchUsersBtn"><i class="fas fa-search"></i> 搜索</button>
+        </div>
+        <div id="userList" class="user-list">
+          <div class="empty-state"><i class="fas fa-users"></i><p>加载中...</p></div>
+        </div>
+        <div class="pagination" id="usersPagination"></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-configs">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <div style="color:#fff;font-weight:600;font-size:1rem;"><i class="fas fa-cogs" style="color:var(--cyan);margin-right:8px;"></i> 系统配置项</div>
+          <button class="btn" id="refreshConfigs"><i class="fas fa-sync"></i> 刷新配置</button>
+        </div>
+        <div id="configList" class="config-list">
+          <div class="loading"><i class="fas fa-spinner"></i> 加载配置...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-logs">
+      <div class="panel">
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label><i class="fas fa-user"></i> 操作人 UID</label>
+            <input type="text" id="logOperator" placeholder="输入 UID">
+          </div>
+          <div class="filter-group">
+            <label><i class="fas fa-tasks"></i> 操作类型</label>
+            <select id="logAction">
+              <option value="">全部</option>
+              <option value="resolve_report">处理举报</option>
+              <option value="ban_user">封禁用户</option>
+              <option value="unban_user">解封用户</option>
+              <option value="adjust_reputation">调整信誉</option>
+              <option value="toggle_jury">切换评审</option>
+              <option value="update_config">更新配置</option>
+              <option value="delete_content">删除内容</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label><i class="fas fa-tag"></i> 目标类型</label>
+            <select id="logTargetType">
+              <option value="">全部</option>
+              <option value="report">举报</option>
+              <option value="user">用户</option>
+              <option value="config">配置</option>
+              <option value="post">帖子</option>
+              <option value="comment">评论</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label><i class="fas fa-calendar"></i> 开始</label>
+            <input type="date" id="logStartDate">
+          </div>
+          <div class="filter-group">
+            <label><i class="fas fa-calendar"></i> 结束</label>
+            <input type="date" id="logEndDate">
+          </div>
+          <button class="btn" id="searchLogs"><i class="fas fa-search"></i> 查询</button>
+        </div>
+        <div id="logList" class="log-list">
+          <div class="loading"><i class="fas fa-spinner"></i> 加载审计日志...</div>
+        </div>
+        <div class="pagination" id="logsPagination"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="modal-overlay" id="actionModal">
+  <div class="modal">
+    <h3 id="modalTitle"><i class="fas fa-cog"></i> 操作</h3>
+    <div id="modalBody"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;">
+      <button class="btn btn-secondary" id="modalCancel">取消</button>
+      <button class="btn" id="modalConfirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script>
+(function() {
+  const AUTH_KEY = 'auth_token';
+  const USER_KEY = 'auth_user';
+  let authUser = null;
+  let authToken = null;
+
+  function getAuth() {
+    try {
+      const token = localStorage.getItem(AUTH_KEY);
+      const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+      if (!token || !user) return null;
+      if (user.expires_at && Date.now() > user.expires_at) {
+        localStorage.removeItem(AUTH_KEY);
+        localStorage.removeItem(USER_KEY);
+        return null;
+      }
+      return { token, user };
+    } catch { return null; }
+  }
+
+  function showToast(msg, type) {
+    const toast = document.getElementById('toast');
+    toast.innerHTML = '';
+    const icon = document.createElement('i');
+    icon.className = type === 'success' ? 'fas fa-check-circle' : type === 'error' ? 'fas fa-exclamation-circle' : 'fas fa-info-circle';
+    toast.appendChild(icon);
+    const span = document.createElement('span');
+    span.textContent = msg;
+    toast.appendChild(span);
+    toast.className = 'toast ' + (type || 'info');
+    requestAnimationFrame(() => toast.classList.add('show'));
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  async function apiCall(url, options) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+    const res = await fetch(url, { ...options, headers });
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch { data = { code: res.ok ? 0 : -1, msg: text }; }
+    if (data.code !== 0 && data.code !== 200 && data.code !== undefined) {
+      throw new Error(data.msg || '请求失败');
+    }
+    return data;
+  }
+
+  function escapeHtml(str) {
+    if (str == null) return '';
+    const div = document.createElement('div');
+    div.textContent = String(str);
+    return div.innerHTML;
+  }
+
+  function formatTime(ts) {
+    if (!ts) return '-';
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return ts;
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function initAuth() {
+    const auth = getAuth();
+    if (!auth || auth.user.role !== 1) {
+      document.getElementById('lockedState').style.display = '';
+      document.getElementById('adminContent').style.display = 'none';
+      document.getElementById('heroStats').style.display = 'none';
+      return false;
+    }
+    authUser = auth.user;
+    authToken = auth.token;
+    document.getElementById('lockedState').style.display = 'none';
+    document.getElementById('adminContent').style.display = '';
+    loadHeroStats();
+    initTabs();
+    loadReports();
+    return true;
+  }
+
+  async function loadHeroStats() {
+    try {
+      const data = await apiCall(API.ADMIN_COMMUNITY.REPORTS + '?page=1&page_size=100');
+      if (data.data && Array.isArray(data.data.reports)) {
+        const reports = data.data.reports;
+        let pending = 0, resolved = 0, today = 0;
+        const todayStr = new Date().toISOString().split('T')[0];
+        for (const r of reports) {
+          if (r.status <= 2) pending++;
+          else resolved++;
+          if (r.created_at && r.created_at.startsWith(todayStr)) today++;
+        }
+        document.getElementById('pendingCount').textContent = pending;
+        document.getElementById('resolvedCount').textContent = resolved;
+        document.getElementById('todayCount').textContent = today;
+      } else {
+        document.getElementById('pendingCount').textContent = data.data && data.data.total ? data.data.total : '-';
+        document.getElementById('resolvedCount').textContent = '-';
+        document.getElementById('todayCount').textContent = '-';
+      }
+    } catch(e) {
+      document.getElementById('pendingCount').textContent = '-';
+      document.getElementById('resolvedCount').textContent = '-';
+      document.getElementById('todayCount').textContent = '-';
+    }
+  }
+
+  function initTabs() {
+    const buttons = document.querySelectorAll('.tab-btn');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        buttons.forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.tab-content').forEach(c => {
+          c.classList.toggle('active', c.id === 'tab-' + tab);
+        });
+        if (tab === 'users') loadUsers();
+        if (tab === 'configs') loadConfigs();
+        if (tab === 'logs') { logsPage = 1; loadLogs(); }
+        if (tab === 'jury') { juryPage = 1; loadJuryApplications(); }
+      });
+    });
+  }
+
+  // ===== Jury Applications =====
+  let juryPage = 1;
+  const JURY_PAGE_SIZE = 10;
+
+  async function loadJuryApplications() {
+    const listEl = document.getElementById('juryAppList');
+    const statusFilter = document.getElementById('juryStatusFilter');
+    const status = statusFilter ? statusFilter.value : '';
+
+    let url = API.ADMIN_COMMUNITY.JURY_APPLICATIONS + '?page=' + juryPage + '&page_size=' + JURY_PAGE_SIZE;
+    if (status !== '') url += '&status=' + status;
+
+    try {
+      const data = await apiCall(url);
+      if (data.code !== 200) throw new Error(data.msg || '加载失败');
+
+      const apps = (data.data && data.data.applications) || [];
+      const total = (data.data && data.data.total) || 0;
+
+      if (apps.length === 0) {
+        listEl.innerHTML = '<div class="empty-state" style="text-align:center;padding:40px;color:var(--text-dim);"><i class="fas fa-gavel" style="font-size:2rem;margin-bottom:10px;display:block;"></i>暂无评审员申请</div>';
+        renderPagination('juryPagination', total, juryPage, JURY_PAGE_SIZE, loadJuryApplications);
+        return;
+      }
+
+      const statusBadge = {
+        0: '<span class="badge badge-pending">待审核</span>',
+        1: '<span class="badge badge-resolved">已通过</span>',
+        2: '<span class="badge badge-rejected">已驳回</span>',
+      };
+
+      let html = '';
+      apps.forEach(app => {
+        html +=
+          '<div class="report-item" style="padding:16px;border-radius:12px;border:1px solid var(--border-cyan);background:rgba(10,18,30,0.5);margin-bottom:12px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+              '<div style="display:flex;align-items:center;gap:10px;">' +
+                '<i class="fas fa-user-graduate" style="color:var(--cyan);"></i>' +
+                '<span style="font-weight:600;color:#fff;font-size:0.95rem;">' + escapeHtml(app.applicant_name) + '</span>' +
+                '<span style="color:var(--text-dim);font-size:0.8rem;">UID: ' + app.applicant_uid + '</span>' +
+                '<span style="color:var(--gold);font-size:0.8rem;">信誉分: ' + app.applicant_reputation + '</span>' +
+                statusBadge[app.status] || '<span class="badge">' + app.status_text + '</span>' +
+              '</div>' +
+              '<span style="color:var(--text-dim);font-size:0.78rem;">' + (app.created_at ? app.created_at.replace('T', ' ') : '') + '</span>' +
+            '</div>' +
+            '<div style="color:var(--text-dim);font-size:0.85rem;margin-bottom:6px;">' +
+              '<strong style="color:var(--text-main);">申请理由:</strong> ' + escapeHtml(app.reason) +
+            '</div>' +
+            (app.qualification ? '<div style="color:var(--text-dim);font-size:0.85rem;margin-bottom:6px;"><strong style="color:var(--text-main);">资历/经验:</strong> ' + escapeHtml(app.qualification) + '</div>' : '') +
+            (app.review_note ? '<div style="color:var(--magenta);font-size:0.82rem;margin-bottom:6px;"><strong>管理员备注:</strong> ' + escapeHtml(app.review_note) + '</div>' : '') +
+            (app.status === 0 ?
+              '<div style="display:flex;gap:10px;margin-top:10px;">' +
+                '<button class="btn" onclick="reviewJuryApplication(' + app.id + ', 1)" style="background:linear-gradient(135deg,rgba(34,197,94,0.3),rgba(16,185,129,0.3));border-color:rgba(34,197,94,0.5);color:#22c55e;"><i class="fas fa-check"></i> 批准</button>' +
+                '<button class="btn" onclick="reviewJuryApplication(' + app.id + ', 2)" style="background:linear-gradient(135deg,rgba(239,68,68,0.3),rgba(220,38,38,0.3));border-color:rgba(239,68,68,0.5);color:#ef4444;"><i class="fas fa-xmark"></i> 驳回</button>' +
+              '</div>' : '') +
+          '</div>';
+      });
+
+      listEl.innerHTML = html;
+      renderPagination('juryPagination', total, juryPage, JURY_PAGE_SIZE, loadJuryApplications);
+    } catch (e) {
+      listEl.innerHTML = '<div class="empty-state" style="text-align:center;padding:40px;color:#ef4444;">加载失败: ' + escapeHtml(e.message) + '</div>';
+    }
+  }
+
+  async function reviewJuryApplication(appId, action) {
+    const note = prompt(action === 1 ? '批准备注（可选）:' : '驳回原因:');
+    if (note === null) return;
+
+    try {
+      const data = await apiCall(API.ADMIN_COMMUNITY.JURY_APPLICATION_REVIEW(appId), {
+        method: 'POST',
+        body: JSON.stringify({ action: action, note: note || '' })
+      });
+      if (data.code === 200) {
+        alert(action === 1 ? '已批准，用户已获得评审员资格' : '已驳回');
+        loadJuryApplications();
+      } else {
+        alert(data.msg || '操作失败');
+      }
+    } catch (e) {
+      alert('操作失败: ' + e.message);
+    }
+  }
+
+  // ===== Pagination =====
+  function renderPagination(containerId, total, currentPage, pageSize, callback) {
+    const el = document.getElementById(containerId);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (totalPages <= 1) {
+      el.innerHTML = '<span class="page-info">共 ' + total + ' 条</span>';
+      return;
+    }
+    let html = '';
+    html += '<button ' + (currentPage <= 1 ? 'disabled' : '') + ' data-page="' + (currentPage - 1) + '"><i class="fas fa-chevron-left"></i></button>';
+    const start = Math.max(1, currentPage - 2);
+    const end = Math.min(totalPages, start + 4);
+    for (let i = start; i <= end; i++) {
+      html += '<button class="' + (i === currentPage ? 'active' : '') + '" data-page="' + i + '">' + i + '</button>';
+    }
+    html += '<button ' + (currentPage >= totalPages ? 'disabled' : '') + ' data-page="' + (currentPage + 1) + '"><i class="fas fa-chevron-right"></i></button>';
+    html += '<span class="page-info">共 ' + total + ' 条 / 第 ' + currentPage + '/' + totalPages + ' 页</span>';
+    el.innerHTML = html;
+    el.querySelectorAll('button[data-page]').forEach(b => {
+      b.addEventListener('click', () => callback(parseInt(b.dataset.page)));
+    });
+  }
+
+  // ===== TAB 1: Reports =====
+  let reportsPage = 1;
+  const REPORTS_PAGE_SIZE = 10;
+
+  async function loadReports(page) {
+    if (page) reportsPage = page;
+    const statusVal = document.getElementById('filterStatus').value;
+    const severityVal = document.getElementById('filterSeverity').value;
+    const keyword = (document.getElementById('filterKeyword').value || '').toLowerCase();
+
+    const url = new URL(API.ADMIN_COMMUNITY.REPORTS, window.location.origin);
+    url.searchParams.set('page', reportsPage);
+    url.searchParams.set('page_size', REPORTS_PAGE_SIZE);
+    if (statusVal !== '') url.searchParams.set('status', statusVal);
+    if (severityVal !== '') url.searchParams.set('severity', severityVal);
+
+    const listEl = document.getElementById('reportList');
+    listEl.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> 加载举报列表...</div>';
+
+    try {
+      const data = await apiCall(url.toString());
+      const reports = (data.data && data.data.reports) || [];
+      const total = (data.data && data.data.total) || 0;
+
+      let filtered = reports;
+      if (keyword) {
+        filtered = reports.filter(r => {
+          return (r.reason && r.reason.toLowerCase().includes(keyword)) ||
+                 (r.target_type && r.target_type.toLowerCase().includes(keyword)) ||
+                 String(r.id).includes(keyword);
+        });
+      }
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="empty-state"><i class="fas fa-flag"></i><p>暂无举报记录</p></div>';
+      } else {
+        listEl.innerHTML = filtered.map(renderReportItem).join('');
+        listEl.querySelectorAll('.report-item').forEach(el => {
+          el.addEventListener('click', (e) => {
+            if (e.target.closest('.resolve-submit') || e.target.closest('.decision-option') || e.target.closest('.penalty-option') || e.target.closest('textarea') || e.target.closest('#penaltyGroup-' + el.dataset.id) && e.target.tagName === 'TEXTAREA') return;
+            toggleReportDetail(el.dataset.id, el);
+          });
+        });
+        bindReportActions();
+      }
+
+      renderPagination('reportsPagination', total, reportsPage, REPORTS_PAGE_SIZE, loadReports);
+    } catch(e) {
+      listEl.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>加载失败: ' + escapeHtml(e.message) + '</p></div>';
+    }
+  }
+
+  function penaltyLabel(p) {
+    const map = {
+      'delete_content': '删除内容',
+      'collapse_content': '折叠内容',
+      'deduct_points': '扣除信誉',
+      'ban_user': '封禁用户',
+    };
+    return map[p] || (p || '-');
+  }
+
+  function renderReportItem(r) {
+    const statusMap = {
+      0: { cls: 'badge-pending', text: '待处理' },
+      1: { cls: 'badge-pending', text: '陪审中' },
+      2: { cls: 'badge-medium', text: '待裁决' },
+      3: { cls: 'badge-resolved', text: '已处理' },
+      4: { cls: 'badge-rejected', text: '已驳回' },
+    };
+    const sevMap = {
+      0: { cls: 'badge-low', text: '一般' },
+      1: { cls: 'badge-critical', text: '严重' },
+    };
+    const sInfo = statusMap[r.status] || { cls: 'badge-pending', text: r.status != null ? r.status : '未知' };
+    const sevInfo = sevMap[r.severity] || { cls: 'badge-medium', text: r.severity != null ? r.severity : '未知' };
+    const isPending = r.status === 0 || r.status === 1 || r.status === 2;
+
+    return `
+      <div class="report-item" data-id="${r.id}">
+        <div class="report-header">
+          <div class="report-id"><i class="fas fa-flag"></i> #${r.id} <span style="font-size:0.8rem;color:var(--text-dim);font-weight:400;">举报人: UID ${r.reporter_uid}</span></div>
+          <div style="display:flex;gap:6px;">
+            <span class="badge ${sevInfo.cls}">${sevInfo.text}</span>
+            <span class="badge ${sInfo.cls}">${sInfo.text}</span>
+          </div>
+        </div>
+        <div class="report-body">
+          <div style="margin-bottom:6px;"><strong>原因:</strong> ${escapeHtml(r.reason || '无')}</div>
+          <div class="meta-row">
+            <span class="meta-item"><i class="fas fa-tag"></i> 类型: ${escapeHtml(r.target_type || '-')}</span>
+            <span class="meta-item"><i class="fas fa-hashtag"></i> 目标: ${r.target_id || '-'}</span>
+            <span class="meta-item"><i class="fas fa-check-circle"></i> 赞成: ${r.jury_yes || 0}</span>
+            <span class="meta-item"><i class="fas fa-times-circle"></i> 反对: ${r.jury_no || 0}</span>
+            <span class="meta-item"><i class="fas fa-clock"></i> ${formatTime(r.created_at)}</span>
+          </div>
+        </div>
+        <div class="report-detail" id="report-detail-${r.id}">
+          <div class="resolve-form">
+            <div class="detail-section">
+              <h4><i class="fas fa-info-circle"></i> 详细信息</h4>
+              <div class="detail-grid" id="report-detail-info-${r.id}">
+                <div class="loading"><i class="fas fa-spinner"></i> 加载详情...</div>
+              </div>
+            </div>
+            <div class="detail-section">
+              <h4><i class="fas fa-user-check"></i> 陪审团投票</h4>
+              <div class="jury-votes">
+                <div class="jury-bar jury-yes"><div class="count">${r.jury_yes || 0}</div><div class="label">赞成票</div></div>
+                <div class="jury-bar jury-no"><div class="count">${r.jury_no || 0}</div><div class="label">反对票</div></div>
+                <div class="jury-bar jury-pending"><div class="count">${Math.max(0, (r.jury_total || 0) - (r.jury_yes || 0) - (r.jury_no || 0))}</div><div class="label">未投票</div></div>
+              </div>
+            </div>
+            ${isPending ? `
+            <div class="detail-section">
+              <h4><i class="fas fa-gavel"></i> 处理决定</h4>
+              <div class="form-group">
+                <label>管理员裁决 <span class="required">*</span></label>
+                <div class="decision-row">
+                  <div class="decision-option not-violation" data-decision="0">
+                    <div class="label">非违规</div><div class="desc">举报不成立</div>
+                  </div>
+                  <div class="decision-option violation" data-decision="1">
+                    <div class="label">违规</div><div class="desc">举报成立，将执行处罚</div>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group" id="penaltyGroup-${r.id}" style="display:none;">
+                <label>处罚方式 <span class="required">*</span></label>
+                <div class="penalty-options">
+                  <div class="penalty-option" data-penalty="delete_content"><div class="p-icon"><i class="fas fa-trash"></i></div><div class="p-label">删除内容</div></div>
+                  <div class="penalty-option" data-penalty="collapse_content"><div class="p-icon"><i class="fas fa-eye-slash"></i></div><div class="p-label">折叠内容</div></div>
+                  <div class="penalty-option" data-penalty="deduct_points"><div class="p-icon"><i class="fas fa-minus-circle"></i></div><div class="p-label">扣除信誉</div></div>
+                  <div class="penalty-option" data-penalty="ban_user"><div class="p-icon"><i class="fas fa-user-lock"></i></div><div class="p-label">封禁用户</div></div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>处理备注</label>
+                <textarea id="report-note-${r.id}" placeholder="可选，记录处理原因..."></textarea>
+              </div>
+              <div class="action-row">
+                <button class="btn btn-danger resolve-submit" data-id="${r.id}"><i class="fas fa-check"></i> 提交处理</button>
+              </div>
+            </div>` : `
+            <div class="detail-section">
+              <h4><i class="fas fa-info"></i> 工单已处理</h4>
+              <div class="detail-grid">
+                <div class="detail-field"><div class="label">处理结果</div><div class="value">${r.admin_decision === 0 ? '非违规' : (r.admin_decision === 1 ? '违规' : '-')}</div></div>
+                <div class="detail-field"><div class="label">处罚方式</div><div class="value">${escapeHtml(penaltyLabel(r.admin_penalty))}</div></div>
+                <div class="detail-field"><div class="label">处理备注</div><div class="value">${escapeHtml(r.admin_note || '-')}</div></div>
+                <div class="detail-field"><div class="label">处理时间</div><div class="value">${formatTime(r.resolved_at)}</div></div>
+              </div>
+            </div>`}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  let currentDecision = {};
+  let currentPenalty = {};
+
+  async function toggleReportDetail(id, el) {
+    const detail = document.getElementById('report-detail-' + id);
+    const infoEl = document.getElementById('report-detail-info-' + id);
+    const isOpen = detail.classList.contains('open');
+
+    if (!isOpen) {
+      if (infoEl && infoEl.innerHTML.includes('loading')) {
+        try {
+          const data = await apiCall(API.ADMIN_COMMUNITY.REPORT(id));
+          const d = data.data || data;
+          const statusTextMap = {0: '待处理', 1: '陪审中', 2: '待裁决', 3: '已处理', 4: '已驳回'};
+          const sevTextMap = {0: '一般', 1: '严重'};
+          let html = `
+            <div class="detail-field"><div class="label">举报人</div><div class="value">${escapeHtml(d.reporter_name || 'UID ' + d.reporter_uid)}</div></div>
+            <div class="detail-field"><div class="label">目标类型</div><div class="value">${escapeHtml(d.target_type === 'post' ? '帖子' : (d.target_type === 'comment' ? '评论' : d.target_type || '-'))}</div></div>
+            <div class="detail-field"><div class="label">目标 ID</div><div class="value">${d.target_id || '-'}</div></div>
+            <div class="detail-field"><div class="label">严重程度</div><div class="value">${escapeHtml(sevTextMap[d.severity] != null ? sevTextMap[d.severity] : d.severity)}</div></div>
+            <div class="detail-field"><div class="label">举报原因</div><div class="value">${escapeHtml(d.reason || '-')}</div></div>
+            <div class="detail-field"><div class="label">状态</div><div class="value">${escapeHtml(statusTextMap[d.status] != null ? statusTextMap[d.status] : d.status)}</div></div>
+            <div class="detail-field"><div class="label">创建时间</div><div class="value">${formatTime(d.created_at)}</div></div>
+            <div class="detail-field"><div class="label">处理时间</div><div class="value">${formatTime(d.resolved_at)}</div></div>
+          `;
+          if (d.jury_votes) {
+            html += `<div class="detail-field" style="grid-column:1/-1;"><div class="label">陪审团详情</div><div class="value">${escapeHtml(JSON.stringify(d.jury_votes))}</div></div>`;
+          }
+          if (d.target_info) {
+            html += `<div class="detail-field" style="grid-column:1/-1;"><div class="label">目标信息</div><div class="value">${escapeHtml(JSON.stringify(d.target_info, null, 2))}</div></div>`;
+          }
+          infoEl.innerHTML = html;
+        } catch(e) {
+          infoEl.innerHTML = '<div class="detail-field"><div class="label" style="color:var(--red);">加载失败: ' + escapeHtml(e.message) + '</div></div>';
+        }
+      }
+    }
+    detail.classList.toggle('open');
+  }
+
+  function bindReportActions() {
+    document.querySelectorAll('.report-item').forEach(el => {
+      const id = el.dataset.id;
+      el.querySelectorAll('.decision-option').forEach(opt => {
+        opt.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const decision = opt.dataset.decision;
+          currentDecision[id] = decision;
+          el.querySelectorAll('.decision-option').forEach(o => o.classList.toggle('selected', o === opt));
+          const penaltyGroup = document.getElementById('penaltyGroup-' + id);
+          if (penaltyGroup) {
+            penaltyGroup.style.display = decision === '1' ? '' : 'none';
+          }
+        });
+      });
+      el.querySelectorAll('.penalty-option').forEach(opt => {
+        opt.addEventListener('click', (e) => {
+          e.stopPropagation();
+          currentPenalty[id] = opt.dataset.penalty;
+          el.querySelectorAll('.penalty-option').forEach(o => o.classList.toggle('selected', o === opt));
+        });
+      });
+      const submitBtn = el.querySelector('.resolve-submit');
+      if (submitBtn) {
+        submitBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const decision = currentDecision[id];
+          if (decision === undefined) { showToast('请选择裁决结果', 'error'); return; }
+          const penalty = currentPenalty[id];
+          if (decision === '1' && !penalty) { showToast('请选择处罚方式', 'error'); return; }
+          const note = document.getElementById('report-note-' + id).value;
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 处理中...';
+          try {
+            await apiCall(API.ADMIN_COMMUNITY.RESOLVE_REPORT(id), {
+              method: 'POST',
+              body: JSON.stringify({ decision: parseInt(decision), penalty: penalty || '', note: note })
+            });
+            showToast('工单处理成功', 'success');
+            loadReports(reportsPage);
+            loadHeroStats();
+          } catch(e) {
+            showToast('处理失败: ' + e.message, 'error');
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-check"></i> 提交处理';
+          }
+        });
+      }
+    });
+  }
+
+  // ===== TAB 2: Users =====
+  let usersPage = 1;
+  const USERS_PAGE_SIZE = 10;
+  let lastUsers = [];
+
+  async function loadUsers(page) {
+    if (page) usersPage = page;
+    const keyword = (document.getElementById('userSearchInput').value || '').trim();
+    const listEl = document.getElementById('userList');
+    listEl.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> 加载用户列表...</div>';
+    try {
+      const url = new URL(API.ADMIN.USER_LIST, window.location.origin);
+      url.searchParams.set('keyword', keyword);
+      url.searchParams.set('page', usersPage);
+      url.searchParams.set('page_size', USERS_PAGE_SIZE);
+      const data = await apiCall(url.toString());
+      const users = (data.data && data.data.users) || (Array.isArray(data.data) ? data.data : []);
+      const total = (data.data && data.data.total) || users.length || 0;
+      lastUsers = users;
+      if (users.length === 0) {
+        listEl.innerHTML = '<div class="empty-state"><i class="fas fa-users"></i><p>暂无用户' + (keyword ? '匹配"' + escapeHtml(keyword) + '"' : '') + '</p></div>';
+      } else {
+        listEl.innerHTML = users.map(renderUserItem).join('');
+      }
+      renderPagination('usersPagination', total, usersPage, USERS_PAGE_SIZE, loadUsers);
+    } catch(e) {
+      listEl.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>加载失败: ' + escapeHtml(e.message) + '</p></div>';
+    }
+  }
+
+  function renderUserItem(u) {
+    const statusBadge = u.banned ? '<span class="badge badge-banned">已封禁</span>' :
+      (u.is_jury ? '<span class="badge badge-jury">评审员</span>' : '<span class="badge badge-active">正常</span>');
+    return `
+      <div class="user-item" data-uid="${u.uid}">
+        <div class="user-card">
+          <div class="user-info">
+            <div class="user-avatar"><i class="fas fa-user"></i></div>
+            <div class="user-details">
+              <div class="u-name">${escapeHtml(u.username || u.email || '用户')} #${u.uid} ${statusBadge}</div>
+              <div class="u-meta">
+                <span><i class="fas fa-envelope"></i> ${escapeHtml(u.email || '-')}</span>
+                <span><i class="fas fa-star"></i> 信誉: ${u.reputation != null ? u.reputation : '-'}</span>
+                <span><i class="fas fa-calendar"></i> ${formatTime(u.created_at)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  let modalCallback = null;
+  function openModal(title, bodyHtml, onConfirm) {
+    document.getElementById('modalTitle').innerHTML = '<i class="fas fa-cog"></i> ' + title;
+    document.getElementById('modalBody').innerHTML = bodyHtml;
+    modalCallback = onConfirm;
+    document.getElementById('actionModal').classList.add('open');
+  }
+  function closeModal() {
+    document.getElementById('actionModal').classList.remove('open');
+    modalCallback = null;
+  }
+  document.getElementById('modalCancel').addEventListener('click', closeModal);
+  document.getElementById('modalConfirm').addEventListener('click', () => {
+    if (modalCallback) modalCallback();
+    closeModal();
+  });
+
+  function openUserActions(uid) {
+    const user = lastUsers.find(u => String(u.uid) === String(uid));
+    if (!user) return;
+    openModal('用户操作: ' + (user.username || user.email), `
+      <div class="form-group">
+        <label>调整信誉值 (当前: ${user.reputation != null ? user.reputation : '-'})</label>
+        <div style="display:flex;gap:8px;">
+          <input type="number" id="reputationDelta" placeholder="输入调整值" style="flex:1;">
+          <button class="btn" id="applyReputation"><i class="fas fa-check"></i> 应用</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>评审员状态</label>
+        <button class="btn btn-magenta" id="toggleJury" style="width:100%;">
+          <i class="fas fa-user-check"></i> ${user.is_jury ? '取消评审员资格' : '设为评审员'}
+        </button>
+      </div>
+      <div class="form-group">
+        <label>${user.banned ? '解封用户' : '封禁用户'}</label>
+        <button class="btn ${user.banned ? 'btn-secondary' : 'btn-danger'}" id="toggleBan" style="width:100%;">
+          <i class="fas fa-${user.banned ? 'unlock' : 'ban'}"></i> ${user.banned ? '解封此用户' : '封禁此用户'}
+        </button>
+      </div>
+    `, null);
+    setTimeout(() => {
+      const repBtn = document.getElementById('applyReputation');
+      if (repBtn) repBtn.addEventListener('click', async () => {
+        const delta = parseInt(document.getElementById('reputationDelta').value);
+        if (isNaN(delta)) { showToast('请输入有效数值', 'error'); return; }
+        try {
+          await apiCall(API.ADMIN_COMMUNITY.ADJUST_REPUTATION(uid), {
+            method: 'PUT', body: JSON.stringify({ delta: delta })
+          });
+          showToast('信誉调整成功', 'success');
+          closeModal();
+          loadUsers(usersPage);
+        } catch(e) { showToast(e.message, 'error'); }
+      });
+      const juryBtn = document.getElementById('toggleJury');
+      if (juryBtn) juryBtn.addEventListener('click', async () => {
+        try {
+          await apiCall(API.ADMIN_COMMUNITY.TOGGLE_JURY(uid), { method: 'PUT' });
+          showToast('评审员状态已更新', 'success');
+          closeModal();
+          loadUsers(usersPage);
+        } catch(e) { showToast(e.message, 'error'); }
+      });
+      const banBtn = document.getElementById('toggleBan');
+      if (banBtn) banBtn.addEventListener('click', async () => {
+        try {
+          await apiCall(API.ADMIN_COMMUNITY.BAN_USER(uid), {
+            method: 'POST', body: JSON.stringify({ action: user.banned ? 'unban' : 'ban' })
+          });
+          showToast(user.banned ? '用户已解封' : '用户已封禁', 'success');
+          closeModal();
+          loadUsers(usersPage);
+        } catch(e) { showToast(e.message, 'error'); }
+      });
+    }, 50);
+  }
+
+  // ===== TAB 3: Configs =====
+  async function loadConfigs() {
+    const listEl = document.getElementById('configList');
+    listEl.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> 加载配置...</div>';
+    try {
+      const data = await apiCall(API.ADMIN_COMMUNITY.CONFIGS);
+      const configs = (data.data && data.data.configs) || (Array.isArray(data.data) ? data.data : []);
+      if (configs.length === 0) {
+        listEl.innerHTML = '<div class="empty-state"><i class="fas fa-cogs"></i><p>暂无配置项</p></div>';
+      } else {
+        listEl.innerHTML = configs.map(c => `
+          <div class="config-item" data-key="${escapeHtml(c.key)}">
+            <div class="config-key">${escapeHtml(c.key)}</div>
+            <div class="config-desc">${escapeHtml(c.description || '')}</div>
+            <div class="config-edit">
+              <input type="text" class="config-value" value="${escapeHtml(c.value)}" data-key="${escapeHtml(c.key)}">
+              <button class="btn btn-sm save-config" data-key="${escapeHtml(c.key)}"><i class="fas fa-save"></i> 保存</button>
+            </div>
+          </div>
+        `).join('');
+        listEl.querySelectorAll('.save-config').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const key = btn.dataset.key;
+            const input = listEl.querySelector(`.config-value[data-key="${key}"]`);
+            const newValue = input.value;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            try {
+              await apiCall(API.ADMIN_COMMUNITY.CONFIG(key), {
+                method: 'PUT',
+                body: JSON.stringify({ value: newValue })
+              });
+              showToast('配置更新成功', 'success');
+            } catch(e) {
+              showToast('更新失败: ' + e.message, 'error');
+            } finally {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fas fa-save"></i> 保存';
+            }
+          });
+        });
+      }
+    } catch(e) {
+      listEl.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>加载失败: ' + escapeHtml(e.message) + '</p></div>';
+    }
+  }
+
+  // ===== TAB 4: Audit Logs =====
+  let logsPage = 1;
+  const LOGS_PAGE_SIZE = 20;
+
+  async function loadLogs(page) {
+    if (page) logsPage = page;
+    const operatorUid = (document.getElementById('logOperator').value || '').trim();
+    const action = document.getElementById('logAction').value;
+    const targetType = document.getElementById('logTargetType').value;
+    const startDate = document.getElementById('logStartDate').value;
+    const endDate = document.getElementById('logEndDate').value;
+
+    const listEl = document.getElementById('logList');
+    listEl.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> 加载审计日志...</div>';
+
+    try {
+      const url = new URL(API.ADMIN_COMMUNITY.AUDIT_LOGS, window.location.origin);
+      url.searchParams.set('page', logsPage);
+      url.searchParams.set('page_size', LOGS_PAGE_SIZE);
+      if (operatorUid) url.searchParams.set('operator_uid', operatorUid);
+      if (action) url.searchParams.set('action', action);
+      if (targetType) url.searchParams.set('target_type', targetType);
+      if (startDate) url.searchParams.set('start_date', startDate);
+      if (endDate) url.searchParams.set('end_date', endDate);
+
+      const data = await apiCall(url.toString());
+      const logs = (data.data && data.data.logs) || (Array.isArray(data.data) ? data.data : []);
+      const total = (data.data && data.data.total) || logs.length || 0;
+
+      if (logs.length === 0) {
+        listEl.innerHTML = '<div class="empty-state"><i class="fas fa-clipboard-list"></i><p>暂无审计日志</p></div>';
+      } else {
+        listEl.innerHTML = logs.map(renderLogItem).join('');
+        listEl.querySelectorAll('.log-item').forEach(el => {
+          el.addEventListener('click', () => {
+            const detail = el.querySelector('.log-detail');
+            if (detail) detail.classList.toggle('open');
+          });
+        });
+      }
+      renderPagination('logsPagination', total, logsPage, LOGS_PAGE_SIZE, loadLogs);
+    } catch(e) {
+      listEl.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>加载失败: ' + escapeHtml(e.message) + '</p></div>';
+    }
+  }
+
+  function renderLogItem(l) {
+    const actionMap = {
+      resolve_report: { cls: 'badge-resolved', text: '处理举报' },
+      ban_user: { cls: 'badge-banned', text: '封禁用户' },
+      unban_user: { cls: 'badge-active', text: '解封用户' },
+      adjust_reputation: { cls: 'badge-jury', text: '调整信誉' },
+      toggle_jury: { cls: 'badge-jury', text: '切换评审' },
+      update_config: { cls: 'badge-pending', text: '更新配置' },
+      delete_content: { cls: 'badge-rejected', text: '删除内容' }
+    };
+    const aInfo = actionMap[l.action] || { cls: 'badge-pending', text: l.action || '未知' };
+
+    const details = JSON.stringify({
+      operator_uid: l.operator_uid,
+      target_type: l.target_type,
+      target_id: l.target_id,
+      old_value: l.old_value,
+      new_value: l.new_value,
+      note: l.note
+    }, null, 2);
+
+    return `
+      <div class="log-item">
+        <div class="log-header">
+          <div class="log-id"><i class="fas fa-clipboard-list"></i> #${l.id || '-'} <span style="font-size:0.8rem;color:var(--text-dim);font-weight:400;">操作人: UID ${l.operator_uid || '-'}</span></div>
+          <div style="display:flex;gap:6px;">
+            <span class="badge ${aInfo.cls}">${aInfo.text}</span>
+            <span style="font-size:0.75rem;color:var(--text-dim);">${formatTime(l.created_at)}</span>
+          </div>
+        </div>
+        <div class="log-body">
+          <div class="meta-row">
+            <span class="meta-item"><i class="fas fa-tag"></i> 目标类型: ${escapeHtml(l.target_type || '-')}</span>
+            <span class="meta-item"><i class="fas fa-hashtag"></i> 目标 ID: ${l.target_id || '-'}</span>
+            <span class="meta-item"><i class="fas fa-align-left"></i> ${escapeHtml(l.note || l.reason || '')}</span>
+          </div>
+        </div>
+        <div class="log-detail">
+          <pre>${escapeHtml(details)}</pre>
+        </div>
+      </div>
+    `;
+  }
+
+  // ===== Event bindings =====
+  document.getElementById('refreshReports').addEventListener('click', () => loadReports(reportsPage));
+  document.getElementById('filterStatus').addEventListener('change', () => loadReports(1));
+  document.getElementById('filterSeverity').addEventListener('change', () => loadReports(1));
+  document.getElementById('filterKeyword').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadReports(1);
+  });
+
+  document.getElementById('searchUsersBtn').addEventListener('click', () => loadUsers(1));
+  document.getElementById('userSearchInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadUsers(1);
+  });
+
+  document.getElementById('refreshConfigs').addEventListener('click', loadConfigs);
+
+  document.getElementById('refreshJuryApplications').addEventListener('click', () => { juryPage = 1; loadJuryApplications(); });
+  document.getElementById('juryStatusFilter').addEventListener('change', () => { juryPage = 1; loadJuryApplications(); });
+
+  document.getElementById('searchLogs').addEventListener('click', () => loadLogs(1));
+
+  // ===== Init =====
+  window.reviewJuryApplication = reviewJuryApplication;
+  initAuth();
+})();
+</script>
+</body>
+</html>

@@ -29,3 +29,13 @@ joblib>=1.2.0
 wbgapi>=1.0.0             # World Bank API client (download_economy.py)
 requests>=2.28.0          # HTTP client for performance tests
 matplotlib>=3.6.0         # chart generation (generate_performance_chart.py)
+
+# --- Database ---
+sqlalchemy>=2.0.0
+
+# --- Authentication & Security ---
+bcrypt>=4.0.0
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
+aiosmtplib>=2.0.0
+python-dotenv>=1.0.0      # load secrets/credentials from local .env (gitignored)

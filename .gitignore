@@ -48,6 +48,13 @@ backend/test_results/*
 *.err
 server.log*
 
+# --- Runtime databases (contain user/access data — never commit) ---
+backend/data/*.db
+backend/data/*.db-journal
+backend/data/*.db-wal
+backend/data/*.sqlite
+backend/data/*.sqlite3
+
 # --- Environment / secrets ---
 .env
 .env.local

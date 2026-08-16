@@ -19,6 +19,7 @@ from app.config import (
     ECON_FEATURES,
     BASE_FEATURES,
     ALL_FEATURES,
+    POPULATION_SCALE,
 )
 
 __all__ = [
@@ -30,4 +31,5 @@ __all__ = [
     "ECON_FEATURES",
     "BASE_FEATURES",
     "ALL_FEATURES",
+    "POPULATION_SCALE",
 ]

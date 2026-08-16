@@ -1,317 +1,374 @@
-// ==================== economic_prediction.js —— 经济指标查询页面 ====================
+// ==================== economic_prediction.js —— 经济指标预测页面 ====================
+// 使用 /api/economy/* 端点实现：国家选择、指标查询、多方法预测、趋势可视化
 
-// ---------- 通用状态栏 ----------
-function showStatus(barId, type, message) {
-    const bar = document.getElementById(barId);
-    if (!bar) return;
-    bar.textContent = message;
-    bar.className = `status-bar ${type}`;
-    if (type === 'success') {
-        setTimeout(() => { bar.style.display = 'none'; }, 5000);
-    }
+axios.defaults.baseURL = API.BASE;
+
+// ----- DOM 引用 -----
+const locationSelect = document.getElementById('econLocationSelect');
+const indicatorSelect = document.getElementById('econIndicatorSelect');
+const startYearInput = document.getElementById('econStartYear');
+const endYearInput = document.getElementById('econEndYear');
+const forecastStepsInput = document.getElementById('econForecastSteps');
+const methodSelect = document.getElementById('econMethodSelect');
+const windowInput = document.getElementById('econWindow');
+const queryBtn = document.getElementById('econQueryBtn');
+const compareBtn = document.getElementById('econCompareBtn');
+const statusDiv = document.getElementById('econStatus');
+const loadingOverlay = document.getElementById('loadingOverlay');
+
+// 指标显示名映射
+const INDICATOR_LABELS = {
+  'GDP_current_USD': 'GDP (当前美元)',
+  'GDP_per_capita_current_USD': '人均 GDP (当前美元)',
+  'GDP_growth_pct': 'GDP 年增长率 (%)',
+};
+
+const ALL_METHODS = ['auto', 'simple', 'weighted', 'linear', 'poly', 'recent', 'reversion', 'hybrid'];
+const METHOD_LABELS = {
+  'auto': '自动择优', 'simple': '简单平均', 'weighted': '加权平均',
+  'linear': '线性回归', 'poly': '多项式回归', 'recent': '近期偏好',
+  'reversion': '均值回归', 'hybrid': '混合方法',
+};
+
+// ----- Loading 控制 -----
+function showLoading(show) {
+  if (loadingOverlay) loadingOverlay.style.display = show ? 'flex' : 'none';
 }
 
-// ==================== API 请求封装 ====================
-async function apiGet(path) {
-    try {
-        const res = await axios.get(`${API.BASE}${path}`);
-        return res.data;
-    } catch (err) {
-        const detail = err.response?.data?.detail || err.message;
-        throw new Error(detail);
-    }
+function showStatus(msg) {
+  if (statusDiv) statusDiv.textContent = msg;
 }
 
-async function apiPost(path, body) {
-    try {
-        const res = await axios.post(`${API.BASE}${path}`, body);
-        return res.data;
-    } catch (err) {
-        const detail = err.response?.data?.detail || err.message;
-        throw new Error(detail);
-    }
-}
-
+// ==================== API 请求 ====================
 async function fetchCountries() {
-    return apiGet('/api/countries');
+  const res = await axios.get('/api/economy/countries');
+  return res.data.countries || [];
 }
 
-async function fetchIndicators(location, startYear, endYear) {
-    return apiGet(`/api/economy/country-indicators?country=${location}&start_year=${startYear}&end_year=${endYear}`);
+async function fetchIndicators(country, startYear, endYear) {
+  const res = await axios.get('/api/economy/country-indicators', {
+    params: { country, start_year: startYear, end_year: endYear }
+  });
+  return res.data;
 }
 
-async function trainModelAPI(location, trainStart, trainEnd) {
-    return apiPost(`/api/train?location=${location}&train_start=${trainStart}&train_end=${trainEnd}`);
+async function fetchForecast(country, indicator, steps, method, window) {
+  const res = await axios.get('/api/economy/forecast', {
+    params: { country, indicator, steps, method, window }
+  });
+  return res.data;
 }
 
-async function predictPopulationAPI(location, trainStart, trainEnd, predictionYears) {
-    return apiPost('/api/predict', {
-        location,
-        train_start: trainStart,
-        train_end: trainEnd,
-        prediction_years: predictionYears
+// ==================== 初始化国家列表 ====================
+async function initCountries() {
+  try {
+    const countries = await fetchCountries();
+    locationSelect.innerHTML = '';
+    countries.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c;
+      locationSelect.appendChild(opt);
     });
+    // 默认选 China
+    const chinaOpt = [...locationSelect.options].find(o => o.value === 'China');
+    if (chinaOpt) chinaOpt.selected = true;
+  } catch (err) {
+    showStatus('❌ 加载国家列表失败: ' + err.message);
+  }
 }
 
-async function fetchSHAP(location) {
-    return apiGet(`/api/shap?location=${location}`);
+// ==================== 数字格式化 ====================
+function formatNum(v) {
+  if (v == null || isNaN(v)) return 'N/A';
+  const abs = Math.abs(v);
+  if (abs >= 1e12) return (v / 1e12).toFixed(2) + ' 万亿';
+  if (abs >= 1e8) return (v / 1e8).toFixed(2) + ' 亿';
+  if (abs >= 1e4) return (v / 1e4).toFixed(2) + ' 万';
+  return v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
-// ==================== 图表渲染 ====================
-// 人口趋势图
-function renderPopulationChart(divId, data) {
-    const traceHist = {
-        x: data.historical.years,
-        y: data.historical.population,
-        type: 'scatter',
-        mode: 'lines',
-        name: '历史人口',
-        line: { color: '#2563eb', width: 2.5 }
-    };
-    const traceFore = {
-        x: data.forecast.years,
-        y: data.forecast.population,
-        type: 'scatter',
-        mode: 'lines+markers',
-        name: '预测人口',
-        line: { color: '#dc2626', dash: 'dash', width: 2.5 },
-        marker: { size: 6, color: '#dc2626' }
-    };
-    const layout = {
-        title: `${data.location} 人口趋势`,
-        xaxis: { title: '年份', dtick: 5 },
-        yaxis: { title: '人口', tickformat: ',.0f' },
-        legend: { orientation: 'h', y: 1.12 },
-        hovermode: 'x unified'
-    };
-    Plotly.newPlot(divId, [traceHist, traceFore], layout, { responsive: true });
+function formatGrowthRate(vals) {
+  if (!vals || vals.length < 2) return 'N/A';
+  const first = vals[0], last = vals[vals.length - 1];
+  if (!first || !last || first <= 0) return 'N/A';
+  const years = vals.length - 1;
+  const cagr = (Math.pow(last / first, 1 / years) - 1) * 100;
+  return cagr >= 0 ? '+' + cagr.toFixed(2) + '%' : cagr.toFixed(2) + '%';
 }
 
-// 指标表格
-function renderMetrics(divId, modelInfo) {
-    const m = modelInfo.metrics;
-    const r2Class = m.r2 >= 0.9 ? 'r2-good' : (m.r2 >= 0.7 ? 'r2-ok' : '');
-    const html = `
-        <table class="metrics-table">
-            <tr><th>指标</th><th>值</th></tr>
-            <tr><td>模型类型</td><td><strong>${modelInfo.model_name}</strong></td></tr>
-            <tr><td>R²</td><td class="${r2Class}">${m.r2.toFixed(4)}</td></tr>
-            <tr><td>MAE</td><td>${m.mae.toLocaleString()}</td></tr>
-            <tr><td>RMSE</td><td>${m.rmse.toLocaleString()}</td></tr>
-            <tr><td>训练截止年</td><td>${modelInfo.last_year}</td></tr>
-        </table>
-    `;
-    document.getElementById(divId).innerHTML = html;
+// ==================== 主查询 + 预测 ====================
+async function queryAndForecast() {
+  const country = locationSelect.value;
+  const indicator = indicatorSelect.value;
+  const startYear = parseInt(startYearInput.value);
+  const endYear = parseInt(endYearInput.value);
+  const steps = parseInt(forecastStepsInput.value);
+  const method = methodSelect.value;
+  const window = parseInt(windowInput.value);
+
+  if (!country) { showStatus('❌ 请选择国家'); return; }
+
+  queryBtn.disabled = true;
+  showLoading(true);
+  showStatus('⏳ 查询数据并预测中...');
+
+  try {
+    // 并行获取历史数据和预测
+    const [histData, forecastData] = await Promise.all([
+      fetchIndicators(country, startYear, endYear),
+      fetchForecast(country, indicator, steps, method, window),
+    ]);
+
+    renderMainChart(histData, forecastData, indicator);
+    renderResultTable(histData, forecastData, indicator);
+    renderOverview(histData);
+    renderSummary(histData);
+
+    // 显示方法徽章
+    const badge = document.getElementById('methodBadge');
+    if (badge) {
+      const methodName = forecastData.method || method;
+      const label = METHOD_LABELS[methodName] || methodName;
+      badge.innerHTML = `<span class="dot"></span>预测方法：${label}${forecastData.error ? ' · ❌ ' + forecastData.error : ''}`;
+      badge.style.display = 'flex';
+    }
+
+    document.getElementById('resultCard').style.display = '';
+    document.getElementById('overviewArea').style.display = '';
+    showStatus('✅ 查询完成');
+  } catch (err) {
+    showStatus('❌ ' + (err.response?.data?.detail || err.message));
+    document.getElementById('resultCard').style.display = 'none';
+    document.getElementById('overviewArea').style.display = 'none';
+  } finally {
+    queryBtn.disabled = false;
+    showLoading(false);
+  }
 }
 
-// 特征重要性
-function renderImportance(divId, featureImportance) {
-    if (!featureImportance || featureImportance.length === 0) return;
-    const sorted = [...featureImportance].sort((a, b) => b.importance - a.importance);
-    const trace = {
-        x: sorted.map(f => f.importance),
-        y: sorted.map(f => f.feature),
-        type: 'bar',
-        orientation: 'h',
-        marker: { color: sorted.map((_, i) => `rgba(37, 99, 235, ${1 - i * 0.05})`) }
-    };
-    const layout = {
-        title: '特征重要性',
-        margin: { l: 160, r: 20 },
-        xaxis: { title: '重要性' }
-    };
-    Plotly.newPlot(divId, [trace], layout, { responsive: true });
-}
+// ==================== 主图表：历史 + 预测 ====================
+function renderMainChart(histData, forecastData, indicator) {
+  const el = document.getElementById('econChart');
+  if (!el) return;
 
-// SHAP 贡献
-function renderSHAP(divId, data) {
-    const sorted = [...data.shap_contributions].sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution));
-    const labels = sorted.map(c => c.feature);
-    const values = sorted.map(c => c.contribution);
-    const colors = values.map(v => v >= 0 ? '#16a34a' : '#dc2626');
-    const trace = {
-        x: values,
-        y: labels,
-        type: 'bar',
-        orientation: 'h',
-        marker: { color: colors }
-    };
-    const layout = {
-        title: `SHAP 因子贡献 (预测值: ${data.prediction.toLocaleString()})`,
-        margin: { l: 160, r: 20 },
-        xaxis: { title: 'SHAP 贡献值' }
-    };
-    Plotly.newPlot(divId, [trace], layout, { responsive: true });
-}
+  const label = INDICATOR_LABELS[indicator] || indicator;
+  const years = histData.years || [];
+  const values = (histData.columns || {})[indicator] || [];
 
-// 经济指标趋势图
-function renderEconTrend(divId, data) {
-    const keyIndicators = ['population', 'GDP_per_capita_current_USD', 'GDP_growth_pct',
-        'birth_rate', 'death_rate', 'life_expectancy'];
-    const colors = ['#2563eb', '#16a34a', '#dc2626', '#ca8a04', '#9333ea', '#0891b2'];
-    const traces = [];
-    keyIndicators.forEach((key, i) => {
-        if (data.columns[key]) {
-            traces.push({
-                x: data.years,
-                y: data.columns[key],
-                type: 'scatter',
-                mode: 'lines+markers',
-                name: key,
-                line: { color: colors[i % colors.length], width: 2 },
-                yaxis: i >= 2 ? 'y2' : 'y'
-            });
-        }
+  const traces = [];
+
+  // 历史数据
+  if (years.length > 0) {
+    traces.push({
+      x: years, y: values, type: 'scatter', mode: 'lines+markers',
+      name: `历史 ${label}`, line: { color: '#2c7da0', width: 3 }, marker: { size: 5 },
     });
-    const layout = {
-        title: `${data.location} 经济与人口指标`,
+  }
+
+  // 预测数据
+  const fcYears = forecastData.forecast_years || [];
+  const fcValues = forecastData.forecast_values || [];
+  if (fcYears.length > 0) {
+    // 连接线：从最后一个历史点到第一个预测点
+    if (years.length > 0 && values.length > 0) {
+      traces.push({
+        x: [years[years.length - 1], fcYears[0]],
+        y: [values[values.length - 1], fcValues[0]],
+        type: 'scatter', mode: 'lines', name: '衔接',
+        line: { color: '#e67e22', width: 2, dash: 'dot' }, showlegend: false,
+      });
+    }
+    traces.push({
+      x: fcYears, y: fcValues, type: 'scatter', mode: 'lines+markers',
+      name: `预测 ${label}`, line: { color: '#e67e22', width: 3, dash: 'dash' },
+      marker: { size: 7, color: '#e67e22' },
+    });
+  }
+
+  const layout = {
+    title: `${histData.location} · ${label} 趋势与预测`,
+    xaxis: { title: '年份' },
+    yaxis: { title: label, tickformat: ',.0f' },
+    legend: { orientation: 'h', y: 1.12 },
+    hovermode: 'x unified', margin: { l: 80, r: 40, t: 60, b: 50 },
+  };
+  Plotly.newPlot(el, traces, layout, { responsive: true });
+}
+
+// ==================== 结果表格 ====================
+function renderResultTable(histData, forecastData, indicator) {
+  const head = document.getElementById('resultTableHead');
+  const body = document.getElementById('resultTableBody');
+  if (!head || !body) return;
+
+  const label = INDICATOR_LABELS[indicator] || indicator;
+  const years = histData.years || [];
+  const values = (histData.columns || {})[indicator] || [];
+  const fcYears = forecastData.forecast_years || [];
+  const fcValues = forecastData.forecast_values || [];
+
+  // 表头
+  const allYears = [...years, ...fcYears];
+  const yearHeader = allYears.map(y => `<th>${y}</th>`).join('');
+  head.innerHTML = `<tr><th>指标</th>${yearHeader}</tr>`;
+
+  // 历史行
+  const histCells = years.map((y, i) => {
+    const v = values[i];
+    return `<td>${v != null ? formatNum(v) : '—'}</td>`;
+  }).join('');
+
+  // 预测行
+  const fcCells = fcYears.map((y, i) => {
+    const v = fcValues[i];
+    return `<td style="color:#e67e22;font-weight:600;">${v != null ? formatNum(v) : '—'}</td>`;
+  }).join('');
+
+  // 空白填充（历史行中的预测列）
+  const emptyFc = fcYears.map(() => '<td style="background:#f8faff;"></td>').join('');
+  const emptyHist = years.map(() => '<td style="background:#f8faff;"></td>').join('');
+
+  body.innerHTML = `
+    <tr><td><b>历史 ${label}</b></td>${histCells}${emptyFc}</tr>
+    <tr><td><b style="color:#e67e22;">预测 ${label}</b></td>${emptyHist}${fcCells}</tr>
+  `;
+}
+
+// ==================== 全指标趋势图 ====================
+function renderOverview(histData) {
+  const el = document.getElementById('overviewChart');
+  if (!el) return;
+
+  const years = histData.years || [];
+  const columns = histData.columns || {};
+  const indicators = Object.keys(INDICATOR_LABELS);
+  const colors = ['#2c7da0', '#27ae60', '#e67e22'];
+  const traces = [];
+
+  indicators.forEach((key, i) => {
+    const vals = columns[key];
+    if (!vals || vals.length === 0) return;
+    // 为不同量级的指标使用不同 y 轴
+    traces.push({
+      x: years, y: vals, type: 'scatter', mode: 'lines+markers',
+      name: INDICATOR_LABELS[key], line: { color: colors[i], width: 2 },
+      yaxis: i === 0 ? 'y' : 'y2',
+    });
+  });
+
+  const layout = {
+    title: `${histData.location} · 经济指标全景`,
+    xaxis: { title: '年份' },
+    yaxis: { title: 'GDP / 人均GDP', tickformat: ',.0f' },
+    yaxis2: { title: '增长率 (%)', overlaying: 'y', side: 'right' },
+    legend: { orientation: 'h', y: 1.15 },
+    hovermode: 'x unified', margin: { l: 80, r: 80, t: 60, b: 50 },
+  };
+  Plotly.newPlot(el, traces, layout, { responsive: true });
+}
+
+// ==================== 指标摘要表 ====================
+function renderSummary(histData) {
+  const body = document.getElementById('summaryTableBody');
+  if (!body) return;
+
+  const columns = histData.columns || {};
+  let html = '';
+  Object.entries(INDICATOR_LABELS).forEach(([key, label]) => {
+    const vals = (columns[key] || []).filter(v => v != null && !isNaN(v));
+    if (vals.length === 0) return;
+    const latest = vals[vals.length - 1];
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const trend = vals[vals.length - 1] > vals[0] ? '📈 上升' : '📉 下降';
+    html += `<tr>
+      <td style="text-align:left;font-weight:600;">${label}</td>
+      <td>${formatNum(latest)}</td>
+      <td>${formatNum(avg)}</td>
+      <td>${trend}</td>
+    </tr>`;
+  });
+  body.innerHTML = html || '<tr><td colspan="4" class="placeholder">暂无数据</td></tr>';
+}
+
+// ==================== 多方法对比 ====================
+async function compareMethods() {
+  const country = locationSelect.value;
+  const indicator = indicatorSelect.value;
+  const steps = parseInt(forecastStepsInput.value);
+  const window = parseInt(windowInput.value);
+
+  if (!country) { showStatus('❌ 请选择国家'); return; }
+
+  compareBtn.disabled = true;
+  showLoading(true);
+  showStatus('⏳ 多方法对比预测中...');
+
+  try {
+    const label = INDICATOR_LABELS[indicator] || indicator;
+
+    // 并行请求所有方法
+    const promises = ALL_METHODS.map(m =>
+      fetchForecast(country, indicator, steps, m, window).then(d => ({ method: m, data: d }))
+    );
+    const results = await Promise.all(promises);
+
+    // 渲染对比表
+    const body = document.getElementById('compareTableBody');
+    let tableHtml = '';
+    const chartTraces = [];
+    const validResults = results.filter(r => r.data.forecast_values && r.data.forecast_values.length > 0);
+
+    validResults.forEach(r => {
+      const fcVals = r.data.forecast_values;
+      const lastVal = fcVals[fcVals.length - 1];
+      const growth = formatGrowthRate(fcVals);
+      const trend = fcVals[fcVals.length - 1] > fcVals[0] ? '📈' : '📉';
+      const mLabel = METHOD_LABELS[r.method] || r.method;
+      const isAuto = r.method === 'auto';
+      tableHtml += `<tr${isAuto ? ' style="background:#dceaf3;font-weight:600;"' : ''}>
+        <td>${mLabel}${isAuto ? ' ⭐' : ''}</td>
+        <td>${formatNum(lastVal)}</td>
+        <td>${trend}</td>
+        <td>${growth}</td>
+      </tr>`;
+
+      // 对比图：每个方法一条预测线
+      const color = isAuto ? '#e74c3c' : null;
+      chartTraces.push({
+        x: r.data.forecast_years, y: fcVals, type: 'scatter', mode: 'lines+markers',
+        name: mLabel, line: { width: isAuto ? 4 : 2, dash: isAuto ? 'dash' : 'solid' },
+        marker: { size: isAuto ? 8 : 5 },
+      });
+    });
+
+    body.innerHTML = tableHtml || '<tr><td colspan="4" class="placeholder">暂无预测数据</td></tr>';
+
+    // 对比图
+    if (chartTraces.length > 0) {
+      const layout = {
+        title: `${country} · ${label} · 多方法预测对比`,
         xaxis: { title: '年份' },
-        yaxis: { title: '数值' },
-        yaxis2: { title: '比率 (%)', overlaying: 'y', side: 'right' },
-        legend: { orientation: 'h', y: 1.15 },
-        hovermode: 'x unified'
-    };
-    Plotly.newPlot(divId, traces, layout, { responsive: true });
-}
-
-// 经济详细指标表格
-function renderEconDetail(divId, data) {
-    const keyIndicators = ['population', 'GDP_per_capita_current_USD', 'GDP_growth_pct',
-        'birth_rate', 'death_rate', 'life_expectancy'];
-    let html = '<table class="metrics-table"><tr><th>指标</th><th>最新值</th><th>均值</th><th>趋势</th></tr>';
-    keyIndicators.forEach(key => {
-        if (data.columns[key]) {
-            const vals = data.columns[key];
-            const latest = vals[vals.length - 1];
-            const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-            const trend = latest > vals[0] ? '📈 上升' : '📉 下降';
-            html += `<tr>
-                <td>${key}</td>
-                <td><strong>${latest?.toLocaleString() ?? 'N/A'}</strong></td>
-                <td>${avg?.toLocaleString() ?? 'N/A'}</td>
-                <td>${trend}</td>
-            </tr>`;
-        }
-    });
-    html += '</table>';
-    document.getElementById(divId).innerHTML = html;
-}
-
-// ==================== 页面逻辑 ====================
-document.addEventListener('DOMContentLoaded', () => {
-    // 判断当前页面类型
-    const isPopulationPage = !!document.getElementById('locationSelect');
-    const isEconomicPage = !!document.getElementById('econLocationSelect');
-
-    // ----- 人口预测页面初始化 -----
-    if (isPopulationPage) {
-        const locationSelect = document.getElementById('locationSelect');
-        const trainStartInput = document.getElementById('trainStart');
-        const trainEndInput = document.getElementById('trainEnd');
-        const predictYearsInput = document.getElementById('predictYears');
-        const trainBtn = document.getElementById('trainBtn');
-        const predictBtn = document.getElementById('predictBtn');
-        const statusBar = document.getElementById('statusBar');
-
-        async function initCountries() {
-            try {
-                const countries = await fetchCountries();
-                locationSelect.innerHTML = '';
-                countries.forEach(c => {
-                    const opt = document.createElement('option');
-                    opt.value = c.iso_code;
-                    opt.textContent = `${c.country_name} (${c.iso_code})`;
-                    if (c.iso_code === 'CHN') opt.selected = true;
-                    locationSelect.appendChild(opt);
-                });
-            } catch (err) {
-                showStatus('statusBar', 'error', `❌ 加载国家失败: ${err.message}`);
-            }
-        }
-
-        trainBtn.addEventListener('click', async () => {
-            const loc = locationSelect.value;
-            const start = parseInt(trainStartInput.value);
-            const end = parseInt(trainEndInput.value);
-            showStatus('statusBar', 'info', `⏳ 正在训练 ${loc} 的模型...`);
-            trainBtn.disabled = true;
-            try {
-                const result = await trainModelAPI(loc, start, end);
-                showStatus('statusBar', 'success', `✅ 训练完成！模型: ${result.model}, R²=${result.r2.toFixed(4)}`);
-            } catch (err) {
-                showStatus('statusBar', 'error', `❌ 训练失败: ${err.message}`);
-            } finally {
-                trainBtn.disabled = false;
-            }
-        });
-
-        predictBtn.addEventListener('click', async () => {
-            const loc = locationSelect.value;
-            const start = parseInt(trainStartInput.value);
-            const end = parseInt(trainEndInput.value);
-            const years = parseInt(predictYearsInput.value);
-            showStatus('statusBar', 'info', `⏳ 预测中...`);
-            predictBtn.disabled = true;
-            try {
-                const data = await predictPopulationAPI(loc, start, end, years);
-                renderPopulationChart('plotPopulation', data);
-                renderMetrics('metricsContent', data.model_info);
-                renderImportance('plotImportance', data.model_info.metrics.feature_importance);
-                showStatus('statusBar', 'success', `✅ 预测完成！R²=${data.model_info.metrics.r2.toFixed(4)}`);
-
-                // 尝试获取 SHAP
-                try {
-                    const shapData = await fetchSHAP(loc);
-                    renderSHAP('plotSHAP', shapData);
-                } catch (shapErr) {
-                    document.getElementById('plotSHAP').innerHTML = `<p class="placeholder">${shapErr.message}</p>`;
-                }
-            } catch (err) {
-                showStatus('statusBar', 'error', `❌ 预测失败: ${err.message}`);
-            } finally {
-                predictBtn.disabled = false;
-            }
-        });
-
-        initCountries();
+        yaxis: { title: label, tickformat: ',.0f' },
+        legend: { orientation: 'h', y: 1.12 },
+        margin: { l: 80, r: 40, t: 60, b: 50 },
+      };
+      Plotly.newPlot('compareChart', chartTraces, layout, { responsive: true });
     }
 
-    // ----- 经济指标页面初始化 -----
-    if (isEconomicPage) {
-        const econLocationSelect = document.getElementById('econLocationSelect');
-        const econStartYear = document.getElementById('econStartYear');
-        const econEndYear = document.getElementById('econEndYear');
-        const econQueryBtn = document.getElementById('econQueryBtn');
+    document.getElementById('compareCard').style.display = '';
+    showStatus(`✅ ${validResults.length} 种方法对比完成`);
+  } catch (err) {
+    showStatus('❌ 对比失败: ' + (err.response?.data?.detail || err.message));
+  } finally {
+    compareBtn.disabled = false;
+    showLoading(false);
+  }
+}
 
-        async function initEconCountries() {
-            try {
-                const countries = await fetchCountries();
-                econLocationSelect.innerHTML = '';
-                countries.forEach(c => {
-                    const opt = document.createElement('option');
-                    opt.value = c.iso_code;
-                    opt.textContent = `${c.country_name} (${c.iso_code})`;
-                    if (c.iso_code === 'CHN') opt.selected = true;
-                    econLocationSelect.appendChild(opt);
-                });
-            } catch (err) {
-                console.error('加载国家失败:', err);
-            }
-        }
+// ==================== 事件绑定 ====================
+if (queryBtn) queryBtn.addEventListener('click', queryAndForecast);
+if (compareBtn) compareBtn.addEventListener('click', compareMethods);
 
-        econQueryBtn.addEventListener('click', async () => {
-            const loc = econLocationSelect.value;
-            const start = parseInt(econStartYear.value);
-            const end = parseInt(econEndYear.value);
-            try {
-                const data = await fetchIndicators(loc, start, end);
-                renderEconTrend('plotEconOverview', data);
-                renderEconDetail('econDetailContent', data);
-            } catch (err) {
-                document.getElementById('econDetailContent').innerHTML = `<p class="placeholder">❌ ${err.message}</p>`;
-            }
-        });
-
-        initEconCountries();
-    }
-});
+// 页面加载时初始化
+initCountries();
