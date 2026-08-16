@@ -1,5 +1,7 @@
 # 🌍 人口与经济数据分析平台 (Population & Economic Data Analysis Platform)
 
+> **[中文说明 · 点击跳转](README.zh-CN.md)**
+
 A unified FastAPI platform that integrates UN World Population Prospects data with
 World Bank economic indicators, offering interactive visualization, multi-model
 population forecasting, SHAP-based factor analysis, 3-D trend surfaces, and a
