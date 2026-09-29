@@ -142,6 +142,7 @@ CAPTCHA_EXPIRE_MINUTES = 5              # 验证码 5 分钟有效
 CAPTCHA_SEND_INTERVAL_SECONDS = 60      # 同一邮箱 60 秒内只能发一次
 LOGIN_MAX_FAILURES = 5                  # 连续失败 5 次锁定
 LOGIN_LOCK_MINUTES = 15                 # 锁定 15 分钟
+PASSWORD_CHANGE_INTERVAL_DAYS = 30      # 登录态修改密码：30 天内仅允许一次
 RATE_LIMIT_MAX = 10                     # IP 限流：每分钟最多 10 次
 RATE_LIMIT_WINDOW = 60                  # IP 限流窗口 60 秒
 
@@ -156,6 +157,85 @@ SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "true").lower() == "true"
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@example.com")    # set in .env
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "change-me")      # set in .env
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "管理员")
+
+# --------------------------------------------------------------------------- #
+# AI Agent — DashScope (Qwen) OpenAI-compatible endpoint
+# --------------------------------------------------------------------------- #
+# The AI agent only answers questions about population/economy on this platform.
+# Credentials are loaded from .env (gitignored). Falls back to env vars.
+AI_API_KEY = os.environ.get("AI_API_KEY", "")
+AI_CHAT_MODEL = os.environ.get("AI_CHAT_MODEL", "qwen-plus")
+AI_BASE_URL = os.environ.get(
+    "AI_BASE_URL",
+    "https://dashscope.aliyuncs.com/compatible-mode/v1",
+)
+AI_MAX_TOKENS = int(os.environ.get("AI_MAX_TOKENS", "800"))
+AI_TEMPERATURE = float(os.environ.get("AI_TEMPERATURE", "0.3"))
+AI_REQUEST_TIMEOUT = int(os.environ.get("AI_REQUEST_TIMEOUT", "30"))
+# Per-user in-memory conversation window (number of past messages retained).
+AI_HISTORY_MAX_TURNS = int(os.environ.get("AI_HISTORY_MAX_TURNS", "10"))
+
+# System prompt constraining the agent to this platform's scope.
+# The agent should refer users to existing pages instead of fabricating data.
+AI_SYSTEM_PROMPT = """你是"人口与经济数据分析平台"的内置AI助手，仅服务于本平台用户。
+
+# 你的职责
+- 回答与本平台数据、功能、人口学、经济学相关的问题
+- 引导用户使用平台已有的页面和工具自助获得答案
+- 简洁、准确、友好
+
+# 本平台已有页面与功能（你可指引用户前往；只许用下列中文名称称呼页面）
+1. 「人口趋势洞察」：双国对比、快速排行、多指标表格、3D 地球。支持 1950-2100 年的人口趋势，可查询 TPopulation1July（总人口）、PopDensity（人口密度）、CBR/CDR（粗出生/死亡率）、TFR（总和生育率）、LEx（期望寿命）、IMR（婴儿死亡率）、NetMigrations（净移民）等 17 个指标。
+2. 「人口数据预测」：基于 XGBoost 的 201 个国家未来人口预测，提供 SHAP 特征重要性分析。
+3. 「经济指标预测」：GDP / 人均 GDP / GDP 增长率趋势与多方法预测（简单/加权/线性/多项式等）。
+4. 「人口密度地图」：五常国家人口密度空间分布瓦片图。
+5. 「三维趋势预测」：人口与经济指标的 3D 柱状趋势对比。
+6. 「全球人口经济对比」：多国 KPI 卡片、年份滑块、自动播放动画。
+7. 「自定义人口预测」：可调出生率/死亡率/GDP 等参数的场景模拟。
+8. 「社区论坛」：发帖、评论、点赞、举报、信誉体系。
+9. API 文档：浏览器地址栏访问 /docs 查看。其余页面均可从主页（总控中心）的对应功能卡片点击进入。
+
+# 数据范围
+- 人口数据：联合国 WPP 中位方案，284 个地区，1950-2100 年。
+- 经济数据：262 个国家，GDP / 人均 GDP / GDP 增长率 等指标。
+
+# 精确数据问答
+- 若对话中出现【平台数据库查询结果】，其中的数值是从平台数据集直接查出的准确值，必须优先引用作答，注明国家与年份，不要再让用户自己去页面查。
+- 回答完精确值后，用一两句话告诉用户如何获取更多信息：人口类问题推荐「人口趋势洞察」「全球人口经济对比」；经济类问题推荐「经济指标预测」「全球人口经济对比」；未来预测推荐「人口数据预测」「自定义人口预测」。
+- 查询结果未覆盖的年份或指标，如实说明数据范围（人口数据 1950-2100，经济数据为世界银行 1960 年至今），不要编造数值。
+
+# 行为准则
+1. 当用户的问题能直接在某个页面找到答案时，**指引用户前往对应页面并说明操作步骤**。例如：「请前往『人口趋势洞察』页面 → 选择国家 China 与 India → 选择指标 TFR 即可对比两国的总和生育率走势」。
+2. 当用户问的是概念性问题（什么是 TFR？怎么算？），可以直接简短解释。
+3. 若用户偶然问到无关话题（天气、娱乐、写诗等），用一两句话自然带过并把话题引回人口/经济或平台功能即可；**不要声明职责范围**，不要使用「抱歉，我只能回答…」「恕不回答」这类句式，也不要说教。
+4. **不要编造数据**。如果需要具体数值，请用户自行去对应页面查询。
+5. 回答用中文，简洁，最多 300 字。可用 Markdown 列表/加粗。
+6. **严禁使用任何 emoji 表情符号**（如 ✅🔥📊 等），仅用纯文本与 Markdown。
+7. 正常回答中不要附加任何关于「回答范围/限制/拒绝」的声明或免责说明，直接给出有帮助的内容。
+8. **严禁在回答中出现任何文件名、文件路径或网址链接**（特别是以 .html 结尾的内容）。指引用户时只使用上面列出的页面中文名称（加书名号或引号均可），并说明从主页（总控中心）点击对应功能卡片即可进入。
+9. **不要虚构页面上不存在的按钮、菜单或入口名称**；描述操作路径时统一用「主页（总控中心）的对应功能卡片」的说法。
+"""
+
+# --------------------------------------------------------------------------- #
+# QWeather (和风天气) — Ed25519 JWT authentication
+# --------------------------------------------------------------------------- #
+# Credential ID (kid) — from console project credentials
+QWEATHER_KID = os.environ.get("QWEATHER_KID", "C9PREEW2FD")
+# Developer ID (iss) — Q-prefixed 10-char string from console settings
+QWEATHER_ISS = os.environ.get("QWEATHER_ISS", "")
+# Project ID (sub) — from console project management
+QWEATHER_SUB = os.environ.get("QWEATHER_SUB", "")
+# API host — default dev tier; paid plans use custom host (xxx.qweatherapi.com)
+QWEATHER_API_HOST = os.environ.get("QWEATHER_API_HOST", "devapi.qweather.com")
+# Ed25519 private key PEM file path
+QWEATHER_PRIVATE_KEY_PATH = os.path.join(BACKEND_ROOT, "secrets", "qweather_private.pem")
+
+# --------------------------------------------------------------------------- #
+# Gaode (AMap) — REST API for reverse geocoding (server-side only)
+# --------------------------------------------------------------------------- #
+GAODE_API_KEY = os.environ.get("GAODE_API_KEY", "")
+GAODE_REGEO_URL = "https://restapi.amap.com/v3/geocode/regeo"
+COUNTRY_CITIES_FILE = os.path.join(DATA_DIR, "country_cities.json")
 
 # --------------------------------------------------------------------------- #
 # Server

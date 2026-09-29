@@ -1,0 +1,272 @@
+{
+  "CHN": [
+    {"name_zh": "上海", "name_en": "Shanghai", "lat": 31.2304, "lon": 121.4737, "population": 24240000},
+    {"name_zh": "北京", "name_en": "Beijing", "lat": 39.9042, "lon": 116.4074, "population": 21540000},
+    {"name_zh": "重庆", "name_en": "Chongqing", "lat": 29.5630, "lon": 106.5516, "population": 32050000},
+    {"name_zh": "天津", "name_en": "Tianjin", "lat": 39.3434, "lon": 117.3616, "population": 13860000},
+    {"name_zh": "广州", "name_en": "Guangzhou", "lat": 23.1291, "lon": 113.2644, "population": 18670000},
+    {"name_zh": "深圳", "name_en": "Shenzhen", "lat": 22.5431, "lon": 114.0579, "population": 17560000},
+    {"name_zh": "成都", "name_en": "Chengdu", "lat": 30.5728, "lon": 104.0668, "population": 16330000},
+    {"name_zh": "武汉", "name_en": "Wuhan", "lat": 30.5928, "lon": 114.3055, "population": 13640000}
+  ],
+  "IND": [
+    {"name_zh": "孟买", "name_en": "Mumbai", "lat": 19.0760, "lon": 72.8777, "population": 20410000},
+    {"name_zh": "德里", "name_en": "Delhi", "lat": 28.7041, "lon": 77.1025, "population": 32940000},
+    {"name_zh": "班加罗尔", "name_en": "Bangalore", "lat": 12.9716, "lon": 77.5946, "population": 13190000},
+    {"name_zh": "加尔各答", "name_en": "Kolkata", "lat": 22.5726, "lon": 88.3639, "population": 15130000},
+    {"name_zh": "金奈", "name_en": "Chennai", "lat": 13.0827, "lon": 80.2707, "population": 11490000},
+    {"name_zh": "海得拉巴", "name_en": "Hyderabad", "lat": 17.3850, "lon": 78.4867, "population": 10400000},
+    {"name_zh": "艾哈迈达巴德", "name_en": "Ahmedabad", "lat": 23.0225, "lon": 72.5714, "population": 8400000},
+    {"name_zh": "浦那", "name_en": "Pune", "lat": 18.5204, "lon": 73.8567, "population": 6990000}
+  ],
+  "USA": [
+    {"name_zh": "纽约", "name_en": "New York", "lat": 40.7128, "lon": -74.0060, "population": 8804190},
+    {"name_zh": "洛杉矶", "name_en": "Los Angeles", "lat": 34.0522, "lon": -118.2437, "population": 3898747},
+    {"name_zh": "芝加哥", "name_en": "Chicago", "lat": 41.8781, "lon": -87.6298, "population": 2746388},
+    {"name_zh": "休斯敦", "name_en": "Houston", "lat": 29.7604, "lon": -95.3698, "population": 2304580},
+    {"name_zh": "凤凰城", "name_en": "Phoenix", "lat": 33.4484, "lon": -112.0740, "population": 1608139},
+    {"name_zh": "华盛顿", "name_en": "Washington, D.C.", "lat": 38.9072, "lon": -77.0369, "population": 705749},
+    {"name_zh": "费城", "name_en": "Philadelphia", "lat": 39.9526, "lon": -75.1652, "population": 1603797}
+  ],
+  "IDN": [
+    {"name_zh": "雅加达", "name_en": "Jakarta", "lat": -6.2088, "lon": 106.8456, "population": 10770000},
+    {"name_zh": "泗水", "name_en": "Surabaya", "lat": -7.2575, "lon": 112.7521, "population": 2874000},
+    {"name_zh": "棉兰", "name_en": "Medan", "lat": 3.5952, "lon": 98.6722, "population": 2435000},
+    {"name_zh": "万隆", "name_en": "Bandung", "lat": -6.9175, "lon": 107.6191, "population": 2444000},
+    {"name_zh": "三宝垄", "name_en": "Semarang", "lat": -6.9667, "lon": 110.4167, "population": 1653000},
+    {"name_zh": "望加锡", "name_en": "Makassar", "lat": -5.1477, "lon": 119.4327, "population": 1432000},
+    {"name_zh": "巨港", "name_en": "Palembang", "lat": -2.9761, "lon": 104.7754, "population": 1668000}
+  ],
+  "PAK": [
+    {"name_zh": "卡拉奇", "name_en": "Karachi", "lat": 24.8607, "lon": 67.0011, "population": 16459000},
+    {"name_zh": "拉合尔", "name_en": "Lahore", "lat": 31.5204, "lon": 74.3587, "population": 12180000},
+    {"name_zh": "费萨拉巴德", "name_en": "Faisalabad", "lat": 31.4504, "lon": 73.1350, "population": 3203000},
+    {"name_zh": "拉瓦尔品第", "name_en": "Rawalpindi", "lat": 33.5651, "lon": 73.0169, "population": 2098000},
+    {"name_zh": "木尔坦", "name_en": "Multan", "lat": 30.1575, "lon": 71.5249, "population": 1872000},
+    {"name_zh": "海得拉巴", "name_en": "Hyderabad", "lat": 25.3960, "lon": 68.3779, "population": 1733000},
+    {"name_zh": "伊斯兰堡", "name_en": "Islamabad", "lat": 33.6844, "lon": 73.0479, "population": 1015000}
+  ],
+  "BRA": [
+    {"name_zh": "圣保罗", "name_en": "Sao Paulo", "lat": -23.5505, "lon": -46.6333, "population": 12325000},
+    {"name_zh": "里约热内卢", "name_en": "Rio de Janeiro", "lat": -22.9068, "lon": -43.1729, "population": 6747000},
+    {"name_zh": "巴西利亚", "name_en": "Brasilia", "lat": -15.7975, "lon": -47.8919, "population": 3055000},
+    {"name_zh": "萨尔瓦多", "name_en": "Salvador", "lat": -12.9714, "lon": -38.5014, "population": 2886000},
+    {"name_zh": "福塔莱萨", "name_en": "Fortaleza", "lat": -3.7172, "lon": -38.5283, "population": 2687000},
+    {"name_zh": "贝洛奥里藏特", "name_en": "Belo Horizonte", "lat": -19.9167, "lon": -43.9345, "population": 2521000},
+    {"name_zh": "马瑙斯", "name_en": "Manaus", "lat": -3.1190, "lon": -60.0217, "population": 2218000}
+  ],
+  "NGA": [
+    {"name_zh": "拉各斯", "name_en": "Lagos", "lat": 6.5244, "lon": 3.3792, "population": 14862000},
+    {"name_zh": "卡诺", "name_en": "Kano", "lat": 12.0022, "lon": 8.5919, "population": 3849000},
+    {"name_zh": "伊巴丹", "name_en": "Ibadan", "lat": 7.3775, "lon": 3.9470, "population": 3565000},
+    {"name_zh": "阿布贾", "name_en": "Abuja", "lat": 9.0765, "lon": 7.3986, "population": 3464000},
+    {"name_zh": "哈科特港", "name_en": "Port Harcourt", "lat": 4.8156, "lon": 7.0498, "population": 2340000},
+    {"name_zh": "贝宁城", "name_en": "Benin City", "lat": 6.3350, "lon": 5.6037, "population": 1501000},
+    {"name_zh": "卡杜纳", "name_en": "Kaduna", "lat": 10.5222, "lon": 7.4389, "population": 1582000}
+  ],
+  "BGD": [
+    {"name_zh": "达卡", "name_en": "Dhaka", "lat": 23.8103, "lon": 90.4125, "population": 22480000},
+    {"name_zh": "吉大港", "name_en": "Chittagong", "lat": 22.3569, "lon": 91.7832, "population": 5189000},
+    {"name_zh": "库尔纳", "name_en": "Khulna", "lat": 22.8456, "lon": 89.5403, "population": 1631000},
+    {"name_zh": "拉杰沙希", "name_en": "Rajshahi", "lat": 24.3636, "lon": 88.6241, "population": 1029000},
+    {"name_zh": "锡尔赫特", "name_en": "Sylhet", "lat": 24.8949, "lon": 91.8687, "population": 4798000},
+    {"name_zh": "迈门辛", "name_en": "Mymensingh", "lat": 24.7471, "lon": 90.4175, "population": 2268000}
+  ],
+  "RUS": [
+    {"name_zh": "莫斯科", "name_en": "Moscow", "lat": 55.7558, "lon": 37.6173, "population": 12506000},
+    {"name_zh": "圣彼得堡", "name_en": "Saint Petersburg", "lat": 59.9311, "lon": 30.3609, "population": 5384000},
+    {"name_zh": "新西伯利亚", "name_en": "Novosibirsk", "lat": 55.0084, "lon": 82.9357, "population": 1620000},
+    {"name_zh": "叶卡捷琳堡", "name_en": "Yekaterinburg", "lat": 56.8389, "lon": 60.6057, "population": 1469000},
+    {"name_zh": "下诺夫哥罗德", "name_en": "Nizhny Novgorod", "lat": 56.2965, "lon": 43.9361, "population": 1252000},
+    {"name_zh": "喀山", "name_en": "Kazan", "lat": 55.8304, "lon": 49.0661, "population": 1257000},
+    {"name_zh": "车里雅宾斯克", "name_en": "Chelyabinsk", "lat": 55.1644, "lon": 61.4368, "population": 1188000}
+  ],
+  "MEX": [
+    {"name_zh": "墨西哥城", "name_en": "Mexico City", "lat": 19.4326, "lon": -99.1332, "population": 9209000},
+    {"name_zh": "瓜达拉哈拉", "name_en": "Guadalajara", "lat": 20.6597, "lon": -103.3496, "population": 1495000},
+    {"name_zh": "蒙特雷", "name_en": "Monterrey", "lat": 25.6866, "lon": -100.3161, "population": 1135000},
+    {"name_zh": "普埃布拉", "name_en": "Puebla", "lat": 19.0414, "lon": -98.2063, "population": 1576000},
+    {"name_zh": "蒂华纳", "name_en": "Tijuana", "lat": 32.5149, "lon": -117.0382, "population": 1810000},
+    {"name_zh": "莱昂", "name_en": "Leon", "lat": 21.1167, "lon": -101.6833, "population": 1238000},
+    {"name_zh": "华雷斯", "name_en": "Ciudad Juarez", "lat": 31.6904, "lon": -106.4245, "population": 1391000}
+  ],
+  "JPN": [
+    {"name_zh": "东京", "name_en": "Tokyo", "lat": 35.6762, "lon": 139.6503, "population": 13960000},
+    {"name_zh": "大阪", "name_en": "Osaka", "lat": 34.6937, "lon": 135.5023, "population": 2691000},
+    {"name_zh": "横滨", "name_en": "Yokohama", "lat": 35.4437, "lon": 139.6380, "population": 3760000},
+    {"name_zh": "名古屋", "name_en": "Nagoya", "lat": 35.1815, "lon": 136.9066, "population": 2320000},
+    {"name_zh": "札幌", "name_en": "Sapporo", "lat": 43.0642, "lon": 141.3469, "population": 1957000},
+    {"name_zh": "福冈", "name_en": "Fukuoka", "lat": 33.5904, "lon": 130.4017, "population": 1540000},
+    {"name_zh": "神户", "name_en": "Kobe", "lat": 34.6901, "lon": 135.1955, "population": 1521000}
+  ],
+  "DEU": [
+    {"name_zh": "柏林", "name_en": "Berlin", "lat": 52.5200, "lon": 13.4050, "population": 3669000},
+    {"name_zh": "汉堡", "name_en": "Hamburg", "lat": 53.5511, "lon": 9.9937, "population": 1841000},
+    {"name_zh": "慕尼黑", "name_en": "Munich", "lat": 48.1351, "lon": 11.5820, "population": 1472000},
+    {"name_zh": "科隆", "name_en": "Cologne", "lat": 50.9375, "lon": 6.9603, "population": 1083000},
+    {"name_zh": "法兰克福", "name_en": "Frankfurt", "lat": 50.1109, "lon": 8.6821, "population": 753000},
+    {"name_zh": "斯图加特", "name_en": "Stuttgart", "lat": 48.7758, "lon": 9.1829, "population": 635000},
+    {"name_zh": "杜塞尔多夫", "name_en": "Dusseldorf", "lat": 51.2277, "lon": 6.7735, "population": 620000}
+  ],
+  "FRA": [
+    {"name_zh": "巴黎", "name_en": "Paris", "lat": 48.8566, "lon": 2.3522, "population": 2161000},
+    {"name_zh": "马赛", "name_en": "Marseille", "lat": 43.2965, "lon": 5.3698, "population": 873000},
+    {"name_zh": "里昂", "name_en": "Lyon", "lat": 45.7640, "lon": 4.8357, "population": 516000},
+    {"name_zh": "图卢兹", "name_en": "Toulouse", "lat": 43.6047, "lon": 1.4442, "population": 479000},
+    {"name_zh": "尼斯", "name_en": "Nice", "lat": 43.7102, "lon": 7.2620, "population": 343000},
+    {"name_zh": "南特", "name_en": "Nantes", "lat": 47.2184, "lon": -1.5536, "population": 318000},
+    {"name_zh": "波尔多", "name_en": "Bordeaux", "lat": 44.8378, "lon": -0.5792, "population": 257000}
+  ],
+  "GBR": [
+    {"name_zh": "伦敦", "name_en": "London", "lat": 51.5074, "lon": -0.1278, "population": 8982000},
+    {"name_zh": "伯明翰", "name_en": "Birmingham", "lat": 52.4862, "lon": -1.8904, "population": 1142000},
+    {"name_zh": "利兹", "name_en": "Leeds", "lat": 53.8008, "lon": -1.5491, "population": 793000},
+    {"name_zh": "格拉斯哥", "name_en": "Glasgow", "lat": 55.8642, "lon": -4.2518, "population": 633000},
+    {"name_zh": "谢菲尔德", "name_en": "Sheffield", "lat": 53.3811, "lon": -1.4701, "population": 584000},
+    {"name_zh": "曼彻斯特", "name_en": "Manchester", "lat": 53.4808, "lon": -2.2426, "population": 547000},
+    {"name_zh": "爱丁堡", "name_en": "Edinburgh", "lat": 55.9533, "lon": -3.1883, "population": 518000}
+  ],
+  "ITA": [
+    {"name_zh": "罗马", "name_en": "Rome", "lat": 41.9028, "lon": 12.4964, "population": 2873000},
+    {"name_zh": "米兰", "name_en": "Milan", "lat": 45.4642, "lon": 9.1900, "population": 1396000},
+    {"name_zh": "那不勒斯", "name_en": "Naples", "lat": 40.8518, "lon": 14.2681, "population": 967000},
+    {"name_zh": "都灵", "name_en": "Turin", "lat": 45.0703, "lon": 7.6869, "population": 870000},
+    {"name_zh": "巴勒莫", "name_en": "Palermo", "lat": 38.1157, "lon": 13.3613, "population": 673000},
+    {"name_zh": "热那亚", "name_en": "Genoa", "lat": 44.4056, "lon": 8.9463, "population": 583000},
+    {"name_zh": "博洛尼亚", "name_en": "Bologna", "lat": 44.4949, "lon": 11.3426, "population": 388000}
+  ],
+  "KOR": [
+    {"name_zh": "首尔", "name_en": "Seoul", "lat": 37.5665, "lon": 126.9780, "population": 9776000},
+    {"name_zh": "釜山", "name_en": "Busan", "lat": 35.1796, "lon": 129.0756, "population": 3413000},
+    {"name_zh": "仁川", "name_en": "Incheon", "lat": 37.4563, "lon": 126.7052, "population": 2950000},
+    {"name_zh": "大邱", "name_en": "Daegu", "lat": 35.8714, "lon": 128.6014, "population": 2420000},
+    {"name_zh": "大田", "name_en": "Daejeon", "lat": 36.3504, "lon": 127.3845, "population": 1530000},
+    {"name_zh": "光州", "name_en": "Gwangju", "lat": 35.1595, "lon": 126.8526, "population": 1490000},
+    {"name_zh": "蔚山", "name_en": "Ulsan", "lat": 35.5384, "lon": 129.3114, "population": 1148000}
+  ],
+  "ZAF": [
+    {"name_zh": "约翰内斯堡", "name_en": "Johannesburg", "lat": -26.2041, "lon": 28.0473, "population": 5635000},
+    {"name_zh": "开普敦", "name_en": "Cape Town", "lat": -33.9249, "lon": 18.4241, "population": 4337000},
+    {"name_zh": "德班", "name_en": "Durban", "lat": -29.8587, "lon": 31.0218, "population": 3443000},
+    {"name_zh": "比勒陀利亚", "name_en": "Pretoria", "lat": -25.7479, "lon": 28.2293, "population": 7416000},
+    {"name_zh": "伊丽莎白港", "name_en": "Port Elizabeth", "lat": -33.9608, "lon": 25.6022, "population": 970000},
+    {"name_zh": "布隆方丹", "name_en": "Bloemfontein", "lat": -29.0852, "lon": 26.1596, "population": 850000}
+  ],
+  "EGY": [
+    {"name_zh": "开罗", "name_en": "Cairo", "lat": 30.0444, "lon": 31.2357, "population": 9540000},
+    {"name_zh": "亚历山大", "name_en": "Alexandria", "lat": 31.2001, "lon": 29.9187, "population": 5261000},
+    {"name_zh": "吉萨", "name_en": "Giza", "lat": 30.0131, "lon": 31.2089, "population": 4239000},
+    {"name_zh": "舒卜拉海耶", "name_en": "Shubra El Kheima", "lat": 30.1287, "lon": 31.2422, "population": 1099000},
+    {"name_zh": "塞得港", "name_en": "Port Said", "lat": 31.2653, "lon": 32.3019, "population": 749000},
+    {"name_zh": "苏伊士", "name_en": "Suez", "lat": 29.9737, "lon": 32.5263, "population": 728000},
+    {"name_zh": "曼苏拉", "name_en": "Mansoura", "lat": 31.0409, "lon": 31.3785, "population": 960000}
+  ],
+  "IRN": [
+    {"name_zh": "德黑兰", "name_en": "Tehran", "lat": 35.6892, "lon": 51.3890, "population": 9134000},
+    {"name_zh": "马什哈德", "name_en": "Mashhad", "lat": 36.2974, "lon": 59.6062, "population": 3070000},
+    {"name_zh": "伊斯法罕", "name_en": "Isfahan", "lat": 32.6546, "lon": 51.6680, "population": 1961000},
+    {"name_zh": "卡拉季", "name_en": "Karaj", "lat": 35.8400, "lon": 50.9391, "population": 1592000},
+    {"name_zh": "设拉子", "name_en": "Shiraz", "lat": 29.5919, "lon": 52.5837, "population": 1565000},
+    {"name_zh": "大不里士", "name_en": "Tabriz", "lat": 38.0800, "lon": 46.2919, "population": 1558000},
+    {"name_zh": "库姆", "name_en": "Qom", "lat": 34.6499, "lon": 50.8750, "population": 1202000}
+  ],
+  "TUR": [
+    {"name_zh": "伊斯坦布尔", "name_en": "Istanbul", "lat": 41.0082, "lon": 28.9784, "population": 15460000},
+    {"name_zh": "安卡拉", "name_en": "Ankara", "lat": 39.9334, "lon": 32.8597, "population": 5663000},
+    {"name_zh": "伊兹密尔", "name_en": "Izmir", "lat": 38.4237, "lon": 27.1428, "population": 4320000},
+    {"name_zh": "布尔萨", "name_en": "Bursa", "lat": 40.1828, "lon": 29.0667, "population": 1854000},
+    {"name_zh": "安塔利亚", "name_en": "Antalya", "lat": 36.8969, "lon": 30.7133, "population": 1437000},
+    {"name_zh": "科尼亚", "name_en": "Konya", "lat": 37.8746, "lon": 32.4932, "population": 1136000},
+    {"name_zh": "阿达纳", "name_en": "Adana", "lat": 37.0000, "lon": 35.3213, "population": 1177000}
+  ],
+  "ESP": [
+    {"name_zh": "马德里", "name_en": "Madrid", "lat": 40.4168, "lon": -3.7038, "population": 3342000},
+    {"name_zh": "巴塞罗那", "name_en": "Barcelona", "lat": 41.3851, "lon": 2.1734, "population": 1620000},
+    {"name_zh": "瓦伦西亚", "name_en": "Valencia", "lat": 39.4699, "lon": -0.3763, "population": 794000},
+    {"name_zh": "塞维利亚", "name_en": "Seville", "lat": 37.3891, "lon": -5.9845, "population": 688000},
+    {"name_zh": "萨拉戈萨", "name_en": "Zaragoza", "lat": 41.6488, "lon": -0.8891, "population": 674000},
+    {"name_zh": "马拉加", "name_en": "Malaga", "lat": 36.7213, "lon": -4.4214, "population": 574000},
+    {"name_zh": "毕尔巴鄂", "name_en": "Bilbao", "lat": 43.2630, "lon": -2.9350, "population": 345000}
+  ],
+  "THA": [
+    {"name_zh": "曼谷", "name_en": "Bangkok", "lat": 13.7563, "lon": 100.5018, "population": 10720000},
+    {"name_zh": "呵叻", "name_en": "Nakhon Ratchasima", "lat": 14.9799, "lon": 102.0978, "population": 564000},
+    {"name_zh": "清迈", "name_en": "Chiang Mai", "lat": 18.7883, "lon": 98.9853, "population": 1200000},
+    {"name_zh": "乌汶叻差他尼", "name_en": "Ubon Ratchathani", "lat": 15.2447, "lon": 104.8491, "population": 720000},
+    {"name_zh": "宋卡", "name_en": "Songkhla", "lat": 7.1988, "lon": 100.5951, "population": 620000},
+    {"name_zh": "普吉", "name_en": "Phuket", "lat": 7.8804, "lon": 98.3923, "population": 793000},
+    {"name_zh": "孔敬", "name_en": "Khon Kaen", "lat": 16.4419, "lon": 102.8360, "population": 1160000}
+  ],
+  "VNM": [
+    {"name_zh": "胡志明市", "name_en": "Ho Chi Minh City", "lat": 10.8231, "lon": 106.6297, "population": 9122000},
+    {"name_zh": "河内", "name_en": "Hanoi", "lat": 21.0285, "lon": 105.8542, "population": 8055000},
+    {"name_zh": "岘港", "name_en": "Da Nang", "lat": 16.0544, "lon": 108.2022, "population": 1230000},
+    {"name_zh": "海防", "name_en": "Haiphong", "lat": 20.8449, "lon": 106.6881, "population": 1837000},
+    {"name_zh": "芹苴", "name_en": "Can Tho", "lat": 10.0452, "lon": 105.7469, "population": 1237000},
+    {"name_zh": "顺化", "name_en": "Hue", "lat": 16.4637, "lon": 107.5909, "population": 455000},
+    {"name_zh": "边和", "name_en": "Bien Hoa", "lat": 10.9450, "lon": 106.8240, "population": 830000}
+  ],
+  "PHL": [
+    {"name_zh": "马尼拉", "name_en": "Manila", "lat": 14.5995, "lon": 120.9842, "population": 17857000},
+    {"name_zh": "达沃", "name_en": "Davao City", "lat": 7.1907, "lon": 125.4553, "population": 1776000},
+    {"name_zh": "宿务", "name_en": "Cebu City", "lat": 10.3157, "lon": 123.8854, "population": 922000},
+    {"name_zh": "三宝颜", "name_en": "Zamboanga City", "lat": 6.9214, "lon": 122.0742, "population": 861000},
+    {"name_zh": "奎松城", "name_en": "Quezon City", "lat": 14.6760, "lon": 121.0437, "population": 2960000},
+    {"name_zh": "卡加延德奥罗", "name_en": "Cagayan de Oro", "lat": 8.4542, "lon": 124.6319, "population": 728000},
+    {"name_zh": "伊洛伊洛", "name_en": "Iloilo City", "lat": 10.7202, "lon": 122.5621, "population": 475000}
+  ],
+  "ETH": [
+    {"name_zh": "亚的斯亚贝巴", "name_en": "Addis Ababa", "lat": 9.0320, "lon": 38.7423, "population": 3603000},
+    {"name_zh": "迪雷达瓦", "name_en": "Dire Dawa", "lat": 9.5900, "lon": 41.8660, "population": 466000},
+    {"name_zh": "阿达玛", "name_en": "Adama", "lat": 8.5400, "lon": 39.2700, "population": 421000},
+    {"name_zh": "贡德尔", "name_en": "Gondar", "lat": 12.6000, "lon": 37.4667, "population": 324000},
+    {"name_zh": "梅克勒", "name_en": "Mekelle", "lat": 13.4967, "lon": 39.4667, "population": 323000},
+    {"name_zh": "哈瓦萨", "name_en": "Hawassa", "lat": 7.0500, "lon": 38.4667, "population": 313000},
+    {"name_zh": "巴哈达尔", "name_en": "Bahir Dar", "lat": 11.5936, "lon": 37.3905, "population": 288000}
+  ],
+  "CAN": [
+    {"name_zh": "多伦多", "name_en": "Toronto", "lat": 43.6532, "lon": -79.3832, "population": 2930000},
+    {"name_zh": "蒙特利尔", "name_en": "Montreal", "lat": 45.5017, "lon": -73.5673, "population": 1760000},
+    {"name_zh": "卡尔加里", "name_en": "Calgary", "lat": 51.0447, "lon": -114.0719, "population": 1340000},
+    {"name_zh": "渥太华", "name_en": "Ottawa", "lat": 45.4215, "lon": -75.6972, "population": 995000},
+    {"name_zh": "埃德蒙顿", "name_en": "Edmonton", "lat": 53.5461, "lon": -113.4938, "population": 932000},
+    {"name_zh": "温尼伯", "name_en": "Winnipeg", "lat": 49.8951, "lon": -97.1384, "population": 705000},
+    {"name_zh": "温哥华", "name_en": "Vancouver", "lat": 49.2820, "lon": -123.1207, "population": 662000}
+  ],
+  "AUS": [
+    {"name_zh": "悉尼", "name_en": "Sydney", "lat": -33.8688, "lon": 151.2093, "population": 5312000},
+    {"name_zh": "墨尔本", "name_en": "Melbourne", "lat": -37.8136, "lon": 144.9631, "population": 5078000},
+    {"name_zh": "布里斯班", "name_en": "Brisbane", "lat": -27.4698, "lon": 153.0251, "population": 2462000},
+    {"name_zh": "珀斯", "name_en": "Perth", "lat": -31.9505, "lon": 115.8605, "population": 2059000},
+    {"name_zh": "阿德莱德", "name_en": "Adelaide", "lat": -34.9285, "lon": 138.6007, "population": 1345000},
+    {"name_zh": "堪培拉", "name_en": "Canberra", "lat": -35.2809, "lon": 149.1300, "population": 426000},
+    {"name_zh": "霍巴特", "name_en": "Hobart", "lat": -42.8821, "lon": 147.3272, "population": 240000}
+  ],
+  "ARG": [
+    {"name_zh": "布宜诺斯艾利斯", "name_en": "Buenos Aires", "lat": -34.6037, "lon": -58.3816, "population": 3075000},
+    {"name_zh": "科尔多瓦", "name_en": "Cordoba", "lat": -31.4201, "lon": -64.1888, "population": 1391000},
+    {"name_zh": "罗萨里奥", "name_en": "Rosario", "lat": -32.9468, "lon": -60.6393, "population": 1015000},
+    {"name_zh": "门多萨", "name_en": "Mendoza", "lat": -32.8895, "lon": -68.8458, "population": 1150000},
+    {"name_zh": "拉普拉塔", "name_en": "La Plata", "lat": -34.9215, "lon": -57.9545, "population": 740000},
+    {"name_zh": "圣米格尔德图库曼", "name_en": "San Miguel de Tucuman", "lat": -26.8083, "lon": -65.2176, "population": 794000},
+    {"name_zh": "马德普拉塔", "name_en": "Mar del Plata", "lat": -38.0023, "lon": -57.5575, "population": 614000}
+  ],
+  "SAU": [
+    {"name_zh": "利雅得", "name_en": "Riyadh", "lat": 24.7136, "lon": 46.6753, "population": 7231000},
+    {"name_zh": "吉达", "name_en": "Jeddah", "lat": 21.4858, "lon": 39.1925, "population": 4697000},
+    {"name_zh": "麦加", "name_en": "Mecca", "lat": 21.3891, "lon": 39.8579, "population": 2042000},
+    {"name_zh": "麦地那", "name_en": "Medina", "lat": 24.5247, "lon": 39.5692, "population": 1300000},
+    {"name_zh": "达曼", "name_en": "Dammam", "lat": 26.4207, "lon": 50.0888, "population": 1294000},
+    {"name_zh": "胡拜尔", "name_en": "Khobar", "lat": 26.2794, "lon": 50.2083, "population": 950000},
+    {"name_zh": "塔伊夫", "name_en": "Taif", "lat": 21.2703, "lon": 40.4158, "population": 688000}
+  ],
+  "UKR": [
+    {"name_zh": "基辅", "name_en": "Kyiv", "lat": 50.4501, "lon": 30.5234, "population": 2950000},
+    {"name_zh": "哈尔科夫", "name_en": "Kharkiv", "lat": 49.9935, "lon": 36.2304, "population": 1446000},
+    {"name_zh": "敖德萨", "name_en": "Odesa", "lat": 46.4825, "lon": 30.7233, "population": 1011000},
+    {"name_zh": "第聂伯", "name_en": "Dnipro", "lat": 48.4647, "lon": 35.0462, "population": 980000},
+    {"name_zh": "扎波罗热", "name_en": "Zaporizhzhia", "lat": 47.8388, "lon": 35.1396, "population": 731000},
+    {"name_zh": "利沃夫", "name_en": "Lviv", "lat": 49.8397, "lon": 24.0297, "population": 717000},
+    {"name_zh": "克里沃罗格", "name_en": "Kryvyi Rih", "lat": 47.9097, "lon": 33.3804, "population": 612000}
+  ]
+}

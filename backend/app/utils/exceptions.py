@@ -38,7 +38,11 @@ class ErrorCode:
     CAPTCHA_INVALID = (400, "验证码无效或已失效")
     CAPTCHA_EXPIRED = (400, "验证码已过期")
     CAPTCHA_SEND_TOO_FREQUENT = (429, "验证码发送过于频繁，请60秒后重试")
+    EMAIL_SEND_FAILED = (502, "验证码邮件发送失败，请稍后重试或联系管理员")
     PASSWORD_MISMATCH = (401, "邮箱或密码错误")
+    OLD_PASSWORD_MISMATCH = (400, "原密码不正确")
+    PASSWORD_SAME_AS_OLD = (400, "新密码不能与原密码相同")
+    PASSWORD_CHANGE_TOO_FREQUENT = (429, "密码每30天仅可修改一次")
     ACCOUNT_NOT_FOUND = (404, "账号不存在")
     ACCOUNT_ALREADY_EXISTS = (409, "该邮箱已被注册")
     ACCOUNT_BANNED = (403, "账号已被封禁")
@@ -59,6 +63,7 @@ class ErrorCode:
     STATUS_INVALID = (400, "状态值必须为0或1")
     UID_NOT_FOUND = (404, "用户不存在")
     ALREADY_ADMIN = (400, "您已经是管理员")
+    PARAM_ERROR = (400, "参数错误")
 
 
 def raise_error(error_tuple: tuple, data: Optional[dict] = None):

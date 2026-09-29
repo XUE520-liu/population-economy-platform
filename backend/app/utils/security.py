@@ -176,6 +176,13 @@ def generate_captcha_code() -> str:
     return str(secrets.randbelow(900000) + 100000)
 
 
+def generate_temp_password(length: int = 12) -> str:
+    """Generate a temporary password containing letters and digits."""
+    import string
+    alphabet = string.ascii_letters + string.digits
+    return ''.join(secrets.choice(alphabet) for _ in range(length))
+
+
 def get_captcha_expiry() -> datetime:
     """Get captcha expiration time (5 minutes from now)."""
     return datetime.utcnow() + timedelta(minutes=CAPTCHA_EXPIRE_MINUTES)
@@ -223,6 +230,50 @@ def send_email_captcha(email: str, captcha_code: str, scene: str = "register") -
 
     except Exception as e:
         logger.error("Failed to send email to %s: %s", email, str(e))
+        return False
+
+
+def send_temp_password_email(email: str, temp_password: str) -> bool:
+    """Send a temporary login password to the user's email.
+
+    Used by the forgot-password flow: after the user verifies their email
+    captcha, a temporary password is generated, hashed, stored, and the
+    plain-text version is emailed to the user.
+    """
+    subject = "【人口经济平台】您的临时登录密码"
+
+    body = f"""您好，
+
+您的临时登录密码为：{temp_password}
+
+请妥善保管，登录后请尽快修改密码。
+该密码仅本次有效，请勿泄露给他人。
+
+-- 人口与经济数据分析平台
+"""
+
+    msg = MIMEMultipart()
+    msg["From"] = SMTP_USER
+    msg["To"] = email
+    msg["Subject"] = subject
+    msg.attach(MIMEText(body, "plain", "utf-8"))
+
+    try:
+        if SMTP_USE_SSL:
+            server = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15)
+        else:
+            server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15)
+            server.starttls()
+
+        server.login(SMTP_USER, SMTP_PASSWORD)
+        server.sendmail(SMTP_USER, email, msg.as_string())
+        server.quit()
+
+        logger.info("Temporary password email sent to %s successfully.", email)
+        return True
+
+    except Exception as e:
+        logger.error("Failed to send temp password email to %s: %s", email, str(e))
         return False
 
 

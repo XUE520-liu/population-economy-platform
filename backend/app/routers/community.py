@@ -588,6 +588,21 @@ async def apply_jury(
     db.commit()
     db.refresh(application)
 
+    # Notify every administrator so they can review the pending application.
+    applicant_display = "{}#{}".format(current_user.username, current_user.uid)
+    admins = db.query(User).filter(User.role == 1, User.status == 1).all()
+    for admin in admins:
+        NotificationService.create(
+            db=db,
+            user_uid=admin.uid,
+            notification_type=NotificationService.TYPE_JURY_APPLY,
+            content="用户 {} 申请成为评审员，理由：{}".format(
+                applicant_display, (body.reason or "")[:80]
+            ),
+            related_type="jury_application",
+            related_id=application.id,
+        )
+
     return success_response(
         msg="申请已提交，等待管理员审核",
         data={"id": application.id, "status": application.status},

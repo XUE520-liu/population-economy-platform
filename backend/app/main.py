@@ -17,6 +17,7 @@ import time
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, Response, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -28,6 +29,10 @@ from app.routers import admin as admin_router
 from app.routers import analytics as analytics_router
 from app.routers import community as community_router
 from app.routers import admin_community as admin_community_router
+from app.routers import ai_agent as ai_agent_router
+from app.routers import download as download_router
+from app.routers import weather as weather_router
+from app.routers import geo as geo_router
 from app.database import init_db
 from app.access_log import init_access_db, log_request, _client_ip
 from app.utils.exceptions import AuthException
@@ -50,6 +55,30 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# GZip compression: cuts JS/CSS/JSON transfer size by roughly 60-70 percent
+# (e.g. echarts.min.js ~1MB -> ~330KB over the wire).
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+# Long-lived cache headers for immutable third-party/asset files. Browsers then
+# serve them from disk cache without even a 304 round-trip on repeat visits.
+_CACHE_PREFIXES = ("/vendor/", "/js/lib/", "/img/", "/webfonts/")
+
+
+@app.middleware("http")
+async def static_cache_middleware(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith(_CACHE_PREFIXES):
+        # Immutable assets: cache hard for a day, no revalidation.
+        response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    elif path == "/" or path.endswith(".html") or path.startswith(("/js/", "/css/")):
+        # HTML pages and app-specific JS/CSS must revalidate every load so
+        # frontend fixes reach users immediately instead of being masked by
+        # a stale disk-cached file. 304s keep this cheap. Vendor libs under
+        # /js/lib/ are covered by _CACHE_PREFIXES above and stay long-cached.
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 # --------------------------------------------------------------------------- #
@@ -230,6 +259,10 @@ app.include_router(admin_router.router, prefix="/api/v1", tags=["admin"])
 app.include_router(analytics_router.router, prefix="/api/v1", tags=["analytics"])
 app.include_router(community_router.router, prefix="/api/v1", tags=["community"])
 app.include_router(admin_community_router.router, prefix="/api/v1", tags=["admin-community"])
+app.include_router(ai_agent_router.router, prefix="/api/v1", tags=["ai-agent"])
+app.include_router(download_router.router, prefix="/api/v1", tags=["download"])
+app.include_router(weather_router.router, prefix="/api/weather", tags=["weather"])
+app.include_router(geo_router.router, prefix="/api/geo", tags=["geo"])
 
 
 # --------------------------------------------------------------------------- #

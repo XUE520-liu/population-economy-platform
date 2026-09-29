@@ -25,7 +25,8 @@ from app.dependencies import rate_limit, get_current_user
 from app.models.auth import User
 from app.schemas.auth import (
     CaptchaRequest, RegisterRequest, LoginRequest,
-    ResetPasswordRequest, AdminUpgradeRequest, RefreshTokenRequest,
+    ResetPasswordRequest, ChangePasswordRequest,
+    AdminUpgradeRequest, RefreshTokenRequest,
     UpdateUsernameRequest, UserInfoResponse,
 )
 from app.services import auth_service
@@ -123,12 +124,34 @@ async def reset_password(
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
 ):
-    """Reset user password with captcha verification.
+    """Reset password via email captcha.
 
-    After password update, ALL existing tokens are invalidated (token_version incremented).
+    Verifies the captcha, then generates a temporary password, hashes it,
+    stores it, and emails the plain text to the user. Returns auto-login
+    tokens so the frontend can offer a direct jump to the user center's
+    change-password page.
     """
-    auth_service.reset_password(db, body.email, body.captcha, body.new_password)
-    return success_response(msg="密码重置成功，请使用新密码重新登录")
+    data = auth_service.reset_password(db, body.email, body.captcha)
+    return success_response(msg="临时密码已发送至您的邮箱，请查收", data=data)
+
+
+# --------------------------------------------------------------------------- #
+# 5b. Change password (requires login + current password)
+# --------------------------------------------------------------------------- #
+@router.put("/change-password")
+async def change_password(
+    request: Request,
+    body: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Change password for the logged-in user.
+
+    Requires the current password. Limited to once per 30 days.
+    All existing tokens are invalidated — the user must log in again.
+    """
+    auth_service.change_password(db, current_user, body.old_password, body.new_password)
+    return success_response(msg="密码修改成功，请使用新密码重新登录")
 
 
 # --------------------------------------------------------------------------- #
@@ -201,6 +224,10 @@ async def get_me(current_user: User = Depends(get_current_user)):
             "credit_level": current_user.credit_level,
             "status": current_user.status,
             "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
+            "last_password_change_at": (
+                current_user.last_password_change_at.isoformat()
+                if current_user.last_password_change_at else None
+            ),
         },
     )
 

@@ -11,7 +11,10 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.config import CAPTCHA_SEND_INTERVAL_SECONDS, LOGIN_MAX_FAILURES, LOGIN_LOCK_MINUTES
+from app.config import (
+    CAPTCHA_SEND_INTERVAL_SECONDS, LOGIN_MAX_FAILURES, LOGIN_LOCK_MINUTES,
+    PASSWORD_CHANGE_INTERVAL_DAYS,
+)
 from app.models.auth import (
     User, EmailCaptcha, AdminSecretKey,
     CAPTCHA_SCENE_REGISTER, CAPTCHA_SCENE_RESET_PWD,
@@ -21,6 +24,7 @@ from app.utils.security import (
     hash_password, verify_password,
     create_access_token, create_refresh_token, decode_token,
     generate_captcha_code, get_captcha_expiry, send_email_captcha,
+    generate_temp_password, send_temp_password_email,
     blacklist_token, is_token_blacklisted,
 )
 from app.utils.exceptions import AuthException, ErrorCode, raise_error
@@ -38,6 +42,9 @@ def send_captcha(db: Session, email: str, scene: str) -> dict:
     For 'register': checks email is NOT already registered.
     For 'reset_pwd': checks email IS registered and account is active.
     Enforces 60-second interval per email.
+
+    Raises ErrorCode.EMAIL_SEND_FAILED if the SMTP send fails; the stored
+    captcha record is rolled back so the user can retry immediately.
     """
     # Check 60-second interval
     latest = (
@@ -73,11 +80,17 @@ def send_captcha(db: Session, email: str, scene: str) -> dict:
     db.add(captcha_record)
     db.commit()
 
-    # Send email (non-blocking failure — log and continue in dev)
+    # Send email. On failure: delete the just-created captcha record so the
+    # 60-second interval check does not block an immediate retry, then surface
+    # the error to the caller instead of returning a fake "sent" response.
     sent = send_email_captcha(email, code, scene=scene)
     if not sent:
-        logger.warning("Email not sent to %s. Captcha code: %s", email, code)
+        db.delete(captcha_record)
+        db.commit()
+        logger.error("Captcha email failed for %s; captcha record rolled back.", email)
+        raise_error(ErrorCode.EMAIL_SEND_FAILED)
 
+    logger.info("Captcha email sent to %s (scene=%s)", email, scene)
     return {"expires_in": 300}
 
 
@@ -246,8 +259,20 @@ def update_username(db: Session, user: User, new_username: str) -> dict:
 # Password reset service
 # --------------------------------------------------------------------------- #
 
-def reset_password(db: Session, email: str, captcha: str, new_password: str) -> None:
-    """Reset password with captcha verification. Invalidates all existing tokens."""
+def reset_password(db: Session, email: str, captcha: str) -> dict:
+    """Reset password via email captcha.
+
+    Flow:
+        1. Verify the captcha (one-time use, deletes the record).
+        2. Generate a temporary password, hash + store it.
+        3. Email the plain-text temporary password to the user.
+        4. Invalidate all existing tokens (token_version += 1).
+        5. Issue a fresh access + refresh token so the frontend can offer
+           an auto-login ("修改密码") path directly to the user center.
+
+    If the email fails to send, the password update is rolled back so the
+    user is never locked out.
+    """
     user = db.query(User).filter(User.email == email).first()
     if user is None:
         raise_error(ErrorCode.ACCOUNT_NOT_FOUND)
@@ -257,14 +282,94 @@ def reset_password(db: Session, email: str, captcha: str, new_password: str) -> 
     # Verify captcha (deletes record on success)
     _verify_and_consume_captcha(db, email, captcha, CAPTCHA_SCENE_RESET_PWD)
 
-    # Update password
-    user.password_hash = hash_password(new_password)
+    # Generate a temporary password and update the hash
+    temp_pwd = generate_temp_password()
+    user.password_hash = hash_password(temp_pwd)
     user.token_version += 1  # invalidate all old tokens
+    # Note: deliberately NOT updating last_password_change_at here. The
+    # temporary password is just an entry point; the real password change
+    # happens in the user center's change-password flow, which is where the
+    # 30-day cooldown should start.
     user.updated_at = datetime.utcnow()
+    db.flush()
+
+    # Email the temporary password. On failure, roll back so the user is
+    # not left with a password they never received.
+    sent = send_temp_password_email(email, temp_pwd)
+    if not sent:
+        db.rollback()
+        logger.error("Temp password email failed for %s; password change rolled back.", email)
+        raise_error(ErrorCode.EMAIL_SEND_FAILED)
+
     db.commit()
     db.refresh(user)
 
-    logger.info("Password reset for user: %s", email)
+    # Auto-login: issue tokens so the "修改密码" option can jump straight
+    # into the user center without asking the user to type the temp password.
+    access_token, access_expires = create_access_token(
+        uid=user.uid, email=user.email, role=user.role,
+        token_version=user.token_version,
+    )
+    refresh_token, refresh_expires = create_refresh_token(
+        uid=user.uid, token_version=user.token_version,
+    )
+
+    logger.info("Password reset (temp password sent) for user: %s", email)
+
+    return {
+        "email": email,
+        "user": {
+            "uid": user.uid,
+            "email": user.email,
+            "username": user.username,
+            "role": user.role,
+        },
+        "token": {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+            "expires_in": access_expires,
+        },
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Change password service (logged-in user, knows current password)
+# --------------------------------------------------------------------------- #
+
+def change_password(db: Session, user: User, old_password: str, new_password: str) -> None:
+    """Change password for a logged-in user.
+
+    Rules:
+        - Old password must be correct.
+        - New password must differ from the old one.
+        - At most one change per PASSWORD_CHANGE_INTERVAL_DAYS (30) days.
+        - All existing tokens are invalidated (token_version incremented),
+          so the user must log in again with the new password.
+    """
+    if not verify_password(old_password, user.password_hash):
+        raise_error(ErrorCode.OLD_PASSWORD_MISMATCH)
+
+    if verify_password(new_password, user.password_hash):
+        raise_error(ErrorCode.PASSWORD_SAME_AS_OLD)
+
+    now = datetime.utcnow()
+    if user.last_password_change_at is not None:
+        days_since = (now - user.last_password_change_at).days
+        if days_since < PASSWORD_CHANGE_INTERVAL_DAYS:
+            remaining = PASSWORD_CHANGE_INTERVAL_DAYS - days_since
+            raise AuthException(
+                msg=f"密码每{PASSWORD_CHANGE_INTERVAL_DAYS}天仅可修改一次，请{remaining}天后再试",
+                code=ErrorCode.PASSWORD_CHANGE_TOO_FREQUENT[0],
+            )
+
+    user.password_hash = hash_password(new_password)
+    user.token_version += 1  # invalidate all old tokens
+    user.last_password_change_at = now
+    user.updated_at = now
+    db.commit()
+
+    logger.info("User %s changed password (all old tokens invalidated)", user.uid)
 
 
 # --------------------------------------------------------------------------- #

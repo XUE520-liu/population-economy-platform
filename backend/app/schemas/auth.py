@@ -120,21 +120,39 @@ class LoginRequest(BaseModel):
         return _validate_email(v)
 
 
-class ResetPasswordRequest(BaseModel):
-    """Reset password request (after captcha verified)."""
-    email: str
-    captcha: str
+class ChangePasswordRequest(BaseModel):
+    """Logged-in user changes password: requires the current password."""
+    old_password: str
     new_password: str
-
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, v: str) -> str:
-        return _validate_email(v)
 
     @field_validator("new_password")
     @classmethod
     def validate_new_password(cls, v: str) -> str:
         return _validate_password(v)
+
+    @field_validator("old_password")
+    @classmethod
+    def validate_old_password(cls, v: str) -> str:
+        if not v:
+            raise ValueError("请输入原密码")
+        return v
+
+
+class ResetPasswordRequest(BaseModel):
+    """Reset password request: verify captcha, then a temporary password is emailed.
+
+    The user is NOT asked to set a new password directly. After captcha
+    verification the backend generates a temporary password, hashes it, and
+    emails the plain text to the user. The user can then log in with it or
+    proceed to the user center to change it.
+    """
+    email: str
+    captcha: str
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        return _validate_email(v)
 
     @field_validator("captcha")
     @classmethod

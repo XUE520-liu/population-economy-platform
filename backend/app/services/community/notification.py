@@ -20,6 +20,8 @@ class NotificationService:
     TYPE_BOOKMARK = "bookmark"
     TYPE_REPORT_HANDLED = "report_handled"
     TYPE_REPUTATION_CHANGE = "reputation_change"
+    TYPE_JURY_APPLY = "jury_apply"        # 新评审员申请（通知管理员）
+    TYPE_JURY_RESULT = "jury_result"      # 评审员申请审核结果（通知申请人）
     TYPE_SYSTEM = "system"
 
     @classmethod

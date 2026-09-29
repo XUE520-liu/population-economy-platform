@@ -87,6 +87,10 @@ class User(Base):
         Integer, nullable=False, default=0,
         comment="Incremented on password change to invalidate old tokens",
     )
+    last_password_change_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=True,
+        comment="上次修改密码时间，用于限制 30 天内只能修改一次",
+    )
     failed_login_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0,
         comment="Consecutive failed login attempts",

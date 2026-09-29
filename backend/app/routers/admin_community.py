@@ -50,6 +50,7 @@ from app.models.community import (
 from app.services.community.service import ReportService, PostService
 from app.services.community.reputation import ReputationService
 from app.services.community.audit import AuditService
+from app.services.community.notification import NotificationService
 from app.services.community.config import DEFAULT_SYSTEM_CONFIGS
 from app.utils.response import success_response
 from app.utils.exceptions import AuthException, raise_error
@@ -608,6 +609,22 @@ async def review_jury_application(
         target_id=application_id,
         before_value={"status": 0},
         after_value={"status": body.action, "note": body.note},
+    )
+
+    # Notify the applicant of the review result.
+    if body.action == 1:
+        result_content = "您的评审员申请已通过，已获得评审员资格，请在社区中客观公正地参与评审。"
+    else:
+        result_content = "您的评审员申请未通过审核。{}".format(
+            ("原因：" + body.note) if body.note else ""
+        )
+    NotificationService.create(
+        db=db,
+        user_uid=application.applicant_uid,
+        notification_type=NotificationService.TYPE_JURY_RESULT,
+        content=result_content,
+        related_type="jury_application",
+        related_id=application_id,
     )
 
     msg = "已批准，用户已获得评审员资格" if body.action == 1 else "已驳回"

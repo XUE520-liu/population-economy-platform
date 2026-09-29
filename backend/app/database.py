@@ -53,7 +53,30 @@ def init_db():
     """
     # Import models so they register on Base.metadata
     import app.models.auth  # noqa: F401
+    import app.models.download  # noqa: F401
+    import app.models.community  # noqa: F401
     Base.metadata.create_all(bind=engine)
+
+    # --- Lightweight column migrations for existing SQLite tables ---
+    # create_all() never ALTERs an existing table, so new columns added to
+    # models must be backfilled here.
+    with engine.connect() as conn:
+        from sqlalchemy import text
+        existing_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(users)"))}
+
+        new_columns = {
+            "last_password_change_at": "DATETIME",
+            "reputation_score": "INTEGER NOT NULL DEFAULT 100",
+            "jury_eligible": "SMALLINT NOT NULL DEFAULT 0",
+            "last_penalty_time": "DATETIME",
+            "failed_login_count": "INTEGER NOT NULL DEFAULT 0",
+            "locked_until": "DATETIME",
+        }
+        for col, ddl in new_columns.items():
+            if col not in existing_cols:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {col} {ddl}"))
+                logger.info("Migrated users table: added column %s", col)
+        conn.commit()
 
     from app.models.auth import User, AdminSecretKey, EmailCaptcha, ROLE_ADMIN, CREDIT_HIGH, STATUS_ACTIVE
     from app.utils.security import hash_password, generate_admin_secret_key
