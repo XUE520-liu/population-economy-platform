@@ -39,3 +39,7 @@ python-jose[cryptography]>=3.3.0
 passlib[bcrypt]>=1.7.4
 aiosmtplib>=2.0.0
 python-dotenv>=1.0.0      # load secrets/credentials from local .env (gitignored)
+
+# --- QWeather (和风天气) JWT + HTTP ---
+PyJWT>=2.8.0              # Ed25519/EdDSA JWT generation for QWeather API
+httpx>=0.24.0             # async HTTP client for QWeather API proxy
