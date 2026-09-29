@@ -26,6 +26,7 @@ from app.services.user_predict import (
     get_cache_entry,
 )
 from app.services.user_predict.service import _serialize_entry
+from app.utils.response import success_response
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -78,15 +79,15 @@ def _ensure_entry(location: str, target: str) -> dict:
 # --------------------------------------------------------------------------- #
 @router.get("/locations")
 def list_locations():
-    return {"locations": get_locations()}
+    return success_response(data={"locations": get_locations()})
 
 
 @router.get("/targets")
 def list_targets():
-    return {
+    return success_response(data={
         "targets": [{"key": k, "label": v} for k, v in TARGETS.items()],
         "indicators": [{"key": k, "label": _indicator_label(k)} for k in INDICATOR_FEATURES],
-    }
+    })
 
 
 @router.get("/indicators")
@@ -96,9 +97,9 @@ def indicators_endpoint(
     end_year: Optional[int] = Query(None),
 ):
     try:
-        return get_indicators(
+        return success_response(data=get_indicators(
             location, start_year, end_year, INDICATOR_FEATURES + list(TARGETS.keys())
-        )
+        ))
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
@@ -114,7 +115,7 @@ def train(req: TrainRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
     data = _serialize_entry(entry)
-    return {
+    return success_response(data={
         "location": data["location"],
         "target": data["target"],
         "target_label": TARGETS.get(data["target"], data["target"]),
@@ -128,7 +129,7 @@ def train(req: TrainRequest):
         "best_model": data["best_model"],
         "last_year": data["last_year"],
         "extrap_method": req.extrap_method,
-    }
+    })
 
 
 @router.post("/forecast")
@@ -138,7 +139,7 @@ def forecast(req: ForecastRequest):
         result = forecast_with_overrides(entry, req.model_name, req.overrides)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return result
+    return success_response(data=result)
 
 
 @router.post("/sensitivity")
@@ -151,7 +152,7 @@ def sensitivity(req: SensitivityRequest):
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return result
+    return success_response(data=result)
 
 
 def _indicator_label(key: str) -> str:

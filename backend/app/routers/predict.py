@@ -12,6 +12,7 @@ from app.services.predict.schemas import (
 )
 from app.services.predict.model_trainer import train_for_location, load_model
 from app.services.predict.shap_analysis import compute_shap
+from app.utils.response import success_response
 
 router = APIRouter()
 
@@ -36,18 +37,18 @@ async def list_countries():
           .reset_index()
           .to_dict('records')
     )
-    return [CountryInfo(**c) for c in countries]
+    return success_response(data=[CountryInfo(**c) for c in countries])
 
 @router.post("/train")
 async def train_model(location: str, train_start: int = 1960, train_end: int = 2020):
     entry = train_for_location(location, start=train_start, end=train_end)
     if entry is None:
         raise HTTPException(status_code=400, detail=f"{location} 训练失败，样本不足或特征缺失")
-    return {"status": "ok", "location": location,
+    return success_response(data={"status": "ok", "location": location,
             "model": entry['metrics']['model_name'],
-            "r2": entry['metrics']['r2']}
+            "r2": entry['metrics']['r2']})
 
-@router.post("/predict", response_model=PredictResponse)
+@router.post("/predict")
 async def predict_population(req: PredictRequest):
     entry = load_model(req.location)
     if entry is None:
@@ -165,14 +166,14 @@ async def predict_population(req: PredictRequest):
         feature_names=entry['feature_names']
     )
 
-    return PredictResponse(
+    return success_response(data=PredictResponse(
         location=req.location,
         model_info=model_info,
         historical={'years': hist['year'].tolist(), 'population': hist['population'].tolist()},
         forecast={'years': future_years, 'population': predictions}
-    )
+    ))
 
-@router.get("/shap", response_model=SHAPResponse)
+@router.get("/shap")
 async def get_shap(location: str):
     entry = load_model(location)
     if entry is None:
@@ -186,9 +187,9 @@ async def get_shap(location: str):
     feat_s = scaler.transform(last_feat.reshape(1, -1))
     prediction = float(entry['model'].predict(feat_s)[0])
 
-    return SHAPResponse(
+    return success_response(data=SHAPResponse(
         location=location,
         shap_contributions=[SHAPContribution(feature=f, contribution=round(float(c), 6)) for f, c in contributions],
         base_value=round(base_value, 2),
         prediction=round(prediction, 2)
-    )
+    ))

@@ -12,13 +12,18 @@ Run from the ``backend/`` directory::
 """
 
 import os
+import copy
+import json
 import logging
+import re
 import time
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse, Response, JSONResponse
+from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
@@ -35,6 +40,13 @@ from app.routers import weather as weather_router
 from app.routers import geo as geo_router
 from app.database import init_db
 from app.access_log import init_access_db, log_request, _client_ip
+from app.dependencies import get_current_user, get_admin_user, rate_limit
+from app.schemas.common import (
+    ApiResponse,
+    ErrorResponse,
+    FieldError,
+    ValidationErrorResponse,
+)
 from app.utils.exceptions import AuthException
 from app.utils.response import error_response
 from app.utils.security import decode_token
@@ -263,6 +275,204 @@ app.include_router(ai_agent_router.router, prefix="/api/v1", tags=["ai-agent"])
 app.include_router(download_router.router, prefix="/api/v1", tags=["download"])
 app.include_router(weather_router.router, prefix="/api/weather", tags=["weather"])
 app.include_router(geo_router.router, prefix="/api/geo", tags=["geo"])
+
+
+# --------------------------------------------------------------------------- #
+# Custom OpenAPI schema — surface the unified {code, msg, data} envelope
+# in Swagger UI (/docs). Post-processes the auto-generated schema only;
+# runtime serialization is untouched. See docs/API_RESPONSE_FORMAT.md.
+# --------------------------------------------------------------------------- #
+# JSON endpoints that intentionally keep a non-envelope Pydantic contract.
+_UNWRAPPED_JSON_PATHS = {
+    "/api/population",
+    "/api/ranking",
+    "/api/attribute-series",
+}
+# Binary streams — their 200 response is not application/json.
+_BINARY_PATHS = {
+    "/api/v1/download/image",
+    "/api/v1/download/pdf",
+}
+_BINARY_PREFIXES = ("/tiles/",)
+# path -> (media type, description) for correcting the OpenAPI body of
+# binary endpoints (FastAPI otherwise labels raw Response/StreamingResponse
+# returns as application/json).
+_BINARY_CONTENT = {
+    "/api/v1/download/image": ("image/png", "图片文件流(PNG/JPEG)"),
+    "/api/v1/download/pdf": ("application/pdf", "PDF 文件流"),
+}
+_HTTP_METHODS = ("get", "post", "put", "delete", "patch")
+
+_ENVELOPE_SCHEMA = ApiResponse.model_json_schema()
+_ENVELOPE_SCHEMA.pop("$defs", None)
+
+
+def _iter_dep_calls(dependant) -> set:
+    """Collect every dependency callable attached to an APIRoute."""
+    calls = set()
+
+    def walk(dep):
+        call = getattr(dep, "call", None)
+        if call is not None:
+            calls.add(call)
+        for sub in getattr(dep, "dependencies", []):
+            walk(sub)
+
+    walk(dependant)
+    return calls
+
+
+def _register_model_schema(components_schemas: dict, model, name: str | None = None) -> str:
+    """Register a Pydantic model under components/schemas.
+
+    Hoists ``$defs`` (e.g. nested FieldError) into components and rewrites
+    local ``#/$defs/X`` refs to ``#/components/schemas/X``.
+    """
+    schema = model.model_json_schema()
+    for def_name, def_schema in schema.pop("$defs", {}).items():
+        components_schemas.setdefault(def_name, def_schema)
+    key = name or model.__name__
+    rewritten = re.sub(
+        r"#/\$defs/(\w+)",
+        r"#/components/schemas/\1",
+        json.dumps(schema, ensure_ascii=False),
+    )
+    components_schemas[key] = json.loads(rewritten)
+    return key
+
+
+def _wrap_success_schema(original_schema: dict) -> dict:
+    """Embed an endpoint payload schema as the envelope's ``data`` field."""
+    envelope = copy.deepcopy(_ENVELOPE_SCHEMA)
+    envelope["description"] = "统一响应信封 {code, msg, data}"
+    envelope["properties"]["data"] = original_schema
+    return envelope
+
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=(
+            "人口与经济数据分析平台 API。\n\n"
+            "所有 JSON 接口统一返回 `{code, msg, data}` 信封,详见 "
+            "docs/API_RESPONSE_FORMAT.md;二进制流与少数遗留 Pydantic 端点除外。"
+        ),
+        routes=app.routes,
+    )
+
+    components = schema.setdefault("components", {})
+    schemas = components.setdefault("schemas", {})
+    _register_model_schema(schemas, ErrorResponse)
+    _register_model_schema(schemas, FieldError)
+    _register_model_schema(schemas, ValidationErrorResponse)
+
+    # bearerAuth — enables the Swagger UI "Authorize" button for JWT.
+    # FastAPI auto-generates an "HTTPBearer" scheme from the http_bearer
+    # dependency; normalize the name so every operation references one scheme.
+    security_schemes = components.setdefault("securitySchemes", {})
+    security_schemes.pop("HTTPBearer", None)
+    security_schemes["bearerAuth"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT access token,通过 /api/v1/auth/login 获取。",
+    }
+
+    def _json_error(schema_name: str, description: str) -> dict:
+        return {
+            "description": description,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": f"#/components/schemas/{schema_name}"}
+                }
+            },
+        }
+
+    # Reusable error responses under components/responses.
+    components.setdefault("responses", {}).update({
+        "Error401": _json_error("ErrorResponse", "未认证或令牌无效/过期"),
+        "Error403": _json_error("ErrorResponse", "权限不足或账号被封禁"),
+        "Error429": _json_error("ErrorResponse", "触发限流(验证码/登录/IP)"),
+        "Error500": _json_error("ErrorResponse", "服务器内部错误"),
+        "Error422": _json_error("ValidationErrorResponse", "请求参数校验失败"),
+    })
+
+    def _error_ref(code: str) -> dict:
+        return {"$ref": f"#/components/responses/Error{code}"}
+
+    for route in app.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        path = route.path
+        path_item = schema["paths"].get(path)
+        if not path_item:
+            continue
+
+        is_binary = path in _BINARY_PATHS or any(path.startswith(p) for p in _BINARY_PREFIXES)
+        unwrapped = path in _UNWRAPPED_JSON_PATHS
+
+        try:
+            dep_calls = _iter_dep_calls(route.dependant)
+        except Exception:
+            dep_calls = set()
+        needs_admin = get_admin_user in dep_calls
+        needs_auth = needs_admin or get_current_user in dep_calls
+        needs_rate = rate_limit in dep_calls
+
+        for method in (m.lower() for m in route.methods if m.lower() in _HTTP_METHODS):
+            operation = path_item.get(method)
+            if not operation:
+                continue
+            responses = operation.setdefault("responses", {})
+            ok = responses.get("200") or responses.get("201")
+
+            # 1a) Binary streams: fix the documented media type/body.
+            if is_binary and ok:
+                if path in _BINARY_CONTENT:
+                    media_type, desc = _BINARY_CONTENT[path]
+                else:
+                    media_type, desc = ("image/png", "PNG 地图瓦片")
+                ok["description"] = desc
+                ok["content"] = {
+                    media_type: {"schema": {"type": "string", "format": "binary"}}
+                }
+            # 1b) JSON APIs: wrap the success schema into the envelope.
+            elif ok and path.startswith("/api/") and not unwrapped:
+                media = ok.get("content", {}).get("application/json")
+                if media and isinstance(media.get("schema"), dict):
+                    media["schema"] = _wrap_success_schema(media["schema"])
+
+            # 2) Normalize FastAPI's auto-generated 422 to the unified envelope.
+            if "422" in responses:
+                responses["422"] = _error_ref("422")
+
+            # 3) Normalize the auto HTTPBearer security requirement.
+            security = operation.get("security")
+            if security and any("HTTPBearer" in req for req in security):
+                operation["security"] = [
+                    ({"bearerAuth": []} if "HTTPBearer" in req else req)
+                    for req in security
+                ]
+
+            # 4) Auth / rate-limit / server errors based on real dependencies.
+            if needs_auth:
+                responses.setdefault("401", _error_ref("401"))
+                operation.setdefault("security", [{"bearerAuth": []}])
+            if needs_admin:
+                responses.setdefault("403", _error_ref("403"))
+            if needs_rate:
+                responses.setdefault("429", _error_ref("429"))
+            responses.setdefault("500", _error_ref("500"))
+
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = custom_openapi
 
 
 # --------------------------------------------------------------------------- #

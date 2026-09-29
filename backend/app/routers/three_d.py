@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.config import THREE_D_DATA_FILE as DATA_PATH, POPULATION_SCALE
+from app.utils.response import success_response
 
 router = APIRouter()
 
@@ -21,4 +22,4 @@ def get_data():
         for rec in records:
             if "Population" in rec:
                 rec["Population"] = rec["Population"] * POPULATION_SCALE
-    return data
+    return success_response(data=data)

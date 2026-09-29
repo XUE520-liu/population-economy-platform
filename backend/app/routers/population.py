@@ -7,6 +7,7 @@ from typing import List, Optional
 import numpy as np
 
 from app.config import POPULATION_FILE, POPULATION_SCALE
+from app.utils.response import success_response
 
 router = APIRouter()
 
@@ -141,7 +142,7 @@ def get_population(location: str = Query("World"), start_year: Optional[int] = Q
 @router.get("/locations")
 def get_locations():
     locations = df['Location'].dropna().unique().tolist()
-    return {"locations": sorted(locations)}
+    return success_response(data={"locations": sorted(locations)})
 
 @router.get("/ranking", response_model=RankingResponse)
 def get_ranking():
@@ -206,11 +207,11 @@ def get_indicators(location: str = Query(...), start_year: Optional[int] = Query
         df_loc = df_loc[df_loc['Time'] <= end_year]
     df_loc = df_loc.sort_values('Time').drop_duplicates(subset=['Time'])
     df_loc = df_loc.dropna(subset=['Time']).reset_index(drop=True)
-    return {
+    return success_response(data={
         "location": location,
         "time": df_loc['Time'].astype(int).tolist(),
         "columns": {col: df_loc[col].tolist() for col in req_cols}
-    }
+    })
 
 @router.get("/globe-data")
 def get_globe_data():
@@ -241,4 +242,4 @@ def get_globe_data():
             "population_billion": round(population / 1e8, 2),
             "color": gc['color']
         })
-    return {"countries": result}
+    return success_response(data={"countries": result})

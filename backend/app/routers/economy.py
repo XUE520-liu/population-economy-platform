@@ -7,6 +7,7 @@ from app.services.economy.data_loader import (
     load_economy_data, get_countries, get_indicator_data, get_summary_stats
 )
 from app.services.economy.forecast import smart_forecast, mean_forecast
+from app.utils.response import success_response
 
 router = APIRouter()
 
@@ -39,11 +40,11 @@ async def startup():
 
 @router.get("/countries")
 async def api_countries():
-    return {"countries": get_countries()}
+    return success_response(data={"countries": get_countries()})
 
 @router.get("/indicators")
 async def api_indicators():
-    return [{"key": k, "label": v, "unit": INDICATOR_UNITS.get(k, "")} for k, v in INDICATOR_MAP.items()]
+    return success_response(data=[{"key": k, "label": v, "unit": INDICATOR_UNITS.get(k, "")} for k, v in INDICATOR_MAP.items()])
 
 @router.get("/country-indicators")
 async def api_country_indicators(country: str = Query(...), 
@@ -63,20 +64,20 @@ async def api_country_indicators(country: str = Query(...),
         if len(filtered_years) > 0:
             years = filtered_years
             columns[column_name] = filtered_values
-    return {"location": country, "years": years, "columns": columns}
+    return success_response(data={"location": country, "years": years, "columns": columns})
 
 @router.get("/trend")
 async def api_trend(country: str = Query(...), indicator: str = Query(...)):
     column_name = get_column_name(indicator)
     years, values = get_indicator_data(country, column_name)
-    return {"country": country, "years": years, "values": values,
-            "indicator_label": get_display_name(indicator), "unit": INDICATOR_UNITS.get(column_name, "")}
+    return success_response(data={"country": country, "years": years, "values": values,
+            "indicator_label": get_display_name(indicator), "unit": INDICATOR_UNITS.get(column_name, "")})
 
 @router.get("/summary")
 async def api_summary(country: str = Query(...), indicator: str = Query(...)):
     column_name = get_column_name(indicator)
     stats = get_summary_stats(country, column_name)
-    return {"country": country, "indicator_label": get_display_name(indicator), **stats}
+    return success_response(data={"country": country, "indicator_label": get_display_name(indicator), **stats})
 
 @router.get("/forecast")
 async def api_forecast(country: str = Query(...), indicator: str = Query(...),
@@ -87,16 +88,16 @@ async def api_forecast(country: str = Query(...), indicator: str = Query(...),
     years, values = get_indicator_data(country, column_name)
 
     if len(years) < 3:
-        return {"country": country, "indicator": indicator, "forecast_years": [],
-                "forecast_values": [], "error": "数据不足（少于3年有效数据），无法预测"}
+        return success_response(data={"country": country, "indicator": indicator, "forecast_years": [],
+                "forecast_values": [], "error": "数据不足（少于3年有效数据），无法预测"})
 
     if indicator in RATIO_INDICATORS_DISPLAY or column_name == "GDP_growth_pct":
         future_years, preds = mean_forecast(years, values, steps, window)
-        return {"country": country, "indicator": indicator, "forecast_years": future_years,
-                "forecast_values": preds, "method": "mean", "window": window}
+        return success_response(data={"country": country, "indicator": indicator, "forecast_years": future_years,
+                "forecast_values": preds, "method": "mean", "window": window})
 
     user_method = method if method != 'auto' else None
     future_years, preds = smart_forecast(years, values, steps, window, user_method)
 
-    return {"country": country, "indicator": indicator, "forecast_years": future_years,
-            "forecast_values": preds, "method": method if method != 'auto' else 'automatic', "window": window}
+    return success_response(data={"country": country, "indicator": indicator, "forecast_years": future_years,
+            "forecast_values": preds, "method": method if method != 'auto' else 'automatic', "window": window})
