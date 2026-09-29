@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>经济·人口三维趋势预测</title>
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/dist/echarts-gl.min.js"></script>
+    <script src="js/lib/echarts.min.js"></script>
+    <script src="js/lib/echarts-gl.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -918,9 +918,9 @@
             loadingOverlay.classList.add('active');
             fetch(API_URL)
                 .then(res => res.json())
-                .then(data => {
-                    allData = data;
-                    allCountryCodes = Object.keys(data).sort();
+                .then(d => {
+                    allData = d.data;
+                    allCountryCodes = Object.keys(d.data).sort();
                     loadingOverlay.classList.remove('active');
                     // 先确定默认国家，再填充下拉（避免重复渲染）
                     if (allCountryCodes.includes('CHN')) {
@@ -942,5 +942,6 @@
             window.addEventListener('resize', () => myChart.resize());
         })();
     </script>
+<script src="js/ai_widget.js" defer></script>
 </body>
 </html>

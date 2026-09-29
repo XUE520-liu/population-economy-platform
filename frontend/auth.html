@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>🔐 登录 / 注册 · 人口与经济数据分析平台</title>
 
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="vendor/inter/inter.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 
   <style>
@@ -506,6 +506,7 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
+<script src="js/utils.js"></script>
 <script>
   // ============================================================
   // API Helper
@@ -539,39 +540,8 @@
   }
 
   // ============================================================
-  // Auth State
+  // Auth State (see js/utils.js for getAuth/setAuth/logoutLocal)
   // ============================================================
-  const AUTH_KEY = 'auth_token';
-  const USER_KEY = 'auth_user';
-
-  function getAuth() {
-    try {
-      const token = localStorage.getItem(AUTH_KEY);
-      const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
-      if (!token || !user) return null;
-      // Check expiry
-      if (user.expires_at && Date.now() > user.expires_at) {
-        logoutLocal();
-        return null;
-      }
-      return { token, user };
-    } catch { return null; }
-  }
-
-  function setAuth(tokenData, userData) {
-    localStorage.setItem(AUTH_KEY, tokenData.access_token);
-    localStorage.setItem(USER_KEY, JSON.stringify({
-      ...userData,
-      expires_at: Date.now() + (tokenData.expires_in * 1000)
-    }));
-    updateAuthUI();
-  }
-
-  function logoutLocal() {
-    localStorage.removeItem(AUTH_KEY);
-    localStorage.removeItem(USER_KEY);
-    updateAuthUI();
-  }
 
   function updateAuthUI() {
     const auth = getAuth();

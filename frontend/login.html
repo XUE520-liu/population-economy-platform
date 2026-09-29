@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>🔐 用户登录 · 人口与经济数据分析平台</title>
 
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="vendor/inter/inter.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 
   <style>
@@ -524,11 +524,15 @@
   });
 
   // ============================================================
-  // Forgot password placeholder
+  // Forgot password — go to reset page (carry over typed email)
   // ============================================================
   document.getElementById('forgotLink').addEventListener('click', function(e) {
     e.preventDefault();
-    showToast('密码重置功能开发中，请联系管理员', 'info');
+    const email = document.getElementById('loginEmail').value.trim();
+    const url = EMAIL_REGEX.test(email)
+      ? 'reset-password.html?email=' + encodeURIComponent(email)
+      : 'reset-password.html';
+    window.location.href = url;
   });
 
   // ============================================================

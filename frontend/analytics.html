@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>📊 访问统计 · 人口与经济数据分析平台</title>
 
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="vendor/inter/inter.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 
   <style>
@@ -678,9 +678,7 @@
 (function() {
   'use strict';
 
-  const AUTH_KEY = 'auth_token';
   const REFRESH_KEY = 'auth_refresh_token';
-  const USER_KEY = 'auth_user';
 
   const API_ANALYTICS = {
     SUMMARY: '/api/v1/analytics/summary',
@@ -712,16 +710,8 @@
   }
 
   // ============================================================
-  // Auth
+  // Auth (see js/utils.js)
   // ============================================================
-  function getAuth() {
-    try {
-      const token = localStorage.getItem(AUTH_KEY);
-      const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
-      if (!token) return null;
-      return { token, user };
-    } catch { return null; }
-  }
 
   async function apiRequest(path, options = {}) {
     const auth = getAuth();

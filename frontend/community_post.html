@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>帖子详情 · 社区论坛</title>
 
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="vendor/inter/inter.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 
   <style>
@@ -1161,9 +1161,6 @@
 <script src="js/utils.js"></script>
 <script>
 (function() {
-  var AUTH_KEY = 'auth_token';
-  var USER_KEY = 'auth_user';
-
   var state = {
     postId: null,
     post: null,
@@ -1174,20 +1171,6 @@
     deleting: null,
     reporting: null,
   };
-
-  function getAuth() {
-    try {
-      var token = localStorage.getItem(AUTH_KEY);
-      var user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
-      if (!token || !user) return null;
-      if (user.expires_at && Date.now() > user.expires_at) {
-        localStorage.removeItem(AUTH_KEY);
-        localStorage.removeItem(USER_KEY);
-        return null;
-      }
-      return { token: token, user: user };
-    } catch (e) { return null; }
-  }
 
   function updateAuthUI() {
     var auth = getAuth();
@@ -1214,7 +1197,7 @@
 
   function logout(token) {
     if (token) {
-      fetch('/api/v1/auth/logout', {
+      fetch(API.AUTH.LOGOUT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
       }).catch(function() {});
@@ -1279,6 +1262,9 @@
 
   function formatTime(dt) {
     if (!dt) return '';
+    if (typeof dt === 'string' && !/[Z+\-]\d{2}:?\d{2}$/.test(dt)) {
+      dt = dt + 'Z';
+    }
     var d = new Date(dt);
     if (isNaN(d.getTime())) return '';
     var now = new Date();
@@ -1800,8 +1786,7 @@
     var depthClass = depth === 0 ? '' : (depth === 1 ? 'reply' : 'deep-reply');
     var visibleClass = (c.is_collapsed && !c.can_expand) ? ' style="display:none;"' : '';
 
-    return
-      '<div class="comment-item ' + depthClass + '"' + visibleClass + ' data-id="' + c.id + '">' +
+    return '<div class="comment-item ' + depthClass + '"' + visibleClass + ' data-id="' + c.id + '">' +
         '<div class="comment-header">' +
           '<div class="comment-avatar">' + initial + '</div>' +
           '<span class="comment-author">' + authorName + '</span>' +
@@ -2002,5 +1987,6 @@
 })();
 </script>
 
+<script src="js/ai_widget.js" defer></script>
 </body>
 </html>

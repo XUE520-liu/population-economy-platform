@@ -404,7 +404,7 @@ async function queryIndicators() {
     if (endYear) params.end_year = endYear;
 
     const response = await axios.get('/api/indicators', { params });
-    const data = response.data;
+    const data = response.data.data;
 
     if (!data.time || data.time.length === 0) {
       indicatorsTableContainer.innerHTML = '<div class="error-state">该条件下无数据</div>';
@@ -444,7 +444,7 @@ async function queryIndicators() {
 async function loadLocations() {
   try {
     const response = await axios.get('/api/locations');
-    const locations = response.data.locations;
+    const locations = response.data.data.locations;
     if (!locations.length) throw new Error('无地区数据');
     allLocations = locations;
 
@@ -478,7 +478,7 @@ async function loadLocations() {
     try {
       const globeResp = await axios.get('/api/globe-data', { params: { year: 2026 } });
       console.log('地球接口返回:', globeResp.data);
-      const globeData = globeResp.data && globeResp.data.countries ? globeResp.data.countries : (globeResp.data && globeResp.data.data ? globeResp.data.data : null);
+      const globeData = globeResp.data?.data?.countries || null;
       if (globeData) {
         initGlobe(globeData);
       }

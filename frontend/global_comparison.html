@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🌍 全球人口经济对比 · 多国数据可视化</title>
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <script src="js/lib/echarts.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -778,6 +778,7 @@
                     <button class="lang-btn" data-lang="mixed">双语</button>
                 </div>
                 <span class="country-count" id="countryCount">— 个国家/地区</span>
+                <span id="globalCompDownloadBtns" style="margin-left:auto;"></span>
             </div>
             <div class="control-row">
                 <div class="control-group" style="width:100%;">
@@ -905,6 +906,7 @@
 
     <script src="js/config.js"></script>
     <script src="js/utils.js"></script>
+    <script src="js/download.js"></script>
     <script>
     (function() {
         'use strict';
@@ -2123,11 +2125,11 @@
         function loadData() {
             fetch(getThreeDUrl())
                 .then(res => res.json())
-                .then(data => {
-                    allData = data;
+                .then(d => {
+                    allData = d.data;
                     // 确定年份范围
                     const allYears = new Set();
-                    Object.values(data).forEach(records => {
+                    Object.values(d.data).forEach(records => {
                         records.forEach(r => allYears.add(r.Year));
                     });
                     const yearArr = Array.from(allYears).sort((a, b) => a - b);
@@ -2141,7 +2143,7 @@
                     yearSlider.value = currentYear;
 
                     // 筛选默认国家中存在数据的
-                    const availableCodes = Object.keys(data);
+                    const availableCodes = Object.keys(d.data);
                     DEFAULT_COUNTRIES.forEach(code => {
                         if (!availableCodes.includes(code)) activeCountries.delete(code);
                     });
@@ -2158,6 +2160,28 @@
                     bindEvents();
                     updateAll();
 
+                    // 初始化下载按钮
+                    if (typeof DownloadUtil !== 'undefined') {
+                        var dlContainer = document.getElementById('globalCompDownloadBtns');
+                        if (dlContainer) {
+                            DownloadUtil.createButtons(dlContainer, function () {
+                                var activeCharts = [];
+                                chartDomIds.forEach(function (id) {
+                                    if (charts[id] && !charts[id].isDisposed()) {
+                                        activeCharts.push(charts[id]);
+                                    }
+                                });
+                                return activeCharts.length ? activeCharts : null;
+                            }, {
+                                chartType: 'echarts',
+                                pageSource: '全球对比分析',
+                                getImageName: function () { return '全球对比分析图'; },
+                                getPDFName: function () { return '全球对比分析报告'; },
+                                getTitleFn: function () { return '全球对比分析报告'; }
+                            });
+                        }
+                    }
+
                     setTimeout(() => {
                         loadingOverlay.classList.add('hidden');
                     }, 300);
@@ -2172,5 +2196,6 @@
         loadData();
     })();
     </script>
+<script src="js/ai_widget.js" defer></script>
 </body>
 </html>

@@ -161,3 +161,37 @@ const COLUMN_LABEL_MAP = {
 function getColumnLabel(colName) {
   return COLUMN_LABEL_MAP[colName] || colName;
 }
+
+// --------------------------------------------------------------------------- //
+// Shared auth state (single source of truth; pages must not redefine these)
+// --------------------------------------------------------------------------- //
+const AUTH_KEY = 'auth_token';
+const USER_KEY = 'auth_user';
+
+function getAuth() {
+  try {
+    const token = localStorage.getItem(AUTH_KEY);
+    const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+    if (!token || !user) return null;
+    if (user.expires_at && Date.now() > user.expires_at) {
+      logoutLocal();
+      return null;
+    }
+    return { token, user };
+  } catch { return null; }
+}
+
+function setAuth(tokenData, userData) {
+  localStorage.setItem(AUTH_KEY, tokenData.access_token);
+  localStorage.setItem(USER_KEY, JSON.stringify({
+    ...userData,
+    expires_at: Date.now() + (tokenData.expires_in * 1000)
+  }));
+  if (typeof updateAuthUI === 'function') updateAuthUI();
+}
+
+function logoutLocal() {
+  localStorage.removeItem(AUTH_KEY);
+  localStorage.removeItem(USER_KEY);
+  if (typeof updateAuthUI === 'function') updateAuthUI();
+}

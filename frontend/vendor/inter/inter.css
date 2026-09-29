@@ -1,0 +1,31 @@
+/* 本地自托管的 Inter 字体（仅 latin 子集 400/500/600/700）。
+   相比 @fontsource/inter/index.css 的全量声明（10 个字重 x 多子集，数十次请求），
+   本文件仅 4 次请求且 font-display: swap 不阻塞文字渲染。 */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('files/inter-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('files/inter-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('files/inter-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('files/inter-latin-700-normal.woff2') format('woff2');
+}

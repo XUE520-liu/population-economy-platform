@@ -44,6 +44,7 @@ const API = {
         CAPTCHA_REGISTER: '/api/v1/auth/register/captcha',
         RESET_PASSWORD_CAPTCHA: '/api/v1/auth/reset-password/captcha',
         RESET_PASSWORD: '/api/v1/auth/reset-password',
+        CHANGE_PASSWORD: '/api/v1/auth/change-password',
         UPGRADE_ADMIN: '/api/v1/auth/upgrade-admin',
         REFRESH_TOKEN: '/api/v1/auth/token/refresh',
         LOGOUT: '/api/v1/auth/logout',
@@ -93,6 +94,29 @@ const API = {
         AUTO_RECOVERY: '/api/v1/admin/community/reputation/auto-recovery',
         JURY_APPLICATIONS: '/api/v1/admin/community/jury/applications',
         JURY_APPLICATION_REVIEW: (id) => `/api/v1/admin/community/jury/applications/${id}/review`,
+    },
+    AI: {
+        CHAT: '/api/v1/ai/chat',
+        CONFIG: '/api/v1/ai/config',
+        HEALTH: '/api/v1/ai/health',
+        CLEAR_HISTORY: '/api/v1/ai/history'
+    },
+    DOWNLOAD: {
+        IMAGE: '/api/v1/download/image',
+        PDF: '/api/v1/download/pdf',
+        ADMIN_LOGS: '/api/v1/admin/downloads',
+        ADMIN_STATS: '/api/v1/admin/downloads/stats'
+    },
+    WEATHER: {
+        ALL: '/api/weather/all'
+    },
+    GEO: {
+        REVERSE_GEOCODE: '/api/geo/reverse-geocode',
+        IP_LOCATE: '/api/geo/ip-locate',
+        COUNTRIES: '/api/geo/countries',
+        COUNTRY_CITIES: '/api/geo/country-cities',
+        CITY_WEATHER: '/api/geo/city-weather',
+        COUNTRY_WEATHER: '/api/geo/country-weather'
     }
 };
 
@@ -121,4 +145,8 @@ function getTileUrl(z, x, y, country) {
 
 function getThreeDUrl() {
     return API.BASE + API.THREE_D.DATA;
+}
+
+function getGeoUrl(endpoint) {
+    return API.BASE + (API.GEO[endpoint] || '');
 }

@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>👤 个人中心 · 人口与经济数据分析平台</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="vendor/inter/inter.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
   <style>
     :root {
       --bg-dark: #060b18;
@@ -176,6 +176,33 @@
       transition: border-color 0.2s;
     }
     .upgrade-form input:focus { border-color: var(--cyan); }
+
+    /* Change-password form */
+    .pwd-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 420px;
+    }
+    .pwd-field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+    .pwd-field input {
+      width: 100%;
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-main);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .pwd-field input:focus { border-color: var(--cyan); }
+    .pwd-form button { align-self: flex-start; }
     .btn {
       padding: 10px 22px;
       border: none;
@@ -382,6 +409,30 @@
     <div class="hint">昵称仅用于展示，支持重名，登录请使用注册邮箱。当前展示格式：昵称#UID</div>
   </div>
 
+  <!-- Change password -->
+  <div class="section-card">
+    <div class="section-title-row"><i class="fas fa-key"></i> 修改密码</div>
+    <div class="pwd-form">
+      <div class="pwd-field">
+        <label>原密码</label>
+        <input type="password" id="oldPasswordInput" placeholder="请输入当前密码" autocomplete="current-password">
+      </div>
+      <div class="pwd-field">
+        <label>新密码（至少 8 位，含字母/数字/特殊字符任意两类）</label>
+        <input type="password" id="newPasswordInput" placeholder="请输入新密码" autocomplete="new-password">
+      </div>
+      <div class="pwd-field">
+        <label>确认新密码（需与新密码一致）</label>
+        <input type="password" id="confirmPasswordInput" placeholder="请再次输入新密码" autocomplete="new-password">
+      </div>
+      <button class="btn btn-primary" id="changePasswordBtn">
+        <i class="fas fa-key"></i> 确认修改
+      </button>
+    </div>
+    <div class="form-error" id="errPasswordChange" style="display:none;color:var(--red);font-size:0.78rem;margin-top:6px;"></div>
+    <div class="hint" id="pwdChangeHint">密码每 30 天仅可修改一次；修改成功后所有登录状态失效，需用新密码重新登录。</div>
+  </div>
+
   <!-- Admin upgrade (only for role=0) -->
   <div class="section-card" id="upgradeSection">
     <div class="section-title-row"><i class="fas fa-shield-halved"></i> 管理员升级</div>
@@ -449,13 +500,12 @@
   </div>
 </div>
 
+<script src="js/utils.js"></script>
 <script>
 (function() {
   'use strict';
 
-  const AUTH_KEY = 'auth_token';
   const REFRESH_KEY = 'auth_refresh_token';
-  const USER_KEY = 'auth_user';
 
   let currentUser = null;
   let adminPage = 1;
@@ -463,17 +513,8 @@
   let adminKeyword = '';
 
   // ============================================================
-  // Auth helpers
+  // Auth helpers (see js/utils.js)
   // ============================================================
-  function getAuth() {
-    try {
-      const token = localStorage.getItem(AUTH_KEY);
-      const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
-      if (!token || !user) return null;
-      if (user.expires_at && Date.now() > user.expires_at) return null;
-      return { token, user };
-    } catch { return null; }
-  }
 
   async function apiRequest(path, options = {}) {
     const token = localStorage.getItem(AUTH_KEY);
@@ -627,6 +668,22 @@
     document.getElementById('nicknameInput').value = user.username;
     document.getElementById('errNickname').style.display = 'none';
 
+    // Password-change hint: show next-allowed date if changed within 30 days
+    const pwdHint = document.getElementById('pwdChangeHint');
+    if (user.last_password_change_at) {
+      const last = new Date(user.last_password_change_at);
+      const next = new Date(last.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const now = new Date();
+      if (next > now) {
+        pwdHint.textContent = '密码每 30 天仅可修改一次，您已于 ' + formatDate(user.last_password_change_at) +
+          ' 修改过密码，' + next.toLocaleDateString('zh-CN') + ' 后可再次修改。';
+      } else {
+        pwdHint.textContent = '密码每 30 天仅可修改一次；修改成功后所有登录状态失效，需用新密码重新登录。';
+      }
+    } else {
+      pwdHint.textContent = '密码每 30 天仅可修改一次；修改成功后所有登录状态失效，需用新密码重新登录。';
+    }
+
     // Show/hide sections
     if (user.role === 1) {
       document.getElementById('upgradeSection').classList.add('hidden');
@@ -699,6 +756,74 @@
     } finally {
       btn.disabled = false;
       btn.innerHTML = '<i class="fas fa-floppy-disk"></i> 保存';
+    }
+  });
+
+  // ============================================================
+  // Change password (requires current password; once per 30 days)
+  // ============================================================
+  function validatePasswordLocal(password) {
+    if (!password) return '请输入密码';
+    if (password.length < 8) return '密码至少 8 个字符';
+    if (password.length > 128) return '密码最多 128 个字符';
+    let types = 0;
+    if (/[A-Za-z]/.test(password)) types++;
+    if (/[0-9]/.test(password)) types++;
+    if (/[^A-Za-z0-9]/.test(password)) types++;
+    if (types < 2) return '密码需包含字母、数字、特殊字符中的至少两类';
+    return '';
+  }
+
+  function showPwdChangeError(msg) {
+    const errEl = document.getElementById('errPasswordChange');
+    if (msg) { errEl.textContent = msg; errEl.style.display = 'block'; }
+    else { errEl.style.display = 'none'; }
+  }
+
+  document.getElementById('changePasswordBtn').addEventListener('click', async function() {
+    const oldPwd = document.getElementById('oldPasswordInput').value;
+    const newPwd = document.getElementById('newPasswordInput').value;
+    const confirmPwd = document.getElementById('confirmPasswordInput').value;
+
+    showPwdChangeError('');
+
+    if (!oldPwd) { showPwdChangeError('请输入原密码'); return; }
+    const pwdErr = validatePasswordLocal(newPwd);
+    if (pwdErr) { showPwdChangeError(pwdErr); return; }
+    if (!confirmPwd) { showPwdChangeError('请再次输入新密码'); return; }
+    if (newPwd !== confirmPwd) { showPwdChangeError('两次输入的新密码不一致'); return; }
+    if (oldPwd === newPwd) { showPwdChangeError('新密码不能与原密码相同'); return; }
+
+    const btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 修改中...';
+
+    try {
+      await apiRequest('/api/v1/auth/change-password', {
+        method: 'PUT',
+        body: { old_password: oldPwd, new_password: newPwd }
+      });
+
+      showModal({
+        icon: 'success',
+        title: '密码修改成功',
+        message: '所有登录状态已失效，请使用新密码重新登录',
+        actions: [{
+          label: '重新登录',
+          onClick: () => {
+            localStorage.removeItem(AUTH_KEY);
+            localStorage.removeItem(REFRESH_KEY);
+            localStorage.removeItem(USER_KEY);
+            window.location.href = 'login.html';
+          }
+        }]
+      });
+    } catch (err) {
+      showPwdChangeError(err.message);
+      showToast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-key"></i> 确认修改';
     }
   });
 
@@ -868,5 +993,6 @@
 
 })();
 </script>
+<script src="js/ai_widget.js" defer></script>
 </body>
 </html>

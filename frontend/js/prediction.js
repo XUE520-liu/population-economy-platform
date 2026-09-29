@@ -194,8 +194,8 @@ function forecastPopulation(years, values, trainCutoff, validEndYear, forecastEn
 async function fetchKeyIndicators(location) {
   try {
     const resp = await axios.get('/api/indicators', { params: { location, start_year: 2000, end_year: 2026 } });
-    const cols = resp.data.columns;
-    const lastIdx = resp.data.time.length - 1;
+    const cols = resp.data.data.columns;
+    const lastIdx = resp.data.data.time.length - 1;
     return cols ? {
       cbr: cols['CBR']?.[lastIdx] ?? null,
       cdr: cols['CDR']?.[lastIdx] ?? null,
@@ -469,7 +469,7 @@ async function multiRegionPrediction() {
 async function initGlobalPage() {
   try {
     const { data } = await axios.get('/api/locations');
-    allCountries = data.locations;
+    allCountries = data.data.locations;
     if (countryMultiSelect) {
       countryMultiSelect.innerHTML = '';
       allCountries.forEach(loc => {
@@ -492,4 +492,51 @@ if (predictGlobalBtn) predictGlobalBtn.addEventListener('click', globalPredictio
 if (predictMultiBtn) predictMultiBtn.addEventListener('click', multiRegionPrediction);
 if (document.getElementById('predictGlobalBtn') || document.getElementById('predictMultiBtn')) {
   window.addEventListener('DOMContentLoaded', initGlobalPage);
+}
+
+// ============ 下载按钮初始化 ============
+if (typeof DownloadUtil !== 'undefined') {
+  // 全球预测图表下载按钮
+  var globalDlContainer = document.getElementById('globalDownloadBtns');
+  if (globalDlContainer) {
+    DownloadUtil.createButtons(globalDlContainer, function () {
+      var gd = document.getElementById('globalChartDiv');
+      if (!gd || !gd.children.length) return null;
+      return { plotly: true, gd: gd };
+    }, {
+      chartType: 'plotly',
+      pageSource: '人口数据预测',
+      getImageName: function () { return '全球人口预测'; },
+      getPDFName: function () { return '全球人口预测报告'; },
+      getTitleFn: function () { return '全球人口总数预测报告'; },
+      getTableFn: function () {
+        // 从全局模型表提取数据
+        var rows = [];
+        var trs = document.querySelectorAll('#globalModelBody tr');
+        trs.forEach(function (tr) {
+          var tds = tr.querySelectorAll('td');
+          if (tds.length >= 5) {
+            rows.push([tds[1].textContent.trim(), tds[2].textContent.trim(), tds[3].textContent.trim(), tds[4].textContent.trim()]);
+          }
+        });
+        return rows.length ? { headers: ['模型', 'R²', 'MAE', 'RMSE'], rows: rows } : null;
+      }
+    });
+  }
+
+  // 多地区预测图表下载按钮
+  var multiDlContainer = document.getElementById('multiDownloadBtns');
+  if (multiDlContainer) {
+    DownloadUtil.createButtons(multiDlContainer, function () {
+      var gd = document.getElementById('multiChartDiv');
+      if (!gd || !gd.children.length) return null;
+      return { plotly: true, gd: gd };
+    }, {
+      chartType: 'plotly',
+      pageSource: '人口数据预测',
+      getImageName: function () { return '多地区人口预测'; },
+      getPDFName: function () { return '多地区人口预测报告'; },
+      getTitleFn: function () { return '多地区人口预测报告'; }
+    });
+  }
 }

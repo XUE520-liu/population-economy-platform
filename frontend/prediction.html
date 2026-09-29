@@ -190,6 +190,7 @@
       <button id="predictGlobalBtn">
         <span>📊</span> 开始全球预测
       </button>
+      <span id="globalDownloadBtns"></span>
       <span class="note">使用 1950–2000 年数据训练，2001–2024 年验证，预测至 2050 年</span>
     </div>
     <div id="globalResult" class="result-section">
@@ -225,6 +226,7 @@
       <button id="predictMultiBtn">
         <span>📈</span> 预测选中地区
       </button>
+      <span id="multiDownloadBtns"></span>
     </div>
     <div id="multiResult" class="result-section">
       <!-- 动态填充 -->
@@ -241,6 +243,8 @@
 <script src="js/lib/plotly.js"></script>
 <script src="js/config.js"></script>
 <script src="js/utils.js"></script>
-<script src="js/prediction.js?v=4"></script>
+<script src="js/download.js"></script>
+<script src="js/prediction.js?v=5"></script>
+<script src="js/ai_widget.js" defer></script>
 </body>
 </html>

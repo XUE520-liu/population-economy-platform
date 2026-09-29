@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>社区管理后台 · 人口与经济数据分析平台</title>
 
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.18/index.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="vendor/inter/inter.css">
+  <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 
   <style>
@@ -1016,24 +1016,8 @@
 <script src="js/utils.js"></script>
 <script>
 (function() {
-  const AUTH_KEY = 'auth_token';
-  const USER_KEY = 'auth_user';
   let authUser = null;
   let authToken = null;
-
-  function getAuth() {
-    try {
-      const token = localStorage.getItem(AUTH_KEY);
-      const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
-      if (!token || !user) return null;
-      if (user.expires_at && Date.now() > user.expires_at) {
-        localStorage.removeItem(AUTH_KEY);
-        localStorage.removeItem(USER_KEY);
-        return null;
-      }
-      return { token, user };
-    } catch { return null; }
-  }
 
   function showToast(msg, type) {
     const toast = document.getElementById('toast');
@@ -1071,6 +1055,9 @@
 
   function formatTime(ts) {
     if (!ts) return '-';
+    if (typeof ts === 'string' && !/[Z+\-]\d{2}:?\d{2}$/.test(ts)) {
+      ts = ts + 'Z';
+    }
     const d = new Date(ts);
     if (isNaN(d.getTime())) return ts;
     const pad = n => String(n).padStart(2, '0');
@@ -1182,7 +1169,7 @@
                 '<span style="color:var(--gold);font-size:0.8rem;">信誉分: ' + app.applicant_reputation + '</span>' +
                 statusBadge[app.status] || '<span class="badge">' + app.status_text + '</span>' +
               '</div>' +
-              '<span style="color:var(--text-dim);font-size:0.78rem;">' + (app.created_at ? app.created_at.replace('T', ' ') : '') + '</span>' +
+              '<span style="color:var(--text-dim);font-size:0.78rem;">' + formatTime(app.created_at) + '</span>' +
             '</div>' +
             '<div style="color:var(--text-dim);font-size:0.85rem;margin-bottom:6px;">' +
               '<strong style="color:var(--text-main);">申请理由:</strong> ' + escapeHtml(app.reason) +

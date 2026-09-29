@@ -93,9 +93,9 @@ async function init() {
     const [locResp, tgtResp] = await Promise.all([
       apiGet(UP.LOCATIONS), apiGet(UP.TARGETS),
     ]);
-    state.locations = locResp.locations;
-    state.targets = tgtResp.targets;
-    state.indicatorDefs = tgtResp.indicators;
+    state.locations = locResp.data.locations;
+    state.targets = tgtResp.data.targets;
+    state.indicatorDefs = tgtResp.data.indicators;
 
     // 默认把常见大区排在前面
     const priority = ['World','China','India','United States of America','Japan','Brazil'];
@@ -144,12 +144,12 @@ async function doTrain() {
       extrap_method: els.extrapMethod.value,
     };
     const res = await apiPost(UP.TRAIN, body);
-    state.trainResult = res;
+    state.trainResult = res.data;
     state.forecastResult = null;
     state.overrides = {};
-    state.selectedModel = res.best_model;
+    state.selectedModel = res.data.best_model;
 
-    els.trainStatus.textContent = `✅ 训练完成：${res.location} · ${res.target_label} · ${res.models.length} 个模型 · 最佳=${res.models.find(m=>m.name===res.best_model).label}`;
+    els.trainStatus.textContent = `✅ 训练完成：${res.data.location} · ${res.data.target_label} · ${res.data.models.length} 个模型 · 最佳=${res.data.models.find(m=>m.name===res.data.best_model).label}`;
     els.modelCard.style.display = 'block';
     els.mainArea.style.display = 'grid';
     els.adjustCard.style.display = 'block';
@@ -355,7 +355,7 @@ async function runForecast() {
       model_name: state.selectedModel,
       overrides: state.overrides,
     });
-    state.forecastResult = res;
+    state.forecastResult = res.data;
     renderMainChart();
     renderFutureTable();
     renderResultTable();
@@ -445,9 +445,9 @@ async function doSensitivity() {
       indicator: indicator,
       num_points: 40,
     });
-    state.sensitivityResult = res;
+    state.sensitivityResult = res.data;
     renderSensitivityChart();
-    els.sensitivityNote.textContent = `基线 ${INDICATOR_LABELS[indicator]||indicator} = ${fmtIndicator(indicator, res.baseline_value)} → 预测 ${fmtValue(res.baseline_prediction, state.trainResult.target)}`;
+    els.sensitivityNote.textContent = `基线 ${INDICATOR_LABELS[indicator]||indicator} = ${fmtIndicator(indicator, res.data.baseline_value)} → 预测 ${fmtValue(res.data.baseline_prediction, state.trainResult.target)}`;
   } catch (e) {
     alert('敏感度分析失败：' + e.message);
   } finally {
@@ -515,3 +515,40 @@ document.addEventListener('DOMContentLoaded', () => {
     els.advancedToggle.textContent = els.advancedCard.classList.contains('collapsed') ? '展开逐年编辑' : '收起逐年编辑';
   });
 });
+
+// ============ 下载按钮初始化 ============
+if (typeof DownloadUtil !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', function () {
+    var dlContainer = document.getElementById('userPredDownloadBtns');
+    if (dlContainer) {
+      DownloadUtil.createButtons(dlContainer, function () {
+        var charts = [];
+        var main = document.getElementById('mainChart');
+        if (main && main.children.length) charts.push({ plotly: true, gd: main });
+        var sens = document.getElementById('sensitivityChart');
+        if (sens && sens.children.length) charts.push({ plotly: true, gd: sens });
+        return charts.length ? charts : null;
+      }, {
+        chartType: 'plotly',
+        pageSource: '多因素人口预测',
+        getImageName: function () { return '多因素人口预测图'; },
+        getPDFName: function () { return '多因素人口预测报告'; },
+        getTitleFn: function () { return '多因素人口预测报告'; },
+        getTableFn: function () {
+          var rows = [];
+          var trs = document.querySelectorAll('#resultTableBody tr');
+          trs.forEach(function (tr) {
+            var tds = tr.querySelectorAll('td');
+            if (tds.length) {
+              rows.push(Array.from(tds).map(function (td) { return td.textContent.trim(); }));
+            }
+          });
+          var headers = [];
+          var ths = document.querySelectorAll('#resultTableHead th');
+          ths.forEach(function (th) { headers.push(th.textContent.trim()); });
+          return rows.length ? { headers: headers, rows: rows } : null;
+        }
+      });
+    }
+  });
+}

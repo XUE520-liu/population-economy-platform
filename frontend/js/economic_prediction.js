@@ -42,21 +42,21 @@ function showStatus(msg) {
 // ==================== API 请求 ====================
 async function fetchCountries() {
   const res = await axios.get('/api/economy/countries');
-  return res.data.countries || [];
+  return res.data.data.countries || [];
 }
 
 async function fetchIndicators(country, startYear, endYear) {
   const res = await axios.get('/api/economy/country-indicators', {
     params: { country, start_year: startYear, end_year: endYear }
   });
-  return res.data;
+  return res.data.data;
 }
 
 async function fetchForecast(country, indicator, steps, method, window) {
   const res = await axios.get('/api/economy/forecast', {
     params: { country, indicator, steps, method, window }
   });
-  return res.data;
+  return res.data.data;
 }
 
 // ==================== 初始化国家列表 ====================
@@ -372,3 +372,38 @@ if (compareBtn) compareBtn.addEventListener('click', compareMethods);
 
 // 页面加载时初始化
 initCountries();
+
+// ============ 下载按钮初始化 ============
+if (typeof DownloadUtil !== 'undefined') {
+  var econDlContainer = document.getElementById('econDownloadBtns');
+  if (econDlContainer) {
+    DownloadUtil.createButtons(econDlContainer, function () {
+      var charts = [];
+      var main = document.getElementById('econChart');
+      if (main && main.children.length) charts.push({ plotly: true, gd: main });
+      var cmp = document.getElementById('compareChart');
+      if (cmp && cmp.children.length) charts.push({ plotly: true, gd: cmp });
+      return charts.length ? charts : null;
+    }, {
+      chartType: 'plotly',
+      pageSource: '经济指标预测',
+      getImageName: function () { return '经济指标预测图'; },
+      getPDFName: function () { return '经济指标预测报告'; },
+      getTitleFn: function () { return '经济指标预测报告'; },
+      getTableFn: function () {
+        var rows = [];
+        var trs = document.querySelectorAll('#resultTableBody tr');
+        trs.forEach(function (tr) {
+          var tds = tr.querySelectorAll('td');
+          if (tds.length) {
+            rows.push(Array.from(tds).map(function (td) { return td.textContent.trim(); }));
+          }
+        });
+        var headers = [];
+        var ths = document.querySelectorAll('#resultTableHead th');
+        ths.forEach(function (th) { headers.push(th.textContent.trim()); });
+        return rows.length ? { headers: headers, rows: rows } : null;
+      }
+    });
+  }
+}
