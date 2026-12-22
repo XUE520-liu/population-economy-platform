@@ -12,9 +12,10 @@
 import logging
 from typing import Dict, List, Optional, Union
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from app.dependencies import rate_limit
 from app.services.user_predict import (
     INDICATOR_FEATURES,
     TARGETS,
@@ -25,7 +26,7 @@ from app.services.user_predict import (
     sensitivity_sweep,
     get_cache_entry,
 )
-from app.services.user_predict.service import _serialize_entry
+from app.services.user_predict.service import _serialize_entry, sanitize_columns
 from app.utils.response import success_response
 
 router = APIRouter()
@@ -48,6 +49,11 @@ class ForecastRequest(BaseModel):
     location: str = "World"
     target: str = "TPopulation1July"
     model_name: str = "linear"
+    # 训练参数：用于精确定位同一组模型（缺省则与 /train 时的默认参数对应）
+    train_start: Optional[int] = None
+    train_end: Optional[int] = None
+    forecast_years: int = 25
+    extrap_method: str = "linear"
     overrides: Optional[Dict[str, Union[float, List[float]]]] = None
 
 
@@ -56,22 +62,30 @@ class SensitivityRequest(BaseModel):
     target: str = "TPopulation1July"
     model_name: str = "linear"
     indicator: str = "CBR"
+    # 训练参数：与 /train 保持一致才能命中对应模型
+    train_start: Optional[int] = None
+    train_end: Optional[int] = None
+    forecast_years: int = 25
+    extrap_method: str = "linear"
     sweep_min: Optional[float] = None
     sweep_max: Optional[float] = None
     num_points: int = 30
 
 
 # --------------------------------------------------------------------------- #
-# 辅助：自动训练（缓存未命中时）
+# 辅助：精确查找已训练模型（不再自动训练，杜绝借预测请求触发重训的 DoS）
 # --------------------------------------------------------------------------- #
-def _ensure_entry(location: str, target: str) -> dict:
-    entry = get_cache_entry(location, target)
-    if entry is not None:
-        return entry
-    try:
-        return train_and_cache(location, target, None, None, 25, "linear")
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+def _get_entry(req: Union[ForecastRequest, SensitivityRequest]) -> dict:
+    entry = get_cache_entry(
+        req.location, req.target,
+        req.train_start, req.train_end, req.forecast_years, req.extrap_method,
+    )
+    if entry is None:
+        raise HTTPException(
+            status_code=404,
+            detail="尚未按该参数训练模型，请先调用 /api/user-predict/train",
+        )
+    return entry
 
 
 # --------------------------------------------------------------------------- #
@@ -97,15 +111,17 @@ def indicators_endpoint(
     end_year: Optional[int] = Query(None),
 ):
     try:
-        return success_response(data=get_indicators(
+        data = get_indicators(
             location, start_year, end_year, INDICATOR_FEATURES + list(TARGETS.keys())
-        ))
+        )
+        data["columns"] = sanitize_columns(data.get("columns", {}))
+        return success_response(data=data)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
 
 @router.post("/train")
-def train(req: TrainRequest):
+def train(req: TrainRequest, _=Depends(rate_limit)):
     try:
         entry = train_and_cache(
             req.location, req.target, req.train_start, req.train_end,
@@ -128,13 +144,19 @@ def train(req: TrainRequest):
         "models": data["models"],
         "best_model": data["best_model"],
         "last_year": data["last_year"],
-        "extrap_method": req.extrap_method,
+        "growth_bounds": data["growth_bounds"],
+        "demographic_baseline": data["demographic_baseline"],
+        # 回显实际生效的训练参数，供前端在 /forecast、/sensitivity 时精确复用
+        "train_start": data["train_start"],
+        "train_end": data["train_end"],
+        "forecast_years": data["forecast_years"],
+        "extrap_method": data["extrap_method"],
     })
 
 
 @router.post("/forecast")
 def forecast(req: ForecastRequest):
-    entry = _ensure_entry(req.location, req.target)
+    entry = _get_entry(req)
     try:
         result = forecast_with_overrides(entry, req.model_name, req.overrides)
     except ValueError as e:
@@ -144,7 +166,7 @@ def forecast(req: ForecastRequest):
 
 @router.post("/sensitivity")
 def sensitivity(req: SensitivityRequest):
-    entry = _ensure_entry(req.location, req.target)
+    entry = _get_entry(req)
     try:
         result = sensitivity_sweep(
             entry, req.model_name, req.indicator,

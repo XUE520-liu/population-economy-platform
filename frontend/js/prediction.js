@@ -193,7 +193,7 @@ function forecastPopulation(years, values, trainCutoff, validEndYear, forecastEn
 
 async function fetchKeyIndicators(location) {
   try {
-    const resp = await axios.get('/api/indicators', { params: { location, start_year: 2000, end_year: 2026 } });
+    const resp = await axios.get(API.POPULATION.INDICATORS, { params: { location, start_year: 2000, end_year: 2026 } });
     const cols = resp.data.data.columns;
     const lastIdx = resp.data.data.time.length - 1;
     return cols ? {
@@ -212,7 +212,9 @@ async function globalPrediction() {
   if (predictGlobalBtn) predictGlobalBtn.disabled = true;
 
   try {
-    const resp = await axios.get('/api/attribute-series', {
+    // 序列数据与关键指标互不依赖，并行请求
+    const indicatorsTask = fetchKeyIndicators('World');
+    const resp = await axios.get(API.POPULATION.ATTRIBUTE_SERIES, {
       params: { location: 'World', attribute: 'TPopulation1July', start_year: 1950, end_year: 2100 }
     });
     const { time, values } = resp.data;
@@ -225,7 +227,7 @@ async function globalPrediction() {
     const ctx = forecastPopulation(time, values, trainCutoff, validEndYear, forecastEnd);
     if (!ctx) throw new Error('所有模型均无法拟合');
 
-    const indicators = await fetchKeyIndicators('World');
+    const indicators = await indicatorsTask;
 
     globalState = {
       time, values, trainCutoff, validEndYear, forecastEnd, indicators, ctx,
@@ -375,11 +377,14 @@ function renderGlobalChart() {
   const r2Txt = (f.metrics && f.metrics.r2 != null) ? f.metrics.r2.toFixed(4) : '—';
   const layout = {
     title: `🌍 全球人口预测 · ${f.modelName} (R²=${r2Txt})`,
-    xaxis: { title: '年份' },
-    yaxis: { title: '人口', tickformat: ',.0f' },
-    legend: { orientation: 'h', y: 1.1 }
+    xaxis: { title: { text: '年份', standoff: 10 }, automargin: true },
+    yaxis: { title: { text: '人口', standoff: 8 }, tickformat: ',.0f', automargin: true },
+    legend: { orientation: 'h', y: 1.1 },
+    margin: { l: 130, r: 40, t: 70, b: 70 }
   };
-  Plotly.newPlot(el, traces, layout, { responsive: true });
+  loadPlotly()
+    .then(() => Plotly.newPlot(el, traces, layout, { responsive: true }))
+    .catch((err) => { el.innerHTML = `<p style="color:#c0392b;">❌ ${err.message}</p>`; });
 }
 
 // ============ 多地区预测 ============
@@ -399,14 +404,16 @@ async function multiRegionPrediction() {
 
   try {
     const promises = selected.map(async loc => {
-      const resp = await axios.get('/api/attribute-series', {
-        params: { location: loc, attribute: 'TPopulation1July', start_year: 1950, end_year: 2100 }
-      });
+      const [resp, indicators] = await Promise.all([
+        axios.get(API.POPULATION.ATTRIBUTE_SERIES, {
+          params: { location: loc, attribute: 'TPopulation1July', start_year: 1950, end_year: 2100 }
+        }),
+        fetchKeyIndicators(loc)
+      ]);
       if (!resp.data || resp.data.time.length < 5) return { location: loc, error: '数据不足' };
       const ctx = forecastPopulation(resp.data.time, resp.data.values, trainCutoff, validEndYear, forecastEnd);
       if (!ctx) return { location: loc, error: '拟合失败' };
       const f = ctx.forecastFor(forcedModel || ctx.bestName);
-      const indicators = await fetchKeyIndicators(loc);
       return { location: loc, forecast: f, isAuto: !forcedModel, indicators };
     });
 
@@ -452,10 +459,12 @@ async function multiRegionPrediction() {
     if (traces.length) {
       const layout = {
         title: `多地区预测 (训练至${trainCutoff}${forcedModel ? ` · 统一模型:${forcedModel}` : ''})`,
-        xaxis: { title: '年份' },
-        yaxis: { title: '人口', tickformat: ',.0f' },
-        legend: { orientation: 'h', y: 1.1 }
+        xaxis: { title: { text: '年份', standoff: 10 }, automargin: true },
+        yaxis: { title: { text: '人口', standoff: 8 }, tickformat: ',.0f', automargin: true },
+        legend: { orientation: 'h', y: 1.1 },
+        margin: { l: 130, r: 40, t: 70, b: 70 }
       };
+      await loadPlotly();
       setTimeout(() => Plotly.newPlot('multiChartDiv', traces, layout, { responsive: true }), 0);
     }
   } catch (err) {
@@ -468,8 +477,13 @@ async function multiRegionPrediction() {
 // ============ 初始化（原来的 global 页面 init） ============
 async function initGlobalPage() {
   try {
-    const { data } = await axios.get('/api/locations');
-    allCountries = data.data.locations;
+    let locations = getCachedLocations();
+    if (!locations) {
+      const { data } = await axios.get(API.POPULATION.LOCATIONS);
+      locations = data.data.locations;
+      setCachedLocations(locations);
+    }
+    allCountries = locations;
     if (countryMultiSelect) {
       countryMultiSelect.innerHTML = '';
       allCountries.forEach(loc => {

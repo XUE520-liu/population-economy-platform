@@ -55,6 +55,7 @@ def init_db():
     import app.models.auth  # noqa: F401
     import app.models.download  # noqa: F401
     import app.models.community  # noqa: F401
+    import app.models.user_content  # noqa: F401
     Base.metadata.create_all(bind=engine)
 
     # --- Lightweight column migrations for existing SQLite tables ---
@@ -71,11 +72,18 @@ def init_db():
             "last_penalty_time": "DATETIME",
             "failed_login_count": "INTEGER NOT NULL DEFAULT 0",
             "locked_until": "DATETIME",
+            "wechat_openid": "VARCHAR(64)",
         }
         for col, ddl in new_columns.items():
             if col not in existing_cols:
                 conn.execute(text(f"ALTER TABLE users ADD COLUMN {col} {ddl}"))
                 logger.info("Migrated users table: added column %s", col)
+
+        # Unique index for the wechat openid column (ALTER cannot add UNIQUE)
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_wechat_openid "
+            "ON users (wechat_openid)"
+        ))
         conn.commit()
 
     from app.models.auth import User, AdminSecretKey, EmailCaptcha, ROLE_ADMIN, CREDIT_HIGH, STATUS_ACTIVE

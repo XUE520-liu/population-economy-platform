@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🕰️ 省域时间机器 · 25 年数据回放与全国快照</title>
+  <link rel="stylesheet" href="../css/lab/time_machine.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar"><a href="/">← 返回总控中心</a></div>
+  <h1>🕰️ 省域时间机器</h1>
+  <p class="subtitle">一键回放 31 个省级行政区 25 年人口经济演变 · 全国单年快照逐帧播放 · 国家统计局分省年度数据</p>
+
+  <!-- 回放控制 -->
+  <div class="card">
+    <h2>🎛️ 回放控制</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>省份 / 直辖市 / 自治区</label>
+        <select id="provinceSelect"></select>
+      </div>
+      <div class="field">
+        <label>起始年</label>
+        <select id="startYear"></select>
+      </div>
+      <div class="field">
+        <label>截止年</label>
+        <select id="endYear"></select>
+      </div>
+    </div>
+    <div class="field" style="margin-top:0.8rem;">
+      <label>展示指标（可多选）</label>
+      <div class="chip-row" id="indicatorChips"></div>
+    </div>
+    <div class="btn-row">
+      <button id="applyBtn">📊 应用并绘制</button>
+      <button id="playBtn" class="ghost">▶ 播放回放</button>
+    </div>
+    <div id="tmErr" class="err"></div>
+  </div>
+
+  <!-- 单省曲线回放 -->
+  <div class="card">
+    <h2>📈 指标时间线 · 回放指针读数</h2>
+    <div class="chart-box"><div id="tmChart"></div></div>
+    <div class="playback-row">
+      <div class="year-badge" id="yearBadge">—</div>
+      <div class="readout" id="readout"></div>
+    </div>
+  </div>
+
+  <!-- 全国快照 -->
+  <div class="card">
+    <h2>🇨🇳 全国单年快照 · 逐帧看版图变化</h2>
+    <p class="muted">拖动年份或点击自动播放，观察各省在同一指标上的位次更替。</p>
+    <div class="snap-ctrl" style="margin-top:0.7rem;">
+      <select id="snapIndicator" style="max-width:220px;"></select>
+      <button id="snapPrev" class="secondary small">◀</button>
+      <input type="range" id="snapYear" min="2000" max="2025" step="1" value="2010" />
+      <button id="snapNext" class="secondary small">▶</button>
+      <span class="snap-year" id="snapYearLabel">2010</span>
+      <button id="snapPlay" class="ghost small">▶ 自动播放</button>
+    </div>
+    <div class="chart-box" style="margin-top:0.8rem;"><div id="snapChart"></div></div>
+    <div id="snapErr" class="err"></div>
+  </div>
+
+  <footer>🕰️ 省域时间机器 · <span id="srcNote">数据来源加载中</span></footer>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay"><div class="loading-spinner"></div></div>
+
+<script src="../js/lib/echarts.min.js" defer></script>
+<script src="../js/config.js?v=3" defer></script>
+<script src="../js/utils.js?v=2" defer></script>
+<script src="../js/lab/lab_common.js?v=1" defer></script>
+<script src="../js/lab/time_machine.js" defer></script>
+</body>
+</html>

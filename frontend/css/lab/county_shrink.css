@@ -1,0 +1,53 @@
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+      background: linear-gradient(145deg, #eef1f4 0%, #e2e7ec 100%);
+      min-height: 100vh; padding: 1.5rem; display: flex; justify-content: center;
+      color: #2f3b44;
+    }
+    .container {
+      max-width: 1280px; width: 100%; background: #fff; border-radius: 1.5rem;
+      box-shadow: 0 20px 50px rgba(38,52,64,0.12); padding: 2.2rem;
+    }
+    .topbar { margin-bottom: 1rem; }
+    .topbar a { color: #5a7184; text-decoration: none; font-size: 0.88rem; font-weight: 600; }
+    .topbar a:hover { text-decoration: underline; }
+    h1 { color: #2c3a44; font-size: 1.7rem; margin-bottom: 0.2rem; }
+    .subtitle { color: #748494; font-size: 0.92rem; margin-bottom: 1.2rem; }
+    .card {
+      background: #f7f9fa; border-radius: 1rem; padding: 1.4rem;
+      margin-bottom: 1.2rem; border: 1px solid #e3e8ec;
+    }
+    .card h2 { color: #2c3a44; font-size: 1.12rem; margin-bottom: 0.9rem; }
+    .muted { color: #8494a4; font-size: 0.82rem; }
+    .caliber {
+      background: #eef3f6; border-left: 4px solid #5a7184; color: #43545f;
+      border-radius: 0 10px 10px 0; padding: 0.75rem 1.1rem; font-size: 0.85rem;
+      line-height: 1.6; margin-bottom: 1.2rem;
+    }
+    .caliber b { color: #2c3a44; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+    .stat { background: #fff; border: 1px solid #e3e8ec; border-radius: 12px; padding: 0.8rem 1rem; text-align: center; }
+    .stat .k { font-size: 0.78rem; color: #8494a4; margin-bottom: 0.2rem; }
+    .stat .v { font-size: 1.35rem; font-weight: 700; color: #2c3a44; }
+    .stat .v.down { color: #d64545; }
+    .stat .v.up { color: #3a9d5d; }
+    .stat .v small { font-size: 0.8rem; font-weight: 500; color: #8494a4; }
+    .tag { display: inline-block; padding: 0.18rem 0.7rem; border-radius: 14px; font-size: 0.78rem; font-weight: 700; }
+    .tag-shrinking { background: #fdecea; color: #d64545; }
+    .tag-plateau { background: #fdf6e3; color: #b8860b; }
+    .tag-growing { background: #e9f7ef; color: #3a9d5d; }
+    .chart-box { background: #fff; border-radius: 10px; padding: 0.6rem; border: 1px solid #e3e8ec; }
+    #natChart { height: 340px; }
+    #rankChart { height: 620px; }
+    #provChart { height: 360px; }
+    .controls { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+    .field label { display: block; font-size: 0.78rem; font-weight: 600; color: #748494; margin-bottom: 0.25rem; }
+    select { padding: 0.5rem 0.6rem; border-radius: 8px; min-width: 180px; border: 1px solid #cdd6dd; background: #fff; font-size: 0.9rem; }
+    select:focus { outline: none; border-color: #5a7184; }
+    .headline { font-size: 0.95rem; color: #43545f; margin-bottom: 0.8rem; }
+    .headline b.down { color: #d64545; font-size: 1.15rem; }
+    .err { display: none; background: #fdecea; border: 1px solid #f5b7b1; color: #943126; font-size: 0.85rem; padding: 0.55rem 0.9rem; border-radius: 8px; margin-top: 0.6rem; }
+    footer { text-align: center; color: #a7b4bf; font-size: 0.8rem; margin-top: 1rem; line-height: 1.6; }
+  

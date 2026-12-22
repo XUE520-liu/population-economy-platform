@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🌦️ 人口经济天气预报 · 信号灯</title>
+  <link rel="stylesheet" href="../css/lab/eco_weather.css">
+</head>
+<body>
+<div class="container">
+  <div class="panel">
+    <div class="topbar"><a href="/">← 返回总控中心</a></div>
+    <h1>🌦️ 人口经济天气预报</h1>
+    <p class="subtitle">把人口与经济趋势做成天气 · 六个指标信号灯 · 全国与 31 省 · 2001 年以来逐年播报</p>
+    <div class="caliber" id="caliberNote">口径加载中…</div>
+
+    <div class="controls">
+      <label>播报年份</label>
+      <span class="year-badge" id="yearBadge">—</span>
+      <button class="play-btn" id="playBtn">▶ 播放</button>
+      <div class="legend">
+        <span><i class="dot" style="background:#f5a623"></i>晴 · 向好</span>
+        <span><i class="dot" style="background:#8a97a8"></i>多云 · 走弱</span>
+        <span><i class="dot" style="background:#3b7dd8"></i>雨 · 恶化</span>
+      </div>
+    </div>
+
+    <div class="now">
+      <div class="now-main" id="nowMain">
+        <span class="city">全国（31省合计）</span>
+        <span class="sky" id="natSky">⛅</span>
+        <span class="sky-name" id="natSkyName">—</span>
+        <span class="desc" id="natDesc">加载中…</span>
+      </div>
+      <div class="lights" id="natLights"></div>
+    </div>
+
+    <div class="strip-wrap">
+      <div class="strip-title">历年全国天气（点击圆点切换年份）</div>
+      <div class="strip" id="yearStrip"></div>
+    </div>
+    <div class="err" id="natErr"></div>
+  </div>
+
+  <div class="panel">
+    <h2 style="font-size:1.12rem;color:#22304a;margin-bottom:0.3rem;">🗺️ 省级天气播报</h2>
+    <div class="rank-headline" id="rankHeadline">加载中…</div>
+    <div style="overflow-x:auto;">
+      <table id="rankTable">
+        <thead>
+          <tr>
+            <th>#</th><th>省级行政区</th>
+            <th title="常住人口">人口</th><th title="地区生产总值">GDP</th>
+            <th title="人均地区生产总值">人均</th><th title="城镇化率">城镇化</th>
+            <th title="人口出生率">出生率</th><th title="人口死亡率">死亡率</th>
+            <th>综合</th>
+          </tr>
+        </thead>
+        <tbody id="rankBody"></tbody>
+      </table>
+    </div>
+    <div class="err" id="rankErr"></div>
+  </div>
+
+  <div class="panel">
+    <div class="prov-head">
+      <h2>📍 省份天气轨迹</h2>
+      <select id="provinceSelect"></select>
+      <span class="big-sky" id="provSky"></span>
+      <span id="provSkyName" style="font-weight:800;color:#22304a;"></span>
+      <span id="provYear" style="font-size:0.8rem;color:#8492ad;"></span>
+    </div>
+    <div class="lights" id="provLights" style="margin-bottom:0.9rem;"></div>
+    <div class="chart-box"><div id="provChart"></div></div>
+    <div class="err" id="provErr"></div>
+    <footer style="margin-top:0.9rem;"><div id="disclaimerNote"></div></footer>
+  </div>
+</div>
+
+<script src="../js/lib/echarts.min.js" defer></script>
+<script src="../js/config.js?v=4" defer></script>
+<script src="../js/utils.js?v=2" defer></script>
+<script src="../js/lab/lab_common.js?v=3" defer></script>
+<script src="../js/lab/eco_weather.js" defer></script>
+</body>
+</html>

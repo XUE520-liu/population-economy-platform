@@ -66,8 +66,8 @@ function initGlobe(data) {
   }
 
   window.myGlobe = Globe()(container)
-    .globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg')
-    .backgroundImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/night-sky.png')
+    .globeImageUrl('img/earth-blue-marble.jpg')
+    .backgroundImageUrl('img/night-sky.jpg')
     .showAtmosphere(true)
     .atmosphereColor('#3a6ea1')
     .atmosphereAltitude(0.25)

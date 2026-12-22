@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🏚️ 消失的县城 · 人口收缩观察站</title>
+  <link rel="stylesheet" href="../css/lab/county_shrink.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar"><a href="/">← 返回总控中心</a></div>
+  <h1>🏚️ 消失的县城</h1>
+  <p class="subtitle">人口收缩观察站 · 谁在越过人口峰值 · 全国合计拐点 · 省级常住人口信号 2000–2024</p>
+  <div class="caliber" id="caliberNote">口径加载中…</div>
+
+  <div class="card">
+    <h2>🇨🇳 全国人口走势（31 省合计）</h2>
+    <div class="stat-grid" id="natStats"></div>
+    <div class="chart-box" id="natChart"></div>
+    <p class="muted" style="margin-top:0.5rem;">红色阴影区间为合计人口同比减少的年份；金色点为历史峰值。</p>
+  </div>
+
+  <div class="card">
+    <h2>📉 省级人口收缩榜</h2>
+    <div class="controls">
+      <div class="field">
+        <label>观察年份</label>
+        <select id="rankYear"></select>
+      </div>
+    </div>
+    <div class="headline" id="rankHeadline">加载中…</div>
+    <div class="chart-box" id="rankChart"></div>
+    <p class="muted" style="margin-top:0.5rem;">条旁数字为当年常住人口同比变化率（%）；颜色：红＝减少，黄＝横盘（±0.05%以内），绿＝增加。条形末端深色段表示当时已连续减少的年数。</p>
+  </div>
+
+  <div class="card">
+    <h2>🔍 省份人口轨迹</h2>
+    <div class="controls">
+      <div class="field">
+        <label>选择省份</label>
+        <select id="provinceSelect"></select>
+      </div>
+      <span id="provTag"></span>
+    </div>
+    <div class="stat-grid" id="provStats"></div>
+    <div class="chart-box" id="provChart"></div>
+  </div>
+
+  <div class="err" id="errBox"></div>
+
+  <footer>
+    <div id="srcNote"></div>
+    <div id="disclaimerNote" style="margin-top:0.3rem;"></div>
+  </footer>
+</div>
+
+<script src="../js/lib/echarts.min.js" defer></script>
+<script src="../js/config.js?v=4" defer></script>
+<script src="../js/utils.js?v=2" defer></script>
+<script src="../js/lab/lab_common.js?v=3" defer></script>
+<script src="../js/lab/county_shrink.js" defer></script>
+</body>
+</html>

@@ -177,6 +177,57 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
 
+class WechatLoginRequest(BaseModel):
+    """微信小程序一键登录请求（code 来自 Taro.login）。"""
+    code: str
+
+    @field_validator("code")
+    @classmethod
+    def validate_code(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("缺少微信登录凭证 code")
+        return v
+
+
+class EmailCodeLoginRequest(BaseModel):
+    """邮箱验证码登录请求。"""
+    email: str
+    captcha: str
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        return _validate_email(v)
+
+    @field_validator("captcha")
+    @classmethod
+    def validate_captcha(cls, v: str) -> str:
+        return _validate_captcha(v)
+
+
+class BindEmailRequest(BaseModel):
+    """微信用户绑定邮箱并设置密码，用于与网页版共用同一账号。"""
+    email: str
+    captcha: str
+    password: str
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        return _validate_email(v)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        return _validate_password(v)
+
+    @field_validator("captcha")
+    @classmethod
+    def validate_captcha(cls, v: str) -> str:
+        return _validate_captcha(v)
+
+
 class UpdateUsernameRequest(BaseModel):
     """Update nickname request (logged-in user changes their display name)."""
     username: str

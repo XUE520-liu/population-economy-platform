@@ -36,6 +36,8 @@ STATUS_ACTIVE = 1         # 正常
 
 CAPTCHA_SCENE_REGISTER = "register"
 CAPTCHA_SCENE_RESET_PWD = "reset_pwd"
+CAPTCHA_SCENE_BIND_EMAIL = "bind_email"
+CAPTCHA_SCENE_LOGIN_CODE = "login_code"
 
 
 class User(Base):
@@ -58,6 +60,10 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(
         String(255), nullable=False,
         comment="bcrypt hashed password",
+    )
+    wechat_openid: Mapped[str] = mapped_column(
+        String(64), nullable=True, unique=True, index=True,
+        comment="微信小程序 openid（微信一键登录用户）",
     )
     role: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, default=ROLE_USER,

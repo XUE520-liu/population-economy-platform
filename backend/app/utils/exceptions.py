@@ -64,6 +64,10 @@ class ErrorCode:
     UID_NOT_FOUND = (404, "用户不存在")
     ALREADY_ADMIN = (400, "您已经是管理员")
     PARAM_ERROR = (400, "参数错误")
+    WECHAT_LOGIN_FAILED = (502, "微信登录失败，请稍后重试")
+    WECHAT_CODE_INVALID = (400, "微信登录凭证已失效，请重试；若在电脑预览/浏览器环境测试，请改用邮箱登录")
+    WECHAT_NOT_CONFIGURED = (500, "微信登录未配置，请联系管理员")
+    EMAIL_ALREADY_BOUND = (400, "当前账号已绑定邮箱")
 
 
 def raise_error(error_tuple: tuple, data: Optional[dict] = None):

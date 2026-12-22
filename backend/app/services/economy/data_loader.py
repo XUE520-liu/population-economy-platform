@@ -1,6 +1,6 @@
 import pandas as pd
 import pycountry
-from .config import ECONOMY_FILE
+from app.services.datasets import load_economy_raw
 
 _economy_df = None
 _country_cache = None
@@ -16,9 +16,7 @@ def load_economy_data():
     global _economy_df
     if _economy_df is not None:
         return _economy_df
-    df = pd.read_csv(ECONOMY_FILE)
-    df.columns = df.columns.str.strip()
-    df.rename(columns={'economy': 'iso_code'}, inplace=True)
+    df = load_economy_raw().copy()
     df['country_name'] = df['iso_code'].apply(get_country_name)
     df = df.sort_values(['country_name', 'year'])
     _economy_df = df

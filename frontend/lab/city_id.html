@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🪪 省份身份证 · 一省一档数据画像</title>
+  <link rel="stylesheet" href="../css/lab/city_id.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar"><a href="/">← 返回总控中心</a></div>
+  <h1>🪪 省份身份证</h1>
+  <p class="subtitle">一省一档 · 六维能力雷达 + 全国位次 + 25 年成长史 · 各指标按其最新发布年份取值</p>
+
+  <div class="card">
+    <h2>🎛️ 选择省份</h2>
+    <select id="provinceSelect"></select>
+    <div id="cidErr" class="err"></div>
+  </div>
+
+  <div class="card result-card" id="resultCard">
+    <div class="id-head">
+      <span class="id-name" id="idName">—</span>
+      <span class="id-code" id="idCode"></span>
+      <span class="id-year" id="idYear"></span>
+    </div>
+    <p class="muted" style="margin-bottom:0.9rem;">雷达分数为该省数值在全国 0-1 区间内的相对位置（死亡率反向计分，越低越强）。</p>
+    <div class="id-grid">
+      <div class="chart-box"><div id="cidRadar"></div></div>
+      <div class="stat-grid" id="statGrid"></div>
+    </div>
+  </div>
+
+  <div class="card result-card" id="historyCard">
+    <h2>📜 成长史 · 人口与经济双轴回看</h2>
+    <div class="chart-box"><div id="cidHistory"></div></div>
+  </div>
+
+  <footer>🪪 省份身份证 · <span id="srcNote">国家统计局分省年度数据</span> · 各指标发布滞后不同，取值年份以卡片标注为准</footer>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay"><div class="loading-spinner"></div></div>
+
+<script src="../js/lib/echarts.min.js" defer></script>
+<script src="../js/config.js?v=3" defer></script>
+<script src="../js/utils.js?v=2" defer></script>
+<script src="../js/lab/lab_common.js?v=1" defer></script>
+<script src="../js/lab/city_id.js" defer></script>
+</body>
+</html>

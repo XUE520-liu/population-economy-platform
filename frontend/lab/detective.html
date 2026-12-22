@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🔍 数据侦探 · 证据问答</title>
+  <link rel="stylesheet" href="../css/lab/detective.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar"><a href="/">← 返回总控中心</a></div>
+  <h1>🔍 数据侦探</h1>
+  <p class="subtitle">证据优先的问答 · 每条回答都附上数据依据 · 只谈人口与经济，不猜测数据库之外的数字</p>
+
+  <div class="scope">
+    <span id="scopeNote">正在加载侦探档案…</span>
+    <span class="badges" id="modeBadges"></span>
+  </div>
+
+  <div class="chat-card">
+    <div id="chatLog"></div>
+    <div class="offline" id="offlineNote"></div>
+    <div class="err" id="errBox"></div>
+    <div class="ask-bar">
+      <textarea id="question" rows="1" maxlength="200"
+        placeholder="向数据侦探提问，例如：2025年哪个省人口收缩最严重？"></textarea>
+      <button id="sendBtn">发送</button>
+    </div>
+  </div>
+
+  <footer><div id="disclaimerNote"></div></footer>
+</div>
+
+<script src="../js/config.js?v=4" defer></script>
+<script src="../js/utils.js?v=2" defer></script>
+<script src="../js/lab/lab_common.js?v=3" defer></script>
+<script src="../js/lab/detective.js" defer></script>
+</body>
+</html>

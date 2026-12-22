@@ -4,81 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>五常国家人口密度 - 高德地图版</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
-        .country-buttons {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            z-index: 1000;
-            background: rgba(0,0,0,0.75);
-            backdrop-filter: blur(8px);
-            padding: 12px 20px;
-            border-radius: 12px;
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-        }
-        button {
-            background: #2c3e50;
-            border: none;
-            color: white;
-            padding: 8px 18px;
-            border-radius: 40px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 500;
-            transition: all 0.2s ease;
-        }
-        button:hover { background: #e74c3c; transform: scale(1.02); }
-        .legend {
-            position: absolute;
-            bottom: 20px;
-            left: 20px;
-            background: rgba(0,0,0,0.7);
-            backdrop-filter: blur(4px);
-            padding: 10px 16px;
-            border-radius: 12px;
-            color: white;
-            font-family: monospace;
-            font-size: 12px;
-            z-index: 1000;
-            border-left: 3px solid #f39c12;
-        }
-        .legend-color-bar {
-            width: 220px;
-            height: 18px;
-            background: linear-gradient(to right, #440154, #3b528b, #21908c, #5dc962, #fde725);
-            margin: 8px 0;
-            border-radius: 4px;
-        }
-        .legend-labels {
-            display: flex;
-            justify-content: space-between;
-            width: 220px;
-        }
-        .status {
-            position: absolute;
-            bottom: 20px;
-            right: 20px;
-            color: #aaa;
-            font-size: 12px;
-            z-index: 1000;
-            background: rgba(0,0,0,0.5);
-            padding: 4px 10px;
-            border-radius: 4px;
-        }
-        @media (max-width: 640px) {
-            .country-buttons { top: 10px; right: 10px; padding: 8px 12px; gap: 6px; }
-            button { padding: 5px 12px; font-size: 12px; }
-            .legend { bottom: 10px; left: 10px; padding: 6px 12px; }
-            .legend-color-bar { width: 160px; }
-            .legend-labels { width: 160px; font-size: 10px; }
-        }
-    </style>
+    <link rel="stylesheet" href="css/population_density_map.css">
 </head>
 <body>
     <div id="map"></div>
@@ -101,102 +27,10 @@
 
     <!-- Leaflet (vendored) + config.js — no Gaode JS API key needed -->
     <link rel="stylesheet" href="css/leaflet.css">
-    <script src="js/lib/leaflet.js"></script>
-    <script src="js/config.js"></script>
+    <script src="js/lib/leaflet.js" defer></script>
+    <script src="js/config.js" defer></script>
 
-    <script>
-        // ---------- 全局变量 ----------
-        let map = null;
-        let currentLayer = null;
-
-        // 国家视图配置（中心经纬度 + 缩放）— Leaflet uses [lat, lon]
-        const views = {
-            china:   { center: [39.90923, 116.397428], zoom: 5 },
-            usa:     { center: [37.09024, -95.712891], zoom: 4 },
-            russia:  { center: [61.52401, 105.318756], zoom: 3 },
-            uk:      { center: [55.378051, -3.435973], zoom: 6 },
-            france:  { center: [46.227638, 2.213749], zoom: 6 }
-        };
-
-        // ---------- 核心函数 ----------
-        function initMap() {
-            if (typeof L === 'undefined') {
-                document.getElementById('status').innerHTML = 'Leaflet 未加载';
-                return;
-            }
-            document.getElementById('status').innerHTML = '地图加载中...';
-
-            const defaultView = views.china;
-            map = L.map('map', {
-                center: defaultView.center,
-                zoom: defaultView.zoom,
-                zoomControl: true,
-                attributionControl: false,
-                minZoom: 2,
-                maxZoom: 7
-            });
-
-            // Gaode tile layer (keyless public endpoint)
-            L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}', {
-                subdomains: ['1', '2', '3', '4'],
-                maxZoom: 7
-            }).addTo(map);
-
-            document.getElementById('status').innerHTML = '地图已就绪';
-            addPopulationLayer('china');
-        }
-
-        // 添加人口密度图层
-        function addPopulationLayer(country) {
-            if (!map) {
-                console.warn('地图未就绪，稍后重试');
-                return;
-            }
-
-            if (currentLayer) {
-                map.removeLayer(currentLayer);
-                currentLayer = null;
-            }
-
-            const urlTemplate = getTileUrl('{z}', '{x}', '{y}', country);
-
-            currentLayer = L.tileLayer(urlTemplate, {
-                opacity: 0.8,
-                maxZoom: 7
-            });
-            currentLayer.addTo(map);
-
-            document.getElementById('status').innerHTML = '当前显示: ' + country;
-        }
-
-        // 切换国家
-        window.switchCountry = function(country) {
-            if (!map) {
-                alert('地图尚未加载完成，请稍后');
-                return;
-            }
-            const view = views[country];
-            if (!view) {
-                console.warn('未知国家:', country);
-                return;
-            }
-
-            document.getElementById('status').innerHTML = '切换到 ' + country + '...';
-            map.setView(view.center, view.zoom);
-            setTimeout(function() {
-                addPopulationLayer(country);
-            }, 200);
-        };
-
-        // 页面加载完成后初始化
-        window.onload = function() {
-            initMap();
-        };
-
-        if (document.readyState === 'complete') {
-            initMap();
-        }
-    </script>
+    <script src="js/population_density_map.js" defer></script>
 <script src="js/ai_widget.js" defer></script>
 </body>
 </html>

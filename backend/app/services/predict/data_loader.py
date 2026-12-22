@@ -1,6 +1,7 @@
 import pandas as pd
 import pycountry
-from .config import POPULATION_FILE, ECONOMY_FILE, POPULATION_SCALE
+from .config import ECONOMY_FILE, POPULATION_SCALE
+from app.services.datasets import load_population_raw
 
 def _get_iso3(name):
     try:
@@ -10,7 +11,7 @@ def _get_iso3(name):
 
 def load_population_data():
     """加载 WPP 2024 人口数据"""
-    df = pd.read_csv(POPULATION_FILE, low_memory=False)
+    df = load_population_raw().copy()
     df = df.rename(columns={
         'Location': 'country_name',
         'Time': 'year',

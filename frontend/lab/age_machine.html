@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>👶👴 人口年龄结构时间机器 · 三段人口与抚养比变迁</title>
+  <link rel="stylesheet" href="../css/lab/age_machine.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar"><a href="/">← 返回总控中心</a></div>
+  <h1>👶🧒👴 人口年龄结构时间机器</h1>
+  <p class="subtitle">拖动年份，看一个省如何从年轻型社会走过老龄化、老龄社会，走向超老龄 · 三段人口占比 · 三条抚养比 · 31 省横向对比</p>
+  <div class="caliber" id="caliberNote">口径加载中…</div>
+
+  <div class="card">
+    <h2>🎛️ 时间控制台</h2>
+    <div class="controls">
+      <div class="field">
+        <label>省份 / 直辖市 / 自治区</label>
+        <select id="provinceSelect"></select>
+      </div>
+      <div class="field" style="flex:1;min-width:260px;">
+        <label>年份</label>
+        <div style="display:flex;align-items:center;gap:0.8rem;">
+          <input type="range" id="yearSlider" min="2002" max="2024" value="2024" />
+          <span class="year-badge" id="yearBadge">2024</span>
+        </div>
+      </div>
+      <button id="playBtn" class="ghost">▶ 播放</button>
+    </div>
+    <div style="margin-top:1rem; display:flex; align-items:center; gap:0.9rem; flex-wrap:wrap;">
+      <span class="muted">当前所处阶段：</span>
+      <span class="stage-badge stage-aging" id="stageBadge">—</span>
+      <span class="census-tag" id="censusTag" style="display:none;">人口普查</span>
+    </div>
+    <div class="stat-grid" style="margin-top:1rem;">
+      <div class="stat share-0"><div class="k">0-14 岁占比</div><div class="v" id="v014">-<small>%</small></div></div>
+      <div class="stat share-1"><div class="k">15-64 岁占比</div><div class="v" id="v1564">-<small>%</small></div></div>
+      <div class="stat share-2"><div class="k">65 岁及以上占比</div><div class="v" id="v65">-<small>%</small></div></div>
+      <div class="stat"><div class="k">少年儿童抚养比</div><div class="v" id="vDepYouth">-<small>%</small></div></div>
+      <div class="stat"><div class="k">老年人口抚养比</div><div class="v" id="vDepOld">-<small>%</small></div></div>
+      <div class="stat"><div class="k">总抚养比</div><div class="v" id="vDepTotal">-<small>%</small></div></div>
+    </div>
+    <div class="err" id="errBox"></div>
+  </div>
+
+  <div class="card">
+    <h2>📊 三段人口占比变迁（阴影为老龄化阶段）</h2>
+    <div class="chart-box" id="stackChart"></div>
+  </div>
+
+  <div class="card">
+    <h2>🧓 抚养比变迁（每百名劳动年龄人口负担人数）</h2>
+    <div class="chart-box" id="ratioChart"></div>
+  </div>
+
+  <div class="card">
+    <h2>🏁 老龄化里程碑</h2>
+    <div class="mile-grid">
+      <div class="mile"><div class="t">进入老龄化社会（65+ ≥ 7%）</div><div class="y none" id="m7">尚未进入</div></div>
+      <div class="mile"><div class="t">进入老龄社会（65+ ≥ 14%）</div><div class="y none" id="m14">尚未进入</div></div>
+      <div class="mile"><div class="t">进入超老龄社会（65+ ≥ 20%）</div><div class="y none" id="m20">尚未进入</div></div>
+    </div>
+    <p class="muted" style="margin-top:0.6rem;">里程碑基于 2002 年以来的抽样调查与人口普查合并序列；若观测起点年已处于某一阶段，该阶段年份以 2002 年计（实际进入时间更早）。</p>
+  </div>
+
+  <div class="card">
+    <h2>🗺️ 全国老龄化排行（<span id="snapYearLabel">2024</span> 年，按 65 岁及以上占比）
+      <span class="census-tag" id="snapCensusTag" style="display:none;">普查口径</span>
+    </h2>
+    <div class="chart-box snap-wrap">
+      <div id="snapChart"></div>
+      <div class="gap-mask" id="snapGap">
+        <div class="gap-inner">
+          <span class="gap-ico">📋</span>
+          <div id="snapGapText"></div>
+        </div>
+      </div>
+    </div>
+    <p class="muted" id="snapCensusNote" style="margin-top:0.5rem; display:none; color:#9a7410;"></p>
+    <p class="muted" style="margin-top:0.5rem;">条形颜色：绿＝年轻型（&lt;7%），黄＝老龄化社会（7-14%），橙＝老龄社会（14-20%），红＝超老龄社会（≥20%）。</p>
+  </div>
+
+  <footer>
+    <div id="srcNote"></div>
+    <div id="disclaimerNote" style="margin-top:0.3rem;"></div>
+  </footer>
+</div>
+
+<script src="../js/lib/echarts.min.js" defer></script>
+<script src="../js/config.js?v=4" defer></script>
+<script src="../js/utils.js?v=2" defer></script>
+<script src="../js/lab/lab_common.js?v=3" defer></script>
+<script src="../js/lab/age_machine.js" defer></script>
+</body>
+</html>

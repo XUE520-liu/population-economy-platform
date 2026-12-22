@@ -167,31 +167,323 @@ function getColumnLabel(colName) {
 // --------------------------------------------------------------------------- //
 const AUTH_KEY = 'auth_token';
 const USER_KEY = 'auth_user';
+const REFRESH_KEY = 'auth_refresh_token';
 
 function getAuth() {
   try {
     const token = localStorage.getItem(AUTH_KEY);
     const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
     if (!token || !user) return null;
-    if (user.expires_at && Date.now() > user.expires_at) {
-      logoutLocal();
-      return null;
-    }
+    // access token 过期不视为未登录：统一请求层会用 refresh token 自动续期
     return { token, user };
   } catch { return null; }
 }
 
 function setAuth(tokenData, userData) {
   localStorage.setItem(AUTH_KEY, tokenData.access_token);
+  if (tokenData.refresh_token) {
+    localStorage.setItem(REFRESH_KEY, tokenData.refresh_token);
+  }
   localStorage.setItem(USER_KEY, JSON.stringify({
     ...userData,
-    expires_at: Date.now() + (tokenData.expires_in * 1000)
+    expires_at: Date.now() + ((tokenData.expires_in || 0) * 1000)
   }));
   if (typeof updateAuthUI === 'function') updateAuthUI();
 }
 
 function logoutLocal() {
   localStorage.removeItem(AUTH_KEY);
+  localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(USER_KEY);
   if (typeof updateAuthUI === 'function') updateAuthUI();
 }
+
+// --------------------------------------------------------------------------- //
+// 会话级缓存：多个页面共用的静态列表（如 /api/locations）避免重复请求
+// --------------------------------------------------------------------------- //
+const SESSION_CACHE_PREFIX = 'cache:';
+
+function cacheGet(key) {
+  try {
+    const raw = sessionStorage.getItem(SESSION_CACHE_PREFIX + key);
+    if (!raw) return null;
+    const entry = JSON.parse(raw);
+    if (!entry || !entry.exp || Date.now() > entry.exp) {
+      sessionStorage.removeItem(SESSION_CACHE_PREFIX + key);
+      return null;
+    }
+    return entry.value;
+  } catch {
+    return null;
+  }
+}
+
+function cacheSet(key, value, ttlMs) {
+  try {
+    sessionStorage.setItem(SESSION_CACHE_PREFIX + key, JSON.stringify({
+      exp: Date.now() + ttlMs,
+      value
+    }));
+  } catch {
+    // 隐私模式 / 存储已满：静默降级为不缓存
+  }
+}
+
+const LOCATIONS_CACHE_KEY = 'locations';
+const LOCATIONS_CACHE_TTL = 30 * 60 * 1000;
+
+function getCachedLocations() {
+  const list = cacheGet(LOCATIONS_CACHE_KEY);
+  return Array.isArray(list) && list.length ? list : null;
+}
+
+function setCachedLocations(list) {
+  if (Array.isArray(list) && list.length) {
+    cacheSet(LOCATIONS_CACHE_KEY, list, LOCATIONS_CACHE_TTL);
+  }
+}
+
+// --------------------------------------------------------------------------- //
+// 按需加载大体积图表库（plotly ≈ 11MB 源文件）：首次调用注入脚本，后续复用同一 Promise
+let _plotlyLoading = null;
+
+function loadPlotly() {
+  if (window.Plotly) return Promise.resolve(window.Plotly);
+  if (_plotlyLoading) return _plotlyLoading;
+  _plotlyLoading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'js/lib/plotly.js';
+    script.async = true;
+    script.onload = () => resolve(window.Plotly);
+    script.onerror = () => {
+      _plotlyLoading = null;
+      reject(new Error('图表库加载失败'));
+    };
+    document.head.appendChild(script);
+  });
+  return _plotlyLoading;
+}
+
+// --------------------------------------------------------------------------- //
+// HTML 转义 / 白名单净化
+// --------------------------------------------------------------------------- //
+function escapeHtml(value) {
+  if (value == null) return '';
+  return String(value).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+const SANITIZE_ALLOWED_TAGS = new Set([
+  'A', 'P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'DEL', 'CODE', 'PRE',
+  'BLOCKQUOTE', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+  'HR', 'IMG', 'SPAN', 'DIV', 'SUB', 'SUP'
+]);
+const SANITIZE_DROP_TAGS = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'TEXTAREA', 'BUTTON', 'LINK', 'META', 'BASE']);
+const SANITIZE_ALLOWED_ATTRS = { A: ['href', 'title'], IMG: ['src', 'alt', 'title'] };
+const SAFE_HREF = /^(https?:\/\/|\/|#|mailto:)/i;
+const SAFE_SRC = /^(https?:\/\/|\/|data:image\/)/i;
+
+/**
+ * 白名单式 HTML 净化：用于社区帖子 / 评论正文（允许简单排版，禁止脚本与事件属性）。
+ */
+function sanitizeHtml(html) {
+  if (html == null) return '';
+  const template = document.createElement('template');
+  template.innerHTML = String(html);
+
+  const walk = (parent) => {
+    Array.prototype.slice.call(parent.childNodes).forEach(function (node) {
+      if (node.nodeType === Node.COMMENT_NODE) {
+        node.remove();
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+      walk(node);
+
+      const tag = node.tagName;
+      if (SANITIZE_DROP_TAGS.has(tag)) {
+        node.remove();
+        return;
+      }
+      if (!SANITIZE_ALLOWED_TAGS.has(tag)) {
+        // 未在白名单内的标签：保留文字、丢弃标签
+        const text = document.createTextNode(node.textContent || '');
+        node.replaceWith(text);
+        return;
+      }
+
+      const allowedAttrs = SANITIZE_ALLOWED_ATTRS[tag] || [];
+      Array.prototype.slice.call(node.attributes).forEach(function (attr) {
+        if (allowedAttrs.indexOf(attr.name.toLowerCase()) === -1) {
+          node.removeAttribute(attr.name);
+        }
+      });
+      if (tag === 'A') {
+        const href = node.getAttribute('href') || '';
+        if (!SAFE_HREF.test(href)) node.removeAttribute('href');
+        node.setAttribute('rel', 'noopener noreferrer');
+      }
+      if (tag === 'IMG') {
+        const src = node.getAttribute('src') || '';
+        if (!SAFE_SRC.test(src)) node.removeAttribute('src');
+      }
+    });
+  };
+
+  walk(template.content);
+  return template.innerHTML;
+}
+
+// --------------------------------------------------------------------------- //
+// 统一请求层：JSON 编解码 + 超时 + 401 单飞续期后重试一次
+// --------------------------------------------------------------------------- //
+let apiRefreshPromise = null;
+
+function apiUrl(path) {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = (typeof API !== 'undefined' && API.BASE) ? API.BASE : '';
+  return base + path;
+}
+
+function buildApiError(result, status) {
+  let msg = result.msg || `请求失败 (${status})`;
+  if (status === 422 && result.detail) {
+    const detail = Array.isArray(result.detail) ? result.detail : [result.detail];
+    msg = detail
+      .map(d => (d && d.msg) ? d.msg.replace(/^Value error,\s*/, '') : JSON.stringify(d))
+      .join('; ');
+  }
+  const error = new Error(msg);
+  error.code = result.code || status;
+  error.status = status;
+  error.data = result.data;
+  return error;
+}
+
+/**
+ * 用 refresh token 换新的 access token；并发调用只会发起一次请求。
+ */
+function refreshAccessToken() {
+  if (apiRefreshPromise) return apiRefreshPromise;
+  const refreshToken = localStorage.getItem(REFRESH_KEY);
+  if (!refreshToken) return Promise.resolve(null);
+
+  apiRefreshPromise = (async function () {
+    try {
+      const res = await fetch(apiUrl(API.AUTH.REFRESH_TOKEN), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken })
+      });
+      const result = await res.json().catch(() => ({}));
+      const data = result.data !== undefined ? result.data : result;
+      if (!res.ok || !data || !data.access_token) return null;
+
+      localStorage.setItem(AUTH_KEY, data.access_token);
+      try {
+        const stored = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+        if (stored) {
+          stored.expires_at = Date.now() + ((data.expires_in || 0) * 1000);
+          localStorage.setItem(USER_KEY, JSON.stringify(stored));
+        }
+      } catch { /* 忽略本地缓存解析失败 */ }
+      return data.access_token;
+    } catch {
+      return null;
+    } finally {
+      apiRefreshPromise = null;
+    }
+  })();
+
+  return apiRefreshPromise;
+}
+
+/**
+ * 统一请求入口。
+ * @param {string} path 接口路径（如 API.AUTH.ME）
+ * @param {object} [options]
+ *   method  请求方法，默认 GET
+ *   body    请求体对象（自动 JSON.stringify）
+ *   headers 额外请求头
+ *   auth    是否附带 token 并在 401 时续期，默认 true
+ *   timeout 超时毫秒，默认 20s
+ */
+async function apiRequest(path, options) {
+  const opts = options || {};
+  const method = opts.method || 'GET';
+  const body = opts.body;
+  const extraHeaders = opts.headers || {};
+  const useAuth = opts.auth !== false;
+  const timeout = opts.timeout || 20000;
+
+  const send = async (token) => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+    try {
+      return await fetch(apiUrl(path), {
+        method,
+        headers: {
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
+          ...extraHeaders
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller ? controller.signal : undefined
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  let token = useAuth ? localStorage.getItem(AUTH_KEY) : null;
+  let res;
+  try {
+    res = await send(token);
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw Object.assign(new Error('请求超时，请稍后重试'), { code: 408 });
+    }
+    throw new Error('网络连接异常，请检查网络后重试');
+  }
+
+  if (res.status === 401 && useAuth) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      try {
+        res = await send(newToken);
+      } catch {
+        throw new Error('网络连接异常，请检查网络后重试');
+      }
+    }
+  }
+
+  const text = await res.text();
+  let result = {};
+  if (text) {
+    try {
+      result = JSON.parse(text);
+    } catch {
+      result = { msg: `服务返回异常 (${res.status})` };
+    }
+  }
+
+  if (!res.ok || (result.code && result.code >= 400)) {
+    if (res.status === 401) logoutLocal();
+    throw buildApiError(result, res.status);
+  }
+  return result.data !== undefined ? result.data : result;
+}
+
+// --------------------------------------------------------------------------- //
+// PC 端数据资讯收藏（与小程序共用 item_type=news）
+// --------------------------------------------------------------------------- //
+const NEWS_FAVORITE_ITEMS = {
+  'news-population-80b': { title: '全球人口正式突破 80 亿', href: 'index.html' },
+  'news-india-largest': { title: '印度成为世界第一人口大国', href: 'global_comparison.html' },
+  'news-china-negative': { title: '中国人口进入负增长阶段', href: 'prediction.html' },
+  'news-urbanization-55': { title: '全球城市化率跨越 55%', href: 'population_density_map.html' },
+  'news-user-prediction': { title: '自定义人口预测实验上线', href: 'user_prediction.html' },
+  'news-community-ai': { title: '社区论坛与 AI 助手开放', href: 'community.html' }
+};

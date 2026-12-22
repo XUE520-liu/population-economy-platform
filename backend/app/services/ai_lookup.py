@@ -14,7 +14,8 @@ from functools import lru_cache
 
 import pandas as pd
 
-from app.config import POPULATION_FILE, ECONOMY_FILE, POPULATION_SCALE
+from app.config import POPULATION_SCALE
+from app.services.datasets import load_economy_raw, load_population_raw
 
 # --------------------------------------------------------------------------- #
 # 数据加载（进程内缓存，仅保留国家级数据）
@@ -25,24 +26,21 @@ _POP_COLS = ['Location', 'Time', 'ISO3_code', 'TPopulation1July', 'PopDensity',
 
 @lru_cache(maxsize=1)
 def _pop_df() -> pd.DataFrame:
-    df = pd.read_csv(POPULATION_FILE, low_memory=False)
-    df = df[df['LocTypeName'] == 'Country/Area']
-    if df.empty:  # 兜底：LocTypeName 取值变化时不过滤
-        df = pd.read_csv(POPULATION_FILE, low_memory=False)
-    df = df[_POP_COLS].copy()
+    df = load_population_raw()
+    filtered = df[df['LocTypeName'] == 'Country/Area']
+    if filtered.empty:  # 兜底：LocTypeName 取值变化时不过滤
+        filtered = df
+    filtered = filtered[_POP_COLS].copy()
     # 源 CSV 人口/净迁移单位为千人，统一乘 POPULATION_SCALE 转为"人"，
     # 与 services/predict/data_loader.py 的口径保持一致
     for col in ('TPopulation1July', 'NetMigrations'):
-        df[col] = df[col] * POPULATION_SCALE
-    return df
+        filtered[col] = filtered[col] * POPULATION_SCALE
+    return filtered
 
 
 @lru_cache(maxsize=1)
 def _econ_df() -> pd.DataFrame:
-    df = pd.read_csv(ECONOMY_FILE)
-    df.columns = df.columns.str.strip()
-    df = df.rename(columns={'economy': 'iso_code'})
-    return df
+    return load_economy_raw().copy()
 
 
 @lru_cache(maxsize=1)

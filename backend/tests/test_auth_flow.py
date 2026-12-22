@@ -44,9 +44,9 @@ import app.routers.auth as auth_router_mod
 _real_send_email = security_mod.send_email_captcha
 
 
-def _mock_send_email(email: str, captcha_code: str, purpose: str = "register") -> bool:
+def _mock_send_email(email: str, captcha_code: str, scene: str = "register") -> bool:
     """Mock 邮件发送：不真正发邮件，仅打印验证码供测试读取。"""
-    logger.info("📧 [MOCK EMAIL] -> %s | purpose=%s | 验证码=%s", email, purpose, captcha_code)
+    logger.info("📧 [MOCK EMAIL] -> %s | scene=%s | 验证码=%s", email, scene, captcha_code)
     return True
 
 
@@ -58,7 +58,7 @@ auth_router_mod.send_email_captcha = _mock_send_email
 # --------------------------------------------------------------------------- #
 # 工具函数
 # --------------------------------------------------------------------------- #
-def get_captcha_from_db(email: str, purpose: str) -> str:
+def get_captcha_from_db(email: str, scene: str) -> str:
     """直接从数据库读取最新一条未使用的验证码。"""
     db: Session = SessionLocal()
     try:
@@ -66,15 +66,14 @@ def get_captcha_from_db(email: str, purpose: str) -> str:
             db.query(EmailCaptcha)
             .filter(
                 EmailCaptcha.email == email,
-                EmailCaptcha.purpose == purpose,
-                EmailCaptcha.is_used == False,
+                EmailCaptcha.scene == scene,
             )
             .order_by(EmailCaptcha.created_at.desc())
             .first()
         )
         if record is None:
-            raise RuntimeError(f"数据库中找不到 {email} 的 {purpose} 验证码")
-        return record.captcha_code
+            raise RuntimeError(f"数据库中找不到 {email} 的 {scene} 验证码")
+        return record.code
     finally:
         db.close()
 
@@ -93,8 +92,7 @@ def seed_admin_secret_key(db: Session, key: str):
     """预置一条管理员升级密钥。"""
     record = AdminSecretKey(
         secret_key=key,
-        is_used=False,
-        created_by=None,
+        enable=1,
     )
     db.add(record)
     db.commit()
@@ -153,7 +151,7 @@ def test_full_auth_flow():
     # 1. 发送注册验证码
     # ---------------------------------------------------------------- #
     print("\n--- 步骤 1: 发送注册验证码 ---")
-    resp = client.post("/api/auth/captcha/register", json={"email": test_email})
+    resp = client.post("/api/v1/auth/register/captcha", json={"email": test_email})
     body = print_response("发送注册验证码", resp)
     assert resp.status_code == 200, "发送注册验证码失败"
     assert body["code"] == 200
@@ -171,9 +169,9 @@ def test_full_auth_flow():
         "email": test_email,
         "username": test_username,
         "password": test_password,
-        "captcha_code": captcha_code,
+        "captcha": captcha_code,
     }
-    resp = client.post("/api/auth/register", json=register_payload)
+    resp = client.post("/api/v1/auth/register", json=register_payload)
     body = print_response("用户注册", resp)
     assert resp.status_code == 200, "注册失败"
     assert body["code"] == 200
@@ -182,7 +180,7 @@ def test_full_auth_flow():
 
     # 验证：重复注册同一邮箱应失败
     reset_rate_limit("all")
-    resp = client.post("/api/auth/captcha/register", json={"email": test_email})
+    resp = client.post("/api/v1/auth/register/captcha", json={"email": test_email})
     body = print_response("重复邮箱注册应被拒", resp)
     assert resp.status_code == 409, "重复邮箱应被拒绝"
     print("✅ 重复邮箱注册被正确拦截")
@@ -193,20 +191,20 @@ def test_full_auth_flow():
     print("\n--- 步骤 3: 邮箱密码登录 ---")
     reset_rate_limit("all")
     login_payload = {"email": test_email, "password": test_password}
-    resp = client.post("/api/auth/login", json=login_payload)
+    resp = client.post("/api/v1/auth/login", json=login_payload)
     body = print_response("登录", resp)
     assert resp.status_code == 200, "登录失败"
     assert body["code"] == 200
     access_token = body["data"]["token"]["access_token"]
     user_info = body["data"]["user"]
     assert user_info["email"] == test_email
-    assert user_info["role"] == "user"
+    assert user_info["role"] == 0
     print(f"✅ 登录成功，获得 access_token: {access_token[:30]}...")
 
     # 验证：错误密码登录应失败
     reset_rate_limit("all")
     wrong_payload = {"email": test_email, "password": "WrongPassword999"}
-    resp = client.post("/api/auth/login", json=wrong_payload)
+    resp = client.post("/api/v1/auth/login", json=wrong_payload)
     body = print_response("错误密码登录应失败", resp)
     assert resp.status_code == 401, "错误密码应被拒绝"
     print("✅ 错误密码登录被正确拦截")
@@ -215,7 +213,7 @@ def test_full_auth_flow():
     # 4. 未登录访问受保护接口应被拒
     # ---------------------------------------------------------------- #
     print("\n--- 步骤 4: 未登录访问受保护接口 ---")
-    resp = client.post("/api/auth/logout")
+    resp = client.post("/api/v1/auth/logout")
     body = print_response("未登录访问登出接口", resp)
     assert resp.status_code == 401, "未登录应被拒绝"
     print("✅ 未登录访问被正确拦截")
@@ -225,7 +223,7 @@ def test_full_auth_flow():
     # ---------------------------------------------------------------- #
     print("\n--- 步骤 5: 已登录访问登出接口 ---")
     headers = {"Authorization": f"Bearer {access_token}"}
-    resp = client.post("/api/auth/logout", headers=headers)
+    resp = client.post("/api/v1/auth/logout", headers=headers)
     body = print_response("登出", resp)
     assert resp.status_code == 200, "登出失败"
     assert body["code"] == 200
@@ -233,7 +231,7 @@ def test_full_auth_flow():
 
     # 验证：登出后旧 token 应失效
     print("\n--- 步骤 5.1: 验证登出后旧 token 失效 ---")
-    resp = client.post("/api/auth/logout", headers=headers)
+    resp = client.post("/api/v1/auth/logout", headers=headers)
     body = print_response("登出后再用旧 token", resp)
     assert resp.status_code == 401, "旧 token 应已失效"
     print("✅ 登出后旧 token 已正确失效")
@@ -243,10 +241,11 @@ def test_full_auth_flow():
     # ---------------------------------------------------------------- #
     print("\n--- 步骤 6: 重新登录 ---")
     reset_rate_limit("all")
-    resp = client.post("/api/auth/login", json=login_payload)
+    resp = client.post("/api/v1/auth/login", json=login_payload)
     body = print_response("重新登录", resp)
     assert resp.status_code == 200, "重新登录失败"
     access_token = body["data"]["token"]["access_token"]
+    refresh_token = body["data"]["token"]["refresh_token"]
     headers = {"Authorization": f"Bearer {access_token}"}
     print(f"✅ 重新登录成功，新 token: {access_token[:30]}...")
 
@@ -254,8 +253,8 @@ def test_full_auth_flow():
     # 7. Token 刷新
     # ---------------------------------------------------------------- #
     print("\n--- 步骤 7: Token 刷新 ---")
-    refresh_payload = {"refresh_token": access_token}
-    resp = client.post("/api/auth/refresh-token", json=refresh_payload)
+    refresh_payload = {"refresh_token": refresh_token}
+    resp = client.post("/api/v1/auth/token/refresh", json=refresh_payload)
     body = print_response("Token 刷新", resp)
     assert resp.status_code == 200, "Token 刷新失败"
     assert body["code"] == 200
@@ -267,12 +266,12 @@ def test_full_auth_flow():
     # ---------------------------------------------------------------- #
     print("\n--- 步骤 8: 发送重置密码验证码 ---")
     reset_rate_limit("all")
-    resp = client.post("/api/auth/captcha/reset-password", json={"email": test_email})
+    resp = client.post("/api/v1/auth/reset-password/captcha", json={"email": test_email})
     body = print_response("发送重置密码验证码", resp)
     assert resp.status_code == 200, "发送重置密码验证码失败"
     print("✅ 重置密码验证码已发送（mock）")
 
-    reset_captcha = get_captcha_from_db(test_email, "reset_password")
+    reset_captcha = get_captcha_from_db(test_email, "reset_pwd")
     print(f"📝 从数据库读取到重置密码验证码: {reset_captcha}")
 
     # ---------------------------------------------------------------- #
@@ -280,20 +279,19 @@ def test_full_auth_flow():
     # ---------------------------------------------------------------- #
     print("\n--- 步骤 9: 重置密码 ---")
     reset_rate_limit("all")
-    reset_payload = {
-        "email": test_email,
-        "captcha_code": reset_captcha,
-        "new_password": new_password,
-    }
-    resp = client.post("/api/auth/reset-password", json=reset_payload)
+    reset_payload = {"email": test_email, "captcha": reset_captcha}
+    resp = client.post("/api/v1/auth/reset-password", json=reset_payload)
     body = print_response("重置密码", resp)
     assert resp.status_code == 200, "重置密码失败"
     assert body["code"] == 200
-    print("✅ 密码重置成功")
+    # 新契约：服务端生成临时密码并直接下发登录令牌，前端据此直达"修改密码"
+    reset_access_token = body["data"]["token"]["access_token"]
+    assert reset_access_token, "重置密码后应返回可用的 access_token"
+    print("✅ 密码重置成功，已返回自动登录令牌")
 
     # 验证：重置密码后旧 token 应失效
     print("\n--- 步骤 9.1: 验证重置密码后旧 token 失效 ---")
-    resp = client.post("/api/auth/logout", headers=headers)
+    resp = client.post("/api/v1/auth/logout", headers=headers)
     body = print_response("重置密码后用旧 token", resp)
     assert resp.status_code == 401, "重置密码后旧 token 应已失效"
     print("✅ 重置密码后旧 token 已正确失效")
@@ -301,31 +299,29 @@ def test_full_auth_flow():
     # 验证：旧密码登录应失败
     print("\n--- 步骤 9.2: 验证旧密码登录失败 ---")
     reset_rate_limit("all")
-    resp = client.post("/api/auth/login", json=login_payload)
+    resp = client.post("/api/v1/auth/login", json=login_payload)
     body = print_response("旧密码登录", resp)
     assert resp.status_code == 401, "旧密码应无法登录"
     print("✅ 旧密码登录被正确拒绝")
 
-    # 验证：新密码登录应成功
-    print("\n--- 步骤 9.3: 验证新密码登录成功 ---")
-    reset_rate_limit("all")
-    new_login_payload = {"email": test_email, "password": new_password}
-    resp = client.post("/api/auth/login", json=new_login_payload)
-    body = print_response("新密码登录", resp)
-    assert resp.status_code == 200, "新密码应能登录"
-    access_token = body["data"]["token"]["access_token"]
-    headers = {"Authorization": f"Bearer {access_token}"}
-    print(f"✅ 新密码登录成功，token: {access_token[:30]}...")
+    # 验证：重置密码后返回的令牌可用
+    print("\n--- 步骤 9.3: 验证重置密码下发的令牌可用 ---")
+    headers = {"Authorization": f"Bearer {reset_access_token}"}
+    resp = client.get("/api/v1/auth/me", headers=headers)
+    body = print_response("用重置令牌访问 /me", resp)
+    assert resp.status_code == 200, "重置后下发的令牌应可访问受保护接口"
+    assert body["data"]["email"] == test_email
+    print("✅ 重置后令牌可正常访问受保护接口")
 
     # ---------------------------------------------------------------- #
     # 10. 升级为管理员
     # ---------------------------------------------------------------- #
     print("\n--- 步骤 10: 升级为管理员 ---")
-    upgrade_payload = {"admin_secret_key": admin_secret_key}
-    resp = client.post("/api/auth/admin/upgrade", json=upgrade_payload, headers=headers)
+    upgrade_payload = {"secret_key": admin_secret_key}
+    resp = client.post("/api/v1/auth/upgrade-admin", json=upgrade_payload, headers=headers)
     body = print_response("升级管理员", resp)
     assert resp.status_code == 200, "升级管理员失败"
-    assert body["data"]["role"] == "admin"
+    assert body["data"]["role"] == 1
     print("✅ 管理员升级成功")
 
     # ---------------------------------------------------------------- #
@@ -341,15 +337,15 @@ def test_full_auth_flow():
     finally:
         db.close()
 
-    update_credit_payload = {"uid": target_uid, "credit_level": 80.0}
+    update_credit_payload = {"target_uid": target_uid, "credit_level": 1}
     resp = client.put(
-        "/api/auth/admin/user/credit-level",
+        "/api/v1/admin/user/credit",
         json=update_credit_payload,
         headers=headers,
     )
     body = print_response("管理员修改诚信等级", resp)
     assert resp.status_code == 200, "修改诚信等级失败"
-    assert body["data"]["new_credit_level"] == 80.0
+    assert body["data"]["new_credit_level"] == 1
     print("✅ 管理员修改诚信等级成功")
 
     # ---------------------------------------------------------------- #
@@ -368,10 +364,10 @@ def test_full_auth_flow():
             email=second_email,
             username="测试用户2",
             password_hash=hash_password("Test1234"),
-            role="user",
-            credit_level=100.0,
+            role=0,
+            credit_level=1,
             token_version=0,
-            is_active=True,
+            status=1,
         )
         db.add(second_user)
         db.commit()
@@ -381,7 +377,7 @@ def test_full_auth_flow():
         db.close()
 
     reset_rate_limit("all")
-    resp = client.post("/api/auth/login", json={"email": second_email, "password": "Test1234"})
+    resp = client.post("/api/v1/auth/login", json={"email": second_email, "password": "Test1234"})
     body = print_response("第二个用户登录", resp)
     assert resp.status_code == 200
     second_token = body["data"]["token"]["access_token"]
@@ -389,8 +385,8 @@ def test_full_auth_flow():
 
     # 第二个用户尝试用已使用的密钥升级
     resp = client.post(
-        "/api/auth/admin/upgrade",
-        json={"admin_secret_key": admin_secret_key},
+        "/api/v1/auth/upgrade-admin",
+        json={"secret_key": admin_secret_key},
         headers=second_headers,
     )
     body = print_response("第二个用户用已使用密钥升级", resp)
@@ -402,8 +398,8 @@ def test_full_auth_flow():
     # ---------------------------------------------------------------- #
     print("\n--- 步骤 13: 普通用户访问管理员接口应被拒 ---")
     resp = client.put(
-        "/api/auth/admin/user/credit-level",
-        json={"uid": second_uid, "credit_level": 50.0},
+        "/api/v1/admin/user/credit",
+        json={"target_uid": second_uid, "credit_level": 2},
         headers=second_headers,
     )
     body = print_response("普通用户访问管理员接口", resp)
@@ -416,7 +412,7 @@ def test_full_auth_flow():
     print("\n--- 步骤 14: 参数校验测试 ---")
     reset_rate_limit("all")
     # 邮箱格式错误
-    resp = client.post("/api/auth/login", json={"email": "invalid-email", "password": "Test1234"})
+    resp = client.post("/api/v1/auth/login", json={"email": "invalid-email", "password": "Test1234"})
     body = print_response("邮箱格式错误", resp)
     assert resp.status_code == 422, "邮箱格式错误应被拦截"
     print("✅ 邮箱格式校验生效")
@@ -424,18 +420,18 @@ def test_full_auth_flow():
     # 密码强度不足
     reset_rate_limit("all")
     resp = client.post(
-        "/api/auth/captcha/register",
+        "/api/v1/auth/register/captcha",
         json={"email": "weak@test.com"},
     )
     if resp.status_code == 200:
         weak_captcha = get_captcha_from_db("weak@test.com", "register")
         resp = client.post(
-            "/api/auth/register",
+            "/api/v1/auth/register",
             json={
                 "email": "weak@test.com",
                 "username": "弱密码用户",
                 "password": "123",  # 太短
-                "captcha_code": weak_captcha,
+                "captcha": weak_captcha,
             },
         )
         body = print_response("弱密码注册", resp)

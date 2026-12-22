@@ -13,6 +13,7 @@ import os
 import logging
 import re
 from datetime import datetime
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
@@ -48,6 +49,25 @@ def _strip_data_url(data_url: str) -> bytes:
     if missing:
         data_url += "=" * (4 - missing)
     return base64.b64decode(data_url)
+
+
+def _content_disposition(filename: str, fallback: str) -> str:
+    """构造兼容中文文件名的 Content-Disposition。
+
+    HTTP 响应头只能使用 latin-1 编码，直接放中文文件名会抛
+    UnicodeEncodeError。这里按 RFC 5987 把 UTF-8 文件名放进 ``filename*``，
+    同时提供一个 ASCII 兜底名给旧客户端。
+    """
+    safe_name = os.path.basename((filename or "").strip())
+    safe_name = safe_name.replace("\r", "").replace("\n", "").replace('"', "")
+    ascii_name = re.sub(r"[^\x20-\x7e]", "", safe_name)
+    ascii_stem = ascii_name.rsplit(".", 1)[0]
+    if not re.search(r"[A-Za-z0-9]", ascii_stem):
+        ascii_name = fallback
+    return (
+        f'attachment; filename="{ascii_name}"; '
+        f"filename*=UTF-8''{quote(safe_name or fallback, safe='')}"
+    )
 
 
 def _client_ip(request: Request) -> str:
@@ -241,7 +261,7 @@ async def download_image(
         io.BytesIO(img_bytes),
         media_type=media_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{body.filename}"',
+            "Content-Disposition": _content_disposition(body.filename, f"chart.{ext}"),
         },
     )
 
@@ -288,7 +308,7 @@ async def download_pdf(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="{body.filename}"',
+            "Content-Disposition": _content_disposition(body.filename, "report.pdf"),
         },
     )
 

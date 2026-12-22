@@ -42,7 +42,7 @@ from app.config import (
     AI_SYSTEM_PROMPT,
     AI_TEMPERATURE,
 )
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, get_optional_user
 from app.models.auth import User
 from app.services.ai_lookup import lookup_facts
 from app.utils.exceptions import AuthException
@@ -63,17 +63,17 @@ _user_history: Dict[int, Deque[dict]] = defaultdict(
 )
 
 
-def _history_for(uid: int) -> List[dict]:
+def _history_for(uid) -> List[dict]:
     """Return the user's recent conversation as a plain list (oldest -> newest)."""
     return list(_user_history[uid])
 
 
-def _append_history(uid: int, role: str, content: str) -> None:
+def _append_history(uid, role: str, content: str) -> None:
     """Append a message to the user's history (drops oldest when window full)."""
     _user_history[uid].append({"role": role, "content": content})
 
 
-def clear_user_history(uid: int) -> int:
+def clear_user_history(uid) -> int:
     """Drop the in-memory conversation for a user. Returns # of messages dropped."""
     n = len(_user_history[uid])
     _user_history[uid].clear()
@@ -165,13 +165,30 @@ def _call_dashscope_sync(messages: List[dict]) -> str:
 
 
 # --------------------------------------------------------------------------- #
+# Guest rate limiting (unauthenticated callers, e.g. mini-program users)
+# --------------------------------------------------------------------------- #
+GUEST_RATE_LIMIT = 20    # max requests per IP
+GUEST_RATE_WINDOW = 600  # sliding window in seconds
+_guest_rate: Dict[str, List[float]] = defaultdict(list)
+
+
+def _check_guest_rate(ip: str) -> None:
+    now = time.time()
+    hits = [t for t in _guest_rate[ip] if now - t < GUEST_RATE_WINDOW]
+    if len(hits) >= GUEST_RATE_LIMIT:
+        raise AuthException(msg="提问过于频繁，请稍后再试", code=429)
+    hits.append(now)
+    _guest_rate[ip] = hits
+
+
+# --------------------------------------------------------------------------- #
 # 1. Chat
 # --------------------------------------------------------------------------- #
 @router.post("/chat")
 async def chat(
     request: Request,
     body: ChatRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_user),
 ):
     """Single/multi-turn chat with the constrained AI agent.
 
@@ -179,18 +196,40 @@ async def chat(
     population/economy topics; other questions are politely refused by the
     system prompt. Conversation history is kept per user in memory so the
     agent can do follow-up clarification.
+
+    Guests (no login) are allowed with a per-IP sliding-window rate limit;
+    their history is keyed by IP instead of uid.
     """
     message = body.message.strip()
     if not message:
         raise AuthException(msg="消息不能为空", code=400)
 
+    if current_user is not None:
+        key = current_user.uid
+    else:
+        ip = request.client.host if request.client else "unknown"
+        _check_guest_rate(ip)
+        key = f"guest:{ip}"
+
     if body.reset:
-        clear_user_history(current_user.uid)
+        clear_user_history(key)
 
     # Build the message list for the upstream call: system prompt + history
     # + the current user message.
     messages: List[dict] = [{"role": "system", "content": AI_SYSTEM_PROMPT}]
-    messages.extend(_history_for(current_user.uid))
+    if current_user is None:
+        # 游客（微信小程序端）：页面指引使用小程序页面名，勿提网页端页面
+        messages.append({
+            "role": "system",
+            "content": (
+                "当前用户来自微信小程序「数见08」。小程序内可用页面："
+                "首页（核心指标与资讯）、数据洞察（全国趋势与分省排行）、"
+                "预测分析（分省指标预测与全国GDP预测）、省份对比、普查资料、"
+                "我的（收藏/反馈/关于）。指引用户时只使用这些页面名称，"
+                "不要提及网页端的页面或功能（如人口趋势洞察、全球对比等）。"
+            ),
+        })
+    messages.extend(_history_for(key))
     # 精确数据问题（国家+年份+指标）：先查平台数据集，把查到的数值作为
     # grounding 消息注入，模型据此直接给出准确值并引导用户查看更多信息。
     facts = await asyncio.to_thread(lookup_facts, message)
@@ -209,15 +248,15 @@ async def chat(
         raise AuthException(msg="AI 服务调用失败", code=502)
 
     # Record both sides of the turn for future follow-ups.
-    _append_history(current_user.uid, "user", message)
-    _append_history(current_user.uid, "assistant", reply)
+    _append_history(key, "user", message)
+    _append_history(key, "assistant", reply)
 
     return success_response(
         msg="success",
         data={
             "reply": reply,
             "model": AI_CHAT_MODEL,
-            "history_length": len(_user_history[current_user.uid]),
+            "history_length": len(_user_history[key]),
         },
     )
 

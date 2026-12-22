@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🤖 AI 揭秘 · 预测背后的模型关注点</title>
+  <link rel="stylesheet" href="../css/lab/ai_insight.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar"><a href="/">← 返回总控中心</a></div>
+  <h1>🤖 AI 揭秘</h1>
+  <p class="subtitle">SHAP 贡献度拆解预测模型的每个判断依据 · 全国尺度特征重要性一览 · 打开预测的黑箱</p>
+
+  <div class="card">
+    <h2>🎛️ 选择解读对象</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>省份 / 直辖市 / 自治区</label>
+        <select id="provinceSelect"></select>
+      </div>
+      <div class="field">
+        <label>预测目标</label>
+        <select id="targetSelect"></select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button id="revealBtn">🤖 揭秘该省预测依据</button>
+    </div>
+    <div id="revealErr" class="err"></div>
+  </div>
+
+  <div class="card result-card" id="resultCard">
+    <div id="causalBox"></div>
+    <h2>🔍 <span id="provTitle">该省</span>最新一年 · 驱动因素拆解</h2>
+    <div class="base-box" id="baseBox"></div>
+    <div class="grid-2">
+      <div class="chart-box"><div id="driverChart"></div></div>
+      <div>
+        <table>
+          <thead><tr><th>特征</th><th>特征值</th><th>贡献度</th></tr></thead>
+          <tbody id="driverTableBody"></tbody>
+        </table>
+        <div class="legend-tip">
+          <span><span class="dot" style="background:#e67e22;"></span>推高目标的作用</span>
+          <span><span class="dot" style="background:#2c7da0;"></span>压低目标的作用</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="causalBox2"></div>
+    <h2>🌐 全国尺度 · 特征重要性（平均 |SHAP|）</h2>
+    <div class="chart-box"><div id="globalChart"></div></div>
+    <p class="muted" style="margin-top:0.5rem;" id="globalNote"></p>
+  </div>
+
+  <footer>🤖 AI 揭秘 · SHAP 可解释性分析 · <span id="srcNote">国家统计局分省年度数据</span></footer>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay"><div class="loading-spinner"></div></div>
+
+<script src="../js/lib/echarts.min.js" defer></script>
+<script src="../js/config.js?v=3" defer></script>
+<script src="../js/utils.js?v=2" defer></script>
+<script src="../js/lab/lab_common.js?v=1" defer></script>
+<script src="../js/lab/ai_insight.js" defer></script>
+</body>
+</html>

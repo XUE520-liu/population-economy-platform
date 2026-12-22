@@ -41,19 +41,19 @@ function showStatus(msg) {
 
 // ==================== API 请求 ====================
 async function fetchCountries() {
-  const res = await axios.get('/api/economy/countries');
+  const res = await axios.get(getEconomyUrl('COUNTRIES'));
   return res.data.data.countries || [];
 }
 
 async function fetchIndicators(country, startYear, endYear) {
-  const res = await axios.get('/api/economy/country-indicators', {
+  const res = await axios.get(getEconomyUrl('COUNTRY_INDICATORS'), {
     params: { country, start_year: startYear, end_year: endYear }
   });
   return res.data.data;
 }
 
 async function fetchForecast(country, indicator, steps, method, window) {
-  const res = await axios.get('/api/economy/forecast', {
+  const res = await axios.get(getEconomyUrl('FORECAST'), {
     params: { country, indicator, steps, method, window }
   });
   return res.data.data;
@@ -188,12 +188,14 @@ function renderMainChart(histData, forecastData, indicator) {
 
   const layout = {
     title: `${histData.location} · ${label} 趋势与预测`,
-    xaxis: { title: '年份' },
-    yaxis: { title: label, tickformat: ',.0f' },
+    xaxis: { title: { text: '年份', standoff: 10 }, automargin: true },
+    yaxis: { title: { text: label, standoff: 8 }, tickformat: ',.0f', automargin: true },
     legend: { orientation: 'h', y: 1.12 },
-    hovermode: 'x unified', margin: { l: 80, r: 40, t: 60, b: 50 },
+    hovermode: 'x unified', margin: { l: 130, r: 40, t: 60, b: 50 },
   };
-  Plotly.newPlot(el, traces, layout, { responsive: true });
+  loadPlotly()
+    .then(() => Plotly.newPlot(el, traces, layout, { responsive: true }))
+    .catch((err) => { el.innerHTML = `<p style="color:#c0392b;">❌ ${err.message}</p>`; });
 }
 
 // ==================== 结果表格 ====================
@@ -259,13 +261,15 @@ function renderOverview(histData) {
 
   const layout = {
     title: `${histData.location} · 经济指标全景`,
-    xaxis: { title: '年份' },
-    yaxis: { title: 'GDP / 人均GDP', tickformat: ',.0f' },
-    yaxis2: { title: '增长率 (%)', overlaying: 'y', side: 'right' },
+    xaxis: { title: { text: '年份', standoff: 10 }, automargin: true },
+    yaxis: { title: { text: 'GDP / 人均GDP', standoff: 8 }, tickformat: ',.0f', automargin: true },
+    yaxis2: { title: { text: '增长率 (%)', standoff: 8 }, overlaying: 'y', side: 'right', automargin: true },
     legend: { orientation: 'h', y: 1.15 },
-    hovermode: 'x unified', margin: { l: 80, r: 80, t: 60, b: 50 },
+    hovermode: 'x unified', margin: { l: 130, r: 90, t: 60, b: 50 },
   };
-  Plotly.newPlot(el, traces, layout, { responsive: true });
+  loadPlotly()
+    .then(() => Plotly.newPlot(el, traces, layout, { responsive: true }))
+    .catch((err) => { el.innerHTML = `<p style="color:#c0392b;">❌ ${err.message}</p>`; });
 }
 
 // ==================== 指标摘要表 ====================
@@ -348,11 +352,12 @@ async function compareMethods() {
     if (chartTraces.length > 0) {
       const layout = {
         title: `${country} · ${label} · 多方法预测对比`,
-        xaxis: { title: '年份' },
-        yaxis: { title: label, tickformat: ',.0f' },
+        xaxis: { title: { text: '年份', standoff: 10 }, automargin: true },
+        yaxis: { title: { text: label, standoff: 8 }, tickformat: ',.0f', automargin: true },
         legend: { orientation: 'h', y: 1.12 },
-        margin: { l: 80, r: 40, t: 60, b: 50 },
+        margin: { l: 130, r: 40, t: 60, b: 50 },
       };
+      await loadPlotly();
       Plotly.newPlot('compareChart', chartTraces, layout, { responsive: true });
     }
 

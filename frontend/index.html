@@ -14,14 +14,13 @@
   <!-- 项目样式 -->
   <link rel="stylesheet" href="css/style.css">
 
-  <!-- 脚本库 -->
-  <script src="js/lib/plotly.js"></script>
-  <script src="js/lib/axios.min.js"></script>
-  <script src="js/lib/globe.gl.min.js"></script>
+  <!-- 脚本库：defer 避免大体积图表库阻塞首屏渲染（plotly 由 utils.loadPlotly 按需注入） -->
+  <script src="js/lib/axios.min.js" defer></script>
 </head>
 <body>
 <div class="dashboard">
   <div class="hero">
+    <a class="back-hub" href="hub.html"><i class="fas fa-arrow-left"></i> 返回总控中心</a>
     <div class="title-row">
       <h1><i class="fas fa-chart-line"></i> 人口变迁 · 关键国追踪</h1>
       <div class="badge-data"><i class="fas fa-database"></i> 联合国WPP中值预测 · 基准2026</div>
@@ -100,10 +99,10 @@
   </footer>
 </div>
 
-<script src="js/config.js"></script>
-<script src="js/utils.js"></script>
-<script src="js/globe.js?v=2"></script>
-<script src="js/main.js"></script>
+<script src="js/config.js" defer></script>
+<script src="js/utils.js" defer></script>
+<script src="js/globe.js?v=3" defer></script>
+<script src="js/main.js" defer></script>
 <script src="js/ai_widget.js" defer></script>
 </body>
 </html>

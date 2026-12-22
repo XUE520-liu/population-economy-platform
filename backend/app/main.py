@@ -38,6 +38,9 @@ from app.routers import ai_agent as ai_agent_router
 from app.routers import download as download_router
 from app.routers import weather as weather_router
 from app.routers import geo as geo_router
+from app.routers import data_update as data_update_router
+from app.routers import lab as lab_router
+from app.routers import user_content as user_content_router
 from app.database import init_db
 from app.access_log import init_access_db, log_request, _client_ip
 from app.dependencies import get_current_user, get_admin_user, rate_limit
@@ -56,14 +59,18 @@ from app.models.auth import TokenBlacklist
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="人口与经济数据分析平台", version="1.0.0")
+app = FastAPI(title="人口与经济数据分析平台", version="1.1.0")
 
 # Same-origin frontend serving makes CORS unnecessary in production, but the
 # middleware is kept so dev servers / external tools are not blocked.
+# NOTE: allow_credentials must stay False while allow_origins is "*" — browsers
+# reject wildcard+credentials and Starlette would otherwise echo any Origin,
+# which is an anti-pattern. Auth here uses the JWT Bearer header (not cookies),
+# so disabling credentialed CORS is safe.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -275,6 +282,9 @@ app.include_router(ai_agent_router.router, prefix="/api/v1", tags=["ai-agent"])
 app.include_router(download_router.router, prefix="/api/v1", tags=["download"])
 app.include_router(weather_router.router, prefix="/api/weather", tags=["weather"])
 app.include_router(geo_router.router, prefix="/api/geo", tags=["geo"])
+app.include_router(data_update_router.router, prefix="/api/v1", tags=["data-update"])
+app.include_router(user_content_router.router, prefix="/api/v1", tags=["user-content"])
+app.include_router(lab_router.router, prefix="/api/lab")
 
 
 # --------------------------------------------------------------------------- #

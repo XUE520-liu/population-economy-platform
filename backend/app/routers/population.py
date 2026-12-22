@@ -1,4 +1,3 @@
-import os
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 import pandas as pd
@@ -6,7 +5,8 @@ from scipy.signal import find_peaks
 from typing import List, Optional
 import numpy as np
 
-from app.config import POPULATION_FILE, POPULATION_SCALE
+from app.config import POPULATION_SCALE
+from app.services.datasets import load_population_raw
 from app.utils.response import success_response
 
 router = APIRouter()
@@ -24,11 +24,8 @@ DEFAULT_INDICATOR_COLS = [
     'IMR', 'Q5', 'NetMigrations'
 ]
 
-if not os.path.exists(POPULATION_FILE):
-    raise FileNotFoundError(f"数据文件不存在：{POPULATION_FILE}")
-
-df = pd.read_csv(POPULATION_FILE, encoding='utf-8', low_memory=False)
-df = df[df['Variant'] == 'Medium'].copy()
+_raw_df = load_population_raw()
+df = _raw_df[_raw_df['Variant'] == 'Medium'].copy()
 df['Time'] = pd.to_numeric(df['Time'], errors='coerce')
 df['TPopulation1July'] = pd.to_numeric(df['TPopulation1July'], errors='coerce') * POPULATION_SCALE
 for col in DEFAULT_INDICATOR_COLS:

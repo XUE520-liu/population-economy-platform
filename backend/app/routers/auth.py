@@ -28,6 +28,7 @@ from app.schemas.auth import (
     ResetPasswordRequest, ChangePasswordRequest,
     AdminUpgradeRequest, RefreshTokenRequest,
     UpdateUsernameRequest, UserInfoResponse,
+    WechatLoginRequest, BindEmailRequest, EmailCodeLoginRequest,
 )
 from app.services import auth_service
 from app.utils.response import success_response
@@ -96,6 +97,82 @@ async def login_user(
     Implements login lockout: 5 consecutive failures → 15-minute lock.
     """
     data = auth_service.authenticate(db, body.email, body.password)
+    return success_response(msg="登录成功", data=data)
+
+
+# --------------------------------------------------------------------------- #
+# 3b. 微信小程序一键登录
+# --------------------------------------------------------------------------- #
+@router.post("/wechat-login")
+async def wechat_login(
+    request: Request,
+    body: WechatLoginRequest,
+    db: Session = Depends(get_db),
+    _: None = Depends(rate_limit),
+):
+    """微信小程序登录：用 wx.login 的 code 换取 openid，自动建号/登录。
+
+    AppSecret 仅在服务端使用，不会下发到客户端。
+    返回 access_token / refresh_token；首次登录会自动创建账号。
+    """
+    data = await auth_service.wechat_login(db, body.code)
+    return success_response(msg="登录成功", data=data)
+
+
+# --------------------------------------------------------------------------- #
+# 3c. 微信用户绑定邮箱（与网页版共用同一账号）
+# --------------------------------------------------------------------------- #
+@router.post("/bind-email/captcha")
+async def send_bind_email_captcha(
+    request: Request,
+    body: CaptchaRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _: None = Depends(rate_limit),
+):
+    """向待绑定邮箱发送验证码（bind_email 场景）。"""
+    data = auth_service.send_captcha(db, body.email, "bind_email")
+    return success_response(msg="验证码已发送到您的邮箱", data=data)
+
+
+@router.post("/bind-email")
+async def bind_email(
+    request: Request,
+    body: BindEmailRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """微信用户绑定邮箱并设置密码，绑定后可与网页版登录同一账号。"""
+    data = auth_service.bind_email(
+        db, current_user, body.email, body.captcha, body.password,
+    )
+    return success_response(msg="邮箱绑定成功，可与网页版共用账号", data=data)
+
+
+# --------------------------------------------------------------------------- #
+# 3d. 邮箱验证码登录（免密码）
+# --------------------------------------------------------------------------- #
+@router.post("/login-code/captcha")
+async def send_login_code_captcha(
+    request: Request,
+    body: CaptchaRequest,
+    db: Session = Depends(get_db),
+    _: None = Depends(rate_limit),
+):
+    """向已注册邮箱发送登录验证码。"""
+    data = auth_service.send_captcha(db, body.email, "login_code")
+    return success_response(msg="验证码已发送到您的邮箱", data=data)
+
+
+@router.post("/login-code")
+async def login_with_email_code(
+    request: Request,
+    body: EmailCodeLoginRequest,
+    db: Session = Depends(get_db),
+    _: None = Depends(rate_limit),
+):
+    """邮箱 + 验证码登录；成功后发送登录通知邮件。"""
+    data = auth_service.login_with_email_code(db, body.email, body.captcha)
     return success_response(msg="登录成功", data=data)
 
 
@@ -213,11 +290,13 @@ async def logout_user(
 @router.get("/me")
 async def get_me(current_user: User = Depends(get_current_user)):
     """Return the current authenticated user's full info."""
+    bound = auth_service.is_email_bound(current_user)
     return success_response(
         msg="success",
         data={
             "uid": current_user.uid,
-            "email": current_user.email,
+            "email": current_user.email if bound else "",
+            "email_bound": bound,
             "username": current_user.username,
             "display_name": f"{current_user.username}#{current_user.uid}",
             "role": current_user.role,

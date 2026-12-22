@@ -6,13 +6,12 @@ Endpoints (prefix /api/geo):
     GET /countries                     — list of ISO3 codes with cities
     GET /country-cities?country=ISO3   — major cities for a country
     GET /city-weather?city=...&country=ISO3 — look up city coords,
-                                              delegate to weather._fetch_weather_all
+                                              delegate to services.weather_client
 
 The Gaode API key is used server-side only and never exposed to the frontend.
 """
 
 import json
-import time
 import asyncio
 import logging
 from pathlib import Path
@@ -28,6 +27,8 @@ from app.config import (
     QWEATHER_ISS,
     QWEATHER_SUB,
 )
+from app.services.cache import TTLCache
+from app.services.weather_client import fetch_weather_all
 from app.utils.response import success_response
 
 router = APIRouter()
@@ -36,21 +37,7 @@ logger = logging.getLogger(__name__)
 # --------------------------------------------------------------------------- #
 # In-memory caches
 # --------------------------------------------------------------------------- #
-_geocode_cache: dict[str, tuple[dict, float]] = {}
-_GEOCODE_TTL = 86400       # 24 hours — reverse geocoding rarely changes
-
-
-def _geo_cache_get(key: str) -> dict | None:
-    if key in _geocode_cache:
-        data, ts = _geocode_cache[key]
-        if time.time() - ts < _GEOCODE_TTL:
-            return data
-        del _geocode_cache[key]
-    return None
-
-
-def _geo_cache_set(key: str, value: dict) -> None:
-    _geocode_cache[key] = (value, time.time())
+_geocode_cache = TTLCache(ttl=86400)       # 24h — reverse geocoding rarely changes
 
 
 # --------------------------------------------------------------------------- #
@@ -149,7 +136,7 @@ async def ip_locate(request: Request) -> dict[str, Any]:
         return success_response(data={"available": False, "reason": "private_or_local_ip", "ip": client_ip or "unknown"})
 
     cache_key = f"ip:{client_ip}"
-    cached = _geo_cache_get(cache_key)
+    cached = _geocode_cache.get(cache_key)
     if cached:
         return success_response(data=cached)
 
@@ -180,7 +167,7 @@ async def ip_locate(request: Request) -> dict[str, Any]:
             "district": data.get("district", "") or "",
             "country": "中国",
         }
-        _geo_cache_set(cache_key, result)
+        _geocode_cache.set(cache_key, result)
         return success_response(data=result)
     except Exception as exc:
         logger.warning("IP locate failed for %s: %s", client_ip, exc)
@@ -196,55 +183,10 @@ async def reverse_geocode(lat: float, lon: float) -> dict[str, Any]:
             detail="高德API未配置，请在 .env 中设置 GAODE_API_KEY",
         )
 
-    cache_key = f"{round(lat, 3)},{round(lat, 3)}"
-    cached = _geo_cache_get(cache_key)
-    if cached:
-        return success_response(data=cached)
-
-    location = f"{lon},{lat}"
-    params = {
-        "location": location,
-        "key": GAODE_API_KEY,
-        "extensions": "base",
-        "output": "json",
-    }
-
-    try:
-        resp = await httpx.AsyncClient(timeout=10).get(
-            GAODE_REGEO_URL, params=params
-        )
-        if resp.status_code != 200:
-            logger.warning("Gaode regeo returned HTTP %s", resp.status_code)
-            raise HTTPException(status_code=502, detail="高德API请求失败")
-
-        data = resp.json()
-        if data.get("status") != "1":
-            logger.warning("Gaode regeo status=%s info=%s", data.get("status"), data.get("info"))
-            raise HTTPException(status_code=502, detail=data.get("info", "高德API错误"))
-
-        regeo = data.get("regeocode", {})
-        addr_comp = regeo.get("addressComponent", {})
-
-        result = {
-            "formatted_address": regeo.get("formatted_address", ""),
-            "country": addr_comp.get("country", ""),
-            "province": addr_comp.get("province", ""),
-            "city": addr_comp.get("city") or addr_comp.get("province", ""),
-            "district": addr_comp.get("district", ""),
-            "adcode": addr_comp.get("adcode", ""),
-        }
-
-        _geo_cache_set(cache_key, result)
-        return success_response(data=result)
-
-    except httpx.RequestError as exc:
-        logger.warning("Gaode regeo request failed: %s", exc)
-        raise HTTPException(status_code=502, detail="高德API网络错误")
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.warning("Gaode regeo error: %s", exc)
-        raise HTTPException(status_code=500, detail="逆地理编码服务异常")
+    result = await _reverse_geocode_internal(lat, lon)
+    if result is None:
+        raise HTTPException(status_code=502, detail="高德API请求失败")
+    return success_response(data=result)
 
 
 @router.get("/countries", summary="获取有城市数据的国家列表")
@@ -322,10 +264,7 @@ async def get_city_weather(city: str, country: str) -> dict[str, Any]:
             detail=f"未找到城市 {city} (国家: {iso3})",
         )
 
-    # Import and call the weather fetch logic
-    from app.routers.weather import _fetch_weather_all
-
-    weather = await _fetch_weather_all(found["lat"], found["lon"])
+    weather = await fetch_weather_all(found["lat"], found["lon"])
 
     # Build location info with reverse geocoding for county-level precision
     loc_info = {
@@ -355,7 +294,7 @@ async def get_city_weather(city: str, country: str) -> dict[str, Any]:
 async def _reverse_geocode_internal(lat: float, lon: float) -> dict | None:
     """Internal reverse geocode without HTTPException — returns dict or None."""
     cache_key = f"{round(lat, 3)},{round(lon, 3)}"
-    cached = _geo_cache_get(cache_key)
+    cached = _geocode_cache.get(cache_key)
     if cached:
         return cached
 
@@ -386,7 +325,7 @@ async def _reverse_geocode_internal(lat: float, lon: float) -> dict | None:
             "district": addr_comp.get("district", ""),
             "adcode": addr_comp.get("adcode", ""),
         }
-        _geo_cache_set(cache_key, result)
+        _geocode_cache.set(cache_key, result)
         return result
     except Exception:
         return None
@@ -414,14 +353,12 @@ async def get_country_weather(country: str) -> dict[str, Any]:
             detail=f"未找到国家 {iso3} 的城市数据",
         )
 
-    from app.routers.weather import _fetch_weather_all
-
     names = _COUNTRY_NAMES.get(iso3, {"zh": iso3, "en": iso3})
 
     async def fetch_one(c: dict) -> dict:
         lat, lon = c["lat"], c["lon"]
         try:
-            weather = await _fetch_weather_all(lat, lon)
+            weather = await fetch_weather_all(lat, lon)
         except Exception as exc:
             logger.warning("Weather fetch failed for %s: %s", c.get("name_en"), exc)
             weather = {"now": None, "forecast": [], "warning": [], "indices": [], "air": None, "astronomy": {}}

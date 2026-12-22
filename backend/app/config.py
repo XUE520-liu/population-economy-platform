@@ -33,6 +33,7 @@ DATA_DIR = os.path.join(BACKEND_ROOT, "data")
 MODEL_CACHE_DIR = os.path.join(BACKEND_ROOT, "model_cache")
 OUTPUTS_DIR = os.path.join(BACKEND_ROOT, "outputs")
 TEST_RESULTS_DIR = os.path.join(BACKEND_ROOT, "test_results")
+LOGS_DIR = os.path.join(BACKEND_ROOT, "logs")
 
 # --------------------------------------------------------------------------- #
 # Data files
@@ -174,6 +175,16 @@ AI_TEMPERATURE = float(os.environ.get("AI_TEMPERATURE", "0.3"))
 AI_REQUEST_TIMEOUT = int(os.environ.get("AI_REQUEST_TIMEOUT", "30"))
 # Per-user in-memory conversation window (number of past messages retained).
 AI_HISTORY_MAX_TURNS = int(os.environ.get("AI_HISTORY_MAX_TURNS", "10"))
+
+# --------------------------------------------------------------------------- #
+# 微信小程序登录（code2session）
+# --------------------------------------------------------------------------- #
+# AppID 可放前端工程；AppSecret 必须只存在于服务端 .env，绝不能进小程序代码。
+WECHAT_MINIPROGRAM_APPID = os.environ.get("WECHAT_MINIPROGRAM_APPID", "")
+WECHAT_MINIPROGRAM_SECRET = os.environ.get("WECHAT_MINIPROGRAM_SECRET", "")
+WECHAT_CODE2SESSION_URL = "https://api.weixin.qq.com/sns/jscode2session"
+# 微信接口超时（秒）
+WECHAT_REQUEST_TIMEOUT = int(os.environ.get("WECHAT_REQUEST_TIMEOUT", "10"))
 
 # System prompt constraining the agent to this platform's scope.
 # The agent should refer users to existing pages instead of fabricating data.

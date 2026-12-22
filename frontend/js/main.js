@@ -23,6 +23,35 @@ let currentComparePair = { a: null, b: null };
 let countryLatestPop = new Map();
 let countryGrowthRate = new Map();
 
+// 三维地球库约 1.8MB，滚动接近地球区域时再按需加载，避免首屏下载
+let globeLibPromise = null;
+function loadGlobeLib() {
+  if (window.Globe) return Promise.resolve();
+  if (globeLibPromise) return globeLibPromise;
+  globeLibPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'js/lib/globe.gl.min.js';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      globeLibPromise = null;
+      reject(new Error('globe.gl 加载失败'));
+    };
+    document.head.appendChild(script);
+  });
+  return globeLibPromise;
+}
+
+function renderGlobe(globeData) {
+  loadGlobeLib()
+    .then(() => initGlobe(globeData))
+    .catch((err) => {
+      console.warn('三维地球组件加载失败:', err);
+      const box = document.getElementById('globe-container');
+      if (box) box.innerHTML = '<div class="error-state">❌ 三维地球组件加载失败，请刷新页面重试</div>';
+    });
+}
+
 const COUNTRY_GROUPS = [
   {
     title: "🇺🇳 五常 & 核心大国",
@@ -148,12 +177,13 @@ async function plotPopulation() {
   chartDiv.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-pulse"></i> 加载中...</div>';
 
   try {
+    await loadPlotly();
     const params = { location, attribute };
     if (startYear) params.start_year = startYear;
     if (endYear) params.end_year = endYear;
 
     console.log('请求 /api/attribute-series', params);
-    const response = await axios.get('/api/attribute-series', { params });
+    const response = await axios.get(API.POPULATION.ATTRIBUTE_SERIES, { params });
     const data = response.data;
     console.log('attribute-series 返回:', data);
 
@@ -202,13 +232,12 @@ async function plotPopulation() {
     
     const layout = {
       title: { text: `${location} ${attrLabel} (${startYear || '1950'}–${endYear || '2100'})`, x: 0.5 },
-      xaxis: { title: '年份', dtick: 10, automargin: true },
+      xaxis: { title: { text: '年份', standoff: 10 }, dtick: 10, automargin: true },
       yaxis: { 
-        title: yaxisTitle, 
+        title: { text: yaxisTitle, standoff: 8 },
         tickformat: '.2f',
         automargin: true,
         tickangle: 0,
-        title_standoff: 30,
         showticklabels: true
       },
       hovermode: 'closest',
@@ -238,9 +267,10 @@ async function plotComparison(countryA, countryB) {
   currentComparePair = { a: countryA, b: countryB };
   chartDiv.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-pulse"></i> 对比加载中...</div>';
   try {
+    await loadPlotly();
     const [respA, respB] = await Promise.all([
-      axios.get(`/api/population?location=${encodeURIComponent(countryA)}`),
-      axios.get(`/api/population?location=${encodeURIComponent(countryB)}`)
+      axios.get(`${API.POPULATION.BASE}?location=${encodeURIComponent(countryA)}`),
+      axios.get(`${API.POPULATION.BASE}?location=${encodeURIComponent(countryB)}`)
     ]);
     const dataA = respA.data, dataB = respB.data;
     if (!dataA.time || !dataB.time) throw new Error('数据缺失');
@@ -301,13 +331,12 @@ async function plotComparison(countryA, countryB) {
     };
     const layout = {
       title: { text: `${countryA}  vs  ${countryB} 人口对比${unitSuffix}`, x: 0.5 },
-      xaxis: { title: '年份', dtick: 10, automargin: true },
+      xaxis: { title: { text: '年份', standoff: 10 }, dtick: 10, automargin: true },
       yaxis: { 
-        title: `人口${unitSuffix}`, 
+        title: { text: `人口${unitSuffix}`, standoff: 8 },
         tickformat: '.2f',
         automargin: true,
         tickangle: 0,
-        title_standoff: 30,
         showticklabels: true
       }, 
       hovermode: 'closest',
@@ -325,7 +354,7 @@ async function plotComparison(countryA, countryB) {
 
 async function buildRankingData() {
   try {
-    const response = await axios.get('/api/ranking');
+    const response = await axios.get(API.POPULATION.RANKING);
     const ranking = response.data.ranking;
     ranking.forEach(item => {
       countryLatestPop.set(item.location, item.latest_population);
@@ -403,7 +432,7 @@ async function queryIndicators() {
     if (startYear) params.start_year = startYear;
     if (endYear) params.end_year = endYear;
 
-    const response = await axios.get('/api/indicators', { params });
+    const response = await axios.get(API.POPULATION.INDICATORS, { params });
     const data = response.data.data;
 
     if (!data.time || data.time.length === 0) {
@@ -443,8 +472,12 @@ async function queryIndicators() {
 
 async function loadLocations() {
   try {
-    const response = await axios.get('/api/locations');
-    const locations = response.data.data.locations;
+    let locations = getCachedLocations();
+    if (!locations) {
+      const response = await axios.get(API.POPULATION.LOCATIONS);
+      locations = response.data.data.locations;
+      setCachedLocations(locations);
+    }
     if (!locations.length) throw new Error('无地区数据');
     allLocations = locations;
 
@@ -470,20 +503,37 @@ async function loadLocations() {
     initIndicatorSelect();
     if (indicatorCountrySelect) indicatorCountrySelect.value = defaultRegion;
 
-    await plotPopulation();
-    await buildRankingData();
+    // 首屏三个请求互不依赖，并行发起，避免串行等待
+    const globeTask = axios
+      .get(API.POPULATION.GLOBE_DATA, { params: { year: 2026 } })
+      .catch((e) => {
+        console.warn('地球数据加载失败:', e);
+        return null;
+      });
+
+    await Promise.all([plotPopulation(), buildRankingData()]);
     renderQuickRankingButtons();
 
     // 地球数据
-    try {
-      const globeResp = await axios.get('/api/globe-data', { params: { year: 2026 } });
+    const globeResp = await globeTask;
+    if (globeResp) {
       console.log('地球接口返回:', globeResp.data);
       const globeData = globeResp.data?.data?.countries || null;
       if (globeData) {
-        initGlobe(globeData);
+        // 地球位于页面下方，滚动接近时再加载地球库并初始化 WebGL
+        const globeEl = document.getElementById('globe-container');
+        if (globeEl && 'IntersectionObserver' in window) {
+          const io = new IntersectionObserver((entries) => {
+            if (entries.some((en) => en.isIntersecting)) {
+              io.disconnect();
+              renderGlobe(globeData);
+            }
+          }, { rootMargin: '300px' });
+          io.observe(globeEl);
+        } else {
+          renderGlobe(globeData);
+        }
       }
-    } catch (e) {
-      console.warn('地球数据加载失败:', e);
     }
 
   } catch (error) {

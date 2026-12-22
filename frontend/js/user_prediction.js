@@ -55,10 +55,16 @@ function fmtIndicator(key, v) {
   return (key === 'NetMigrations') ? Math.round(v).toLocaleString() : Number(v).toFixed(2);
 }
 function r2Color(r2) {
-  if (isNaN(r2)) return '#6c757d';
+  if (r2 == null || isNaN(r2)) return '#6c757d';
   if (r2 >= 0.9) return '#2ecc71';
   if (r2 >= 0.7) return '#f39c12';
   return '#e74c3c';
+}
+// r2 可能由后端以 null 返回（nan/inf 不可序列化时），需安全格式化
+function r2Text(r2) {
+  if (r2 == null) return '—';
+  const n = Number(r2);
+  return isNaN(n) ? '—' : n.toFixed(4);
 }
 async function apiPost(url, body) {
   const resp = await fetch(API.BASE + url, {
@@ -174,7 +180,7 @@ function renderModelTable() {
   els.modelTableBody.innerHTML = models.map(m => {
     const isBest = m.name === state.trainResult.best_model;
     const isSel = m.name === state.selectedModel;
-    const r2Txt = isNaN(m.r2) ? '—' : m.r2.toFixed(4);
+    const r2Txt = r2Text(m.r2);
     return `<tr class="model-row${isSel ? ' selected' : ''}" data-model="${m.name}" style="cursor:pointer;">
       <td class="use-cell"><input type="radio" name="modelRadio" class="model-radio" value="${m.name}" ${isSel?'checked':''} title="选用此模型进行预测"></td>
       <td>${m.label}${isBest ? ' <span class="badge-best">最佳</span>' : ''}</td>
@@ -212,7 +218,7 @@ function selectModel(name) {
 function renderCurrentModelBadge() {
   if (!els.currentModelBadge || !state.trainResult) return;
   const m = state.trainResult.models.find(x => x.name === state.selectedModel) || state.trainResult.models[0];
-  const r2Txt = isNaN(m.r2) ? '—' : m.r2.toFixed(4);
+  const r2Txt = r2Text(m.r2);
   const isBest = m.name === state.trainResult.best_model;
   els.currentModelBadge.innerHTML =
     `<span class="dot"></span>当前预测模型：${m.label}` +
@@ -238,9 +244,18 @@ function renderMainChart() {
       line: {color: '#2c7da0', width: 2.5} },
     { x: histYears, y: fitted, mode: 'lines', name: `${model.label} 拟合`,
       line: {color: '#6c757d', dash: 'dot', width: 2} },
-    { x: futureYears, y: baseline, mode: 'lines+markers', name: '基线预测',
+    { x: futureYears, y: baseline, mode: 'lines+markers', name: '基线预测 (统计模型)',
       line: {color: '#27ae60', dash: 'dash', width: 2} },
   ];
+
+  // 人口平衡方程理论基线：P_{t+1}=P_t·(1+CBR/1000−CDR/1000)+NetMigrations，
+  // 与统计模型互为对照，为预测提供人口学依据。
+  if (tr.demographic_baseline) {
+    traces.push({
+      x: futureYears, y: tr.demographic_baseline, mode: 'lines',
+      name: '人口平衡基线 (理论)', line: {color: '#9b59b6', dash: 'dot', width: 1.8},
+    });
+  }
 
   if (state.forecastResult && state.forecastResult.model_name === state.selectedModel) {
     traces.push({
@@ -248,17 +263,25 @@ function renderMainChart() {
       mode: 'lines+markers', name: '调整后预测',
       line: {color: '#e67e22', dash: 'dash', width: 2.5},
     });
+    if (state.forecastResult.demographic_forecast) {
+      traces.push({
+        x: futureYears, y: state.forecastResult.demographic_forecast, mode: 'lines',
+        name: '调整后人口平衡 (理论)', line: {color: '#af7ac5', dash: 'dot', width: 1.8},
+      });
+    }
   }
 
   const layout = {
-    title: `${tr.target_label} · ${model.label} (R²=${isNaN(model.r2)?'—':model.r2.toFixed(4)})`,
-    xaxis: {title: '年份', gridcolor: '#eef2f7'},
-    yaxis: {title: tr.target_label, tickformat: isPop ? ',.0f' : '.2f', gridcolor: '#eef2f7'},
+    title: `${tr.target_label} · ${model.label} (R²=${r2Text(model.r2)})`,
+    xaxis: {title: {text: '年份', standoff: 10}, gridcolor: '#eef2f7', automargin: true},
+    yaxis: {title: {text: tr.target_label, standoff: 8}, tickformat: isPop ? ',.0f' : '.2f', gridcolor: '#eef2f7', automargin: true},
     legend: {orientation: 'h', y: -0.2},
-    margin: {l: 70, r: 30, t: 60, b: 60},
+    margin: {l: 120, r: 30, t: 60, b: 60},
     hovermode: 'x unified',
   };
-  Plotly.newPlot(els.mainChart, traces, layout, {responsive: true, displayModeBar: false});
+  loadPlotly()
+    .then(() => Plotly.newPlot(els.mainChart, traces, layout, {responsive: true, displayModeBar: false}))
+    .catch((err) => { els.mainChart.innerHTML = `<p style="color:#c0392b;">❌ ${err.message}</p>`; });
 }
 
 // ==================== 特征重要性 ====================
@@ -353,6 +376,11 @@ async function runForecast() {
       location: state.trainResult.location,
       target: state.trainResult.target,
       model_name: state.selectedModel,
+      // 精确复用训练时参数，确保命中同一组模型（预测依据可控、可复现）
+      train_start: state.trainResult.train_start,
+      train_end: state.trainResult.train_end,
+      forecast_years: state.trainResult.forecast_years,
+      extrap_method: state.trainResult.extrap_method,
       overrides: state.overrides,
     });
     state.forecastResult = res.data;
@@ -413,9 +441,13 @@ function renderFutureTable() {
       const idx = parseInt(this.dataset.idx);
       const v = parseFloat(this.value);
       if (!isNaN(v)) {
-        // 写入 overrides（逐年份）
+        // 以“当前表格显示的数据源”为基准拷贝，避免显示值 ≠ 实际提交值的偏差：
+        // 有覆盖结果时基于 forecastResult，否则基于训练基线。
+        const baseSrc = state.forecastResult
+          ? state.forecastResult.future_indicators
+          : state.trainResult.future_indicators;
         if (!state.overrides[key]) {
-          const baseline = state.trainResult.future_indicators[key] || [];
+          const baseline = baseSrc[key] || [];
           state.overrides[key] = baseline.slice();
         }
         state.overrides[key][idx] = v;
@@ -443,6 +475,10 @@ async function doSensitivity() {
       target: state.trainResult.target,
       model_name: state.selectedModel,
       indicator: indicator,
+      train_start: state.trainResult.train_start,
+      train_end: state.trainResult.train_end,
+      forecast_years: state.trainResult.forecast_years,
+      extrap_method: state.trainResult.extrap_method,
       num_points: 40,
     });
     state.sensitivityResult = res.data;
@@ -474,7 +510,9 @@ function renderSensitivityChart() {
     legend: {orientation: 'h', y: -0.2},
     margin: {l: 70, r: 30, t: 60, b: 60},
   };
-  Plotly.newPlot(els.sensitivityChart, traces, layout, {responsive: true, displayModeBar: false});
+  loadPlotly()
+    .then(() => Plotly.newPlot(els.sensitivityChart, traces, layout, {responsive: true, displayModeBar: false}))
+    .catch((err) => { els.sensitivityChart.innerHTML = `<p style="color:#c0392b;">❌ ${err.message}</p>`; });
 }
 
 // ==================== 预测结果表 ====================

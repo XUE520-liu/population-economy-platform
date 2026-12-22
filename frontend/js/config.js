@@ -24,13 +24,16 @@ const API = {
         FORECAST: '/api/user-predict/forecast',
         SENSITIVITY: '/api/user-predict/sensitivity'
     },
+    // 经济服务统一挂在 /api/economy 前缀下，这里只保存相对子路径，
+    // 由 getEconomyUrl() 拼接，避免出现 /api/economy/api/xxx 的双重前缀。
     ECONOMY: {
         BASE: '/api/economy',
-        COUNTRIES: '/api/countries',
-        TREND: '/api/trend',
-        SUMMARY: '/api/summary',
-        FORECAST: '/api/forecast',
-        INDICATORS: '/api/indicators'
+        COUNTRIES: '/countries',
+        COUNTRY_INDICATORS: '/country-indicators',
+        TREND: '/trend',
+        SUMMARY: '/summary',
+        FORECAST: '/forecast',
+        INDICATORS: '/indicators'
     },
     TILES: {
         BASE: '/tiles/cog/tiles'
@@ -48,7 +51,15 @@ const API = {
         UPGRADE_ADMIN: '/api/v1/auth/upgrade-admin',
         REFRESH_TOKEN: '/api/v1/auth/token/refresh',
         LOGOUT: '/api/v1/auth/logout',
-        ME: '/api/v1/auth/me'
+        ME: '/api/v1/auth/me',
+        UPDATE_USERNAME: '/api/v1/auth/profile/username'
+    },
+    // 账号级收藏与意见反馈（与小程序共用同一套数据）
+    USER_CONTENT: {
+        FAVORITES: '/api/v1/favorites',
+        FAVORITE_TOGGLE: '/api/v1/favorites/toggle',
+        FEEDBACK: '/api/v1/feedback',
+        MY_FEEDBACK: '/api/v1/feedback/mine'
     },
     ADMIN: {
         USER_LIST: '/api/v1/admin/user/list',
@@ -95,6 +106,14 @@ const API = {
         JURY_APPLICATIONS: '/api/v1/admin/community/jury/applications',
         JURY_APPLICATION_REVIEW: (id) => `/api/v1/admin/community/jury/applications/${id}/review`,
     },
+    ANALYTICS: {
+        SUMMARY: '/api/v1/analytics/summary',
+        TOP_PAGES: '/api/v1/analytics/top-pages',
+        TOP_IPS: '/api/v1/analytics/top-ips',
+        RECENT: '/api/v1/analytics/recent',
+        REALTIME: '/api/v1/analytics/realtime',
+        WS: '/api/v1/analytics/ws'
+    },
     AI: {
         CHAT: '/api/v1/ai/chat',
         CONFIG: '/api/v1/ai/config',
@@ -109,6 +128,33 @@ const API = {
     },
     WEATHER: {
         ALL: '/api/weather/all'
+    },
+    LAB: {
+        PROVINCES: '/api/lab/provinces',
+        INDICATORS: '/api/lab/indicators',
+        TIMEMACHINE: '/api/lab/timemachine',
+        SNAPSHOT: '/api/lab/snapshot',
+        PROFILE: (code) => `/api/lab/profile/${code}`,
+        FORECAST_PARAMS: '/api/lab/forecast/params',
+        FORECAST_PRESETS: '/api/lab/forecast/presets',
+        FORECAST_RUN: '/api/lab/forecast/run',
+        FORECAST_VALIDATE: '/api/lab/forecast/validate',
+        EXPLAIN_PROVINCE: '/api/lab/explain/province',
+        EXPLAIN_GLOBAL: '/api/lab/explain/global',
+        AGE_META: '/api/lab/age/meta',
+        AGE_SERIES: '/api/lab/age/series',
+        AGE_SNAPSHOT: '/api/lab/age/snapshot',
+        ANOMALY_META: '/api/lab/anomaly/meta',
+        ANOMALY_RANKING: '/api/lab/anomaly/ranking',
+        ANOMALY_NATIONAL: '/api/lab/anomaly/national',
+        ANOMALY_PROVINCE: (code) => `/api/lab/anomaly/province/${code}`,
+        DETECTIVE_HEALTH: '/api/lab/detective/health',
+        DETECTIVE_FACTS: '/api/lab/detective/facts',
+        DETECTIVE_ASK: '/api/lab/detective/ask',
+        SIGNAL_META: '/api/lab/signal/meta',
+        SIGNAL_NATIONAL: '/api/lab/signal/national',
+        SIGNAL_RANKING: '/api/lab/signal/ranking',
+        SIGNAL_PROVINCE: (code) => `/api/lab/signal/province/${code}`
     },
     GEO: {
         REVERSE_GEOCODE: '/api/geo/reverse-geocode',

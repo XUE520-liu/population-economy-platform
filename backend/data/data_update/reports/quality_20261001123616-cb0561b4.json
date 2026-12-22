@@ -1,0 +1,18 @@
+{
+  "batch_id": "20261001123616-cb0561b4",
+  "generated_at": "2026-10-01 12:36:19",
+  "ml_backend": "ae",
+  "torch_available": true,
+  "panel_rows": 0,
+  "provinces": 0,
+  "indicants": [],
+  "score": 100.0,
+  "counts": {
+    "info": 0,
+    "warning": 0,
+    "error": 0
+  },
+  "by_rule": {},
+  "by_source": {},
+  "findings": []
+}

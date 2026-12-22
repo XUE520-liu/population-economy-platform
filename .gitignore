@@ -43,10 +43,17 @@ backend/outputs/*
 backend/test_results/*
 !backend/test_results/.gitkeep
 
+# --- WeChat mini program (delivered separately, not tracked in this repo) ---
+miniprogram/
+
+# --- Vector store cache generated at runtime (rebuilt on demand) ---
+backend/data/lab_detective/chroma/
+
 # --- Logs & runtime ---
 *.log
 *.err
 server.log*
+backend/logs/
 
 # --- Runtime databases (contain user/access data — never commit) ---
 backend/data/*.db

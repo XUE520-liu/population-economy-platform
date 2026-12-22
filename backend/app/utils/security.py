@@ -196,16 +196,20 @@ def send_email_captcha(email: str, captcha_code: str, scene: str = "register") -
         captcha_code: The captcha code to send.
         scene: register / reset_pwd.
     """
-    subject = "【人口经济平台】验证码"
+    subject = "【数见08】验证码"
     if scene == "reset_pwd":
-        subject = "【人口经济平台】重置密码验证码"
+        subject = "【数见08】重置密码验证码"
+    elif scene == "login_code":
+        subject = "【数见08】登录验证码"
+    elif scene == "bind_email":
+        subject = "【数见08】邮箱绑定验证码"
 
     body = f"""您好，
 
 您的验证码为：{captcha_code}
 验证码有效期为 {CAPTCHA_EXPIRE_MINUTES} 分钟，请勿泄露给他人。
 
--- 人口与经济数据分析平台
+-- 数见08
 """
 
     msg = MIMEMultipart()
@@ -240,7 +244,7 @@ def send_temp_password_email(email: str, temp_password: str) -> bool:
     captcha, a temporary password is generated, hashed, stored, and the
     plain-text version is emailed to the user.
     """
-    subject = "【人口经济平台】您的临时登录密码"
+    subject = "【数见08】您的临时登录密码"
 
     body = f"""您好，
 
@@ -249,7 +253,7 @@ def send_temp_password_email(email: str, temp_password: str) -> bool:
 请妥善保管，登录后请尽快修改密码。
 该密码仅本次有效，请勿泄露给他人。
 
--- 人口与经济数据分析平台
+-- 数见08
 """
 
     msg = MIMEMultipart()
@@ -274,6 +278,39 @@ def send_temp_password_email(email: str, temp_password: str) -> bool:
 
     except Exception as e:
         logger.error("Failed to send temp password email to %s: %s", email, str(e))
+        return False
+
+
+# --------------------------------------------------------------------------- #
+# Account notice email (login / binding notifications)
+# --------------------------------------------------------------------------- #
+def send_account_notice_email(email: str, title: str, lines: list[str]) -> bool:
+    """Send a plain-text account notice email (best effort, never raises)."""
+    subject = f"【数见08】{title}"
+    body = "\n".join(lines) + "\n\n-- 数见08\n"
+
+    msg = MIMEMultipart()
+    msg["From"] = SMTP_USER
+    msg["To"] = email
+    msg["Subject"] = subject
+    msg.attach(MIMEText(body, "plain", "utf-8"))
+
+    try:
+        if SMTP_USE_SSL:
+            server = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15)
+        else:
+            server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15)
+            server.starttls()
+
+        server.login(SMTP_USER, SMTP_PASSWORD)
+        server.sendmail(SMTP_USER, email, msg.as_string())
+        server.quit()
+
+        logger.info("Account notice email sent to %s (%s).", email, title)
+        return True
+
+    except Exception as e:
+        logger.error("Failed to send account notice to %s: %s", email, str(e))
         return False
 
 
@@ -307,7 +344,7 @@ def send_stranger_alert_email(event: dict) -> bool:
     ua = event.get("ua", "") or ""
     ts = event.get("ts", "")
 
-    subject = f"【人口经济平台】🚨 新访客告警 · {ip} ({geo_text})"
+    subject = f"【数见08】新访客告警 · {ip} ({geo_text})"
 
     body = f"""您好，
 
@@ -323,7 +360,7 @@ def send_stranger_alert_email(event: dict) -> bool:
 如非预期访客，请登录后台查看完整访问日志：
   /analytics.html
 
--- 人口与经济数据分析平台 · 自动告警
+-- 数见08 · 自动告警
 """
     msg = MIMEMultipart()
     msg["From"] = SMTP_USER

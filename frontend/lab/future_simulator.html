@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🔮 未来模拟器 · 情景分位预测 1-10 年</title>
+  <link rel="stylesheet" href="../css/lab/future_simulator.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar"><a href="/">← 返回总控中心</a></div>
+  <h1>🔮 未来模拟器</h1>
+  <p class="subtitle">拖动情景滑杆推演 1-10 年分位预测 · 中位曲线 + P10-P90 置信区间 · 回测质量透明可见</p>
+
+  <div class="card">
+    <h2>🎛️ 模拟设置</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>省份 / 直辖市 / 自治区</label>
+        <select id="provinceSelect"></select>
+      </div>
+      <div class="field">
+        <label>预测目标</label>
+        <select id="targetSelect"></select>
+      </div>
+      <div class="field">
+        <label>预测年数：<b id="horizonVal">5</b> 年</label>
+        <input type="range" id="horizon" min="1" max="10" step="1" value="5"
+               style="width:100%; accent-color:#2c7da0; cursor:pointer;" />
+      </div>
+    </div>
+    <div class="field" style="margin-top:0.9rem;">
+      <label>情景预设（点击套用，可在下方滑杆微调）</label>
+      <div class="preset-row" id="presetRow"></div>
+    </div>
+    <div class="field" style="margin-top:0.9rem;">
+      <label>情景滑杆 · 0 为按近期惯性自然外推</label>
+      <div class="slider-grid" id="sliderGrid"></div>
+    </div>
+    <div class="btn-row">
+      <button id="runBtn">🔮 开始模拟</button>
+      <button id="resetBtn" class="secondary">↺ 重置情景</button>
+    </div>
+    <div id="runErr" class="err"></div>
+  </div>
+
+  <div class="card result-card" id="resultCard">
+    <div id="disclaimerBox"></div>
+    <div class="grid-2">
+      <div>
+        <h2>📈 预测曲线 · 中位与 P10-P90 区间</h2>
+        <div class="chart-box"><div id="fcChart"></div></div>
+        <div class="quality-box" id="qualityBox"></div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <h2>📋 逐年预测值</h2>
+        <table>
+          <thead><tr><th>年份</th><th>P10</th><th>中位</th><th>P90</th></tr></thead>
+          <tbody id="fcTableBody"></tbody>
+        </table>
+        <p class="muted" style="margin-top:0.6rem;" id="srcNote"></p>
+      </div>
+    </div>
+  </div>
+
+  <footer>🔮 未来模拟器 · 分位回归 + 递归多步外推 · <span id="footNote">国家统计局分省年度数据</span></footer>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay"><div class="loading-spinner"></div></div>
+
+<script src="../js/lib/echarts.min.js" defer></script>
+<script src="../js/config.js?v=3" defer></script>
+<script src="../js/utils.js?v=2" defer></script>
+<script src="../js/lab/lab_common.js?v=1" defer></script>
+<script src="../js/lab/future_simulator.js" defer></script>
+</body>
+</html>

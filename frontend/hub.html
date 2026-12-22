@@ -9,1348 +9,10 @@
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+  <link rel="stylesheet" href="css/hub.css">
 
-    :root {
-      --bg-void: #02040b;
-      --bg-card: rgba(10, 18, 30, 0.5);
-      --cyan: #05d5ff;
-      --magenta: #d946ef;
-      --gold: #fbbf24;
-      --blue: #38bdf8;
-      --text-main: #e2e8ff;
-      --text-dim: #8399c9;
-      --border-cyan: rgba(5, 213, 255, 0.18);
-      --glow-cyan: 0 0 18px rgba(5, 213, 255, 0.4);
-      --glow-magenta: 0 0 18px rgba(217, 70, 239, 0.35);
-    }
-
-    body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background: var(--bg-void);
-      min-height: 100vh;
-      color: var(--text-main);
-      -webkit-font-smoothing: antialiased;
-      position: relative;
-      overflow-x: hidden;
-    }
-
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(5, 213, 255, 0.07) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(5, 213, 255, 0.07) 1px, transparent 1px);
-      background-size: 50px 50px;
-      animation: gridMove 20s linear infinite;
-      z-index: 0;
-      pointer-events: none;
-    }
-    @keyframes gridMove {
-      0% { background-position: 0 0; }
-      100% { background-position: 50px 50px; }
-    }
-
-    body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background: repeating-linear-gradient(
-        0deg, transparent, transparent 2px,
-        rgba(0, 0, 0, 0.15) 2px, rgba(0, 0, 0, 0.15) 4px
-      );
-      z-index: 0;
-      pointer-events: none;
-      opacity: 0.5;
-    }
-
-    .page-wrap {
-      position: relative;
-      z-index: 1;
-      max-width: 1480px;
-      margin: 0 auto;
-      padding: 30px 20px 0;
-    }
-
-    /* ================= 顶部导航栏 ================= */
-    .topnav {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      background: rgba(2, 6, 16, 0.82);
-      backdrop-filter: blur(18px) saturate(180%);
-      -webkit-backdrop-filter: blur(18px) saturate(180%);
-      border-bottom: 1px solid rgba(5, 213, 255, 0.22);
-      box-shadow: 0 6px 30px -12px rgba(5, 213, 255, 0.35);
-    }
-    .nav-inner {
-      max-width: 1480px;
-      margin: 0 auto;
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      text-decoration: none;
-      flex: 0 0 auto;
-      min-width: 0;
-    }
-    .brand .brand-icon {
-      font-size: 1.9rem;
-      filter: drop-shadow(0 0 10px rgba(5, 213, 255, 0.7));
-      animation: pulse-icon 3s ease-in-out infinite;
-    }
-    @keyframes pulse-icon {
-      0%, 100% { opacity: 0.85; transform: scale(1); }
-      50% { opacity: 1; transform: scale(1.08); }
-    }
-    .brand .brand-text {
-      font-size: 0.95rem;
-      font-weight: 800;
-      line-height: 1.25;
-      background: linear-gradient(135deg, var(--cyan) 0%, var(--magenta) 100%);
-      background-clip: text;
-      -webkit-background-clip: text;
-      color: transparent;
-      letter-spacing: 0.5px;
-    }
-    .brand .brand-text small {
-      display: block;
-      font-size: 0.68rem;
-      font-weight: 500;
-      color: var(--text-dim);
-      -webkit-text-fill-color: var(--text-dim);
-      letter-spacing: 1.5px;
-    }
-
-    .nav-toggle {
-      display: none;
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      border: 1px solid rgba(5, 213, 255, 0.35);
-      background: rgba(5, 213, 255, 0.08);
-      color: var(--cyan);
-      font-size: 1.15rem;
-      cursor: pointer;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.25s;
-      order: 3;
-    }
-    .nav-toggle:hover { box-shadow: var(--glow-cyan); }
-
-    /* 链接分区：左品牌固定、中间分组均分、中搜索居中、右用户区右对齐 */
-    .nav-links {
-      flex: 1 1 auto;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      order: 2;
-      min-width: 0;
-    }
-    .nav-links .nav-item,
-    .nav-links .nav-group { flex: 0 0 auto; justify-content: center; }
-    .nav-links .nav-item { justify-content: center; text-align: center; }
-
-    .nav-search {
-      order: 3;
-      flex: 0 1 258px;
-      min-width: 0;
-      max-width: 260px;
-    }
-
-    .nav-main {
-      display: none;
-    }
-
-    .nav-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      border-radius: 12px;
-      color: var(--text-main);
-      font-size: 0.92rem;
-      font-weight: 600;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      font-family: inherit;
-      text-decoration: none;
-      white-space: nowrap;
-      transition: all 0.25s;
-    }
-    .nav-item > i:first-child {
-      font-size: 1.08rem;
-      color: var(--cyan);
-      filter: drop-shadow(0 0 6px rgba(5, 213, 255, 0.55));
-      transition: all 0.25s;
-    }
-    .nav-item:hover {
-      background: rgba(5, 213, 255, 0.1);
-      box-shadow: inset 0 0 18px -6px rgba(5, 213, 255, 0.4);
-    }
-    .nav-item:hover > i:first-child { transform: scale(1.15); }
-    .nav-item .caret {
-      font-size: 0.62rem;
-      opacity: 0.6;
-      transition: transform 0.25s;
-    }
-    .nav-group:hover .nav-item .caret,
-    .nav-group.open .nav-item .caret { transform: rotate(180deg); }
-
-    .nav-group { position: relative; }
-    .dropdown {
-      position: absolute;
-      top: calc(100% + 12px);
-      left: 0;
-      min-width: 268px;
-      background: rgba(5, 11, 24, 0.96);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      border: 1px solid rgba(5, 213, 255, 0.3);
-      border-radius: 18px;
-      padding: 10px;
-      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.9),
-                  0 0 36px -12px rgba(5, 213, 255, 0.45);
-      opacity: 0;
-      visibility: hidden;
-      transform: translateY(10px);
-      transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
-      z-index: 200;
-    }
-    /* 悬浮桥接，避免鼠标移向菜单时中断 */
-    .dropdown::before {
-      content: "";
-      position: absolute;
-      top: -14px;
-      left: 0;
-      right: 0;
-      height: 14px;
-    }
-    .nav-group:hover .dropdown,
-    .nav-group:focus-within .dropdown,
-    .nav-group.open .dropdown {
-      opacity: 1;
-      visibility: visible;
-      transform: translateY(0);
-    }
-    .drop-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 9px 12px;
-      border-radius: 13px;
-      text-decoration: none;
-      color: var(--text-main);
-      transition: all 0.2s;
-    }
-    .drop-item:hover {
-      background: rgba(5, 213, 255, 0.12);
-      transform: translateX(5px);
-    }
-    .drop-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.08rem;
-      flex-shrink: 0;
-    }
-    .drop-text strong {
-      display: block;
-      font-size: 0.9rem;
-      color: #fff;
-      font-weight: 700;
-      margin-bottom: 1px;
-    }
-    .drop-text small {
-      display: block;
-      font-size: 0.72rem;
-      color: var(--text-dim);
-    }
-
-    /* 图标配色（导航下拉 / 卡片共用） */
-    .icon-cyan { background: linear-gradient(135deg, rgba(5,213,255,0.25), rgba(5,213,255,0.05)); color: var(--cyan); border: 1px solid rgba(5,213,255,0.4); box-shadow: 0 0 22px rgba(5,213,255,0.28); }
-    .icon-magenta { background: linear-gradient(135deg, rgba(217,70,239,0.25), rgba(217,70,239,0.05)); color: var(--magenta); border: 1px solid rgba(217,70,239,0.4); box-shadow: 0 0 22px rgba(217,70,239,0.28); }
-    .icon-gold { background: linear-gradient(135deg, rgba(251,191,36,0.25), rgba(251,191,36,0.05)); color: var(--gold); border: 1px solid rgba(251,191,36,0.4); box-shadow: 0 0 22px rgba(251,191,36,0.28); }
-    .icon-green { background: linear-gradient(135deg, rgba(34,197,94,0.25), rgba(34,197,94,0.05)); color: #22c55e; border: 1px solid rgba(34,197,94,0.4); box-shadow: 0 0 22px rgba(34,197,94,0.28); }
-    .icon-orange { background: linear-gradient(135deg, rgba(249,115,22,0.25), rgba(249,115,22,0.05)); color: #f97316; border: 1px solid rgba(249,115,22,0.4); box-shadow: 0 0 22px rgba(249,115,22,0.28); }
-    .icon-purple { background: linear-gradient(135deg, rgba(168,85,247,0.25), rgba(168,85,247,0.05)); color: #a855f7; border: 1px solid rgba(168,85,247,0.4); box-shadow: 0 0 22px rgba(168,85,247,0.28); }
-    .icon-blue { background: linear-gradient(135deg, rgba(56,189,248,0.25), rgba(56,189,248,0.05)); color: var(--blue); border: 1px solid rgba(56,189,248,0.4); box-shadow: 0 0 22px rgba(56,189,248,0.28); }
-    .icon-red { background: linear-gradient(135deg, rgba(239,68,68,0.25), rgba(239,68,68,0.05)); color: #ef4444; border: 1px solid rgba(239,68,68,0.4); box-shadow: 0 0 22px rgba(239,68,68,0.28); }
-    .icon-indigo { background: linear-gradient(135deg, rgba(108,92,231,0.25), rgba(108,92,231,0.05)); color: #6c5ce7; border: 1px solid rgba(108,92,231,0.4); box-shadow: 0 0 22px rgba(108,92,231,0.28); }
-
-    /* 搜索 */
-    .nav-search {
-      position: relative;
-    }
-    .nav-search-right {
-      order: 4;
-      flex: 0 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 16px;
-      min-width: 0;
-    }
-    .search-box {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(5, 213, 255, 0.07);
-      border: 1px solid rgba(5, 213, 255, 0.25);
-      border-radius: 24px;
-      padding: 9px 16px;
-      width: 200px;
-      transition: all 0.3s;
-    }
-    .search-box:focus-within {
-      width: 258px;
-      border-color: var(--cyan);
-      background: rgba(5, 213, 255, 0.12);
-      box-shadow: 0 0 22px -4px rgba(5, 213, 255, 0.5);
-    }
-    .search-box > i {
-      color: var(--cyan);
-      font-size: 0.9rem;
-    }
-    .search-box input {
-      background: transparent;
-      border: none;
-      outline: none;
-      color: #fff;
-      font-size: 0.87rem;
-      width: 100%;
-      font-family: inherit;
-    }
-    .search-box input::placeholder { color: var(--text-dim); }
-
-    .search-results {
-      position: absolute;
-      top: calc(100% + 12px);
-      right: 0;
-      min-width: 320px;
-      max-height: 400px;
-      overflow-y: auto;
-      background: rgba(5, 11, 24, 0.97);
-      backdrop-filter: blur(22px);
-      border: 1px solid rgba(5, 213, 255, 0.3);
-      border-radius: 16px;
-      padding: 8px;
-      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.9),
-                  0 0 30px -10px rgba(5, 213, 255, 0.4);
-      display: none;
-      z-index: 300;
-    }
-    .search-results.show { display: block; }
-    .search-item {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      padding: 9px 12px;
-      border-radius: 11px;
-      cursor: pointer;
-      text-decoration: none;
-      color: inherit;
-      transition: background 0.2s;
-    }
-    .search-item:hover, .search-item.active {
-      background: rgba(5, 213, 255, 0.13);
-    }
-    .si-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.95rem;
-      flex-shrink: 0;
-    }
-    .si-name { display: block; font-size: 0.88rem; color: #fff; font-weight: 600; }
-    .si-group { display: block; font-size: 0.7rem; color: var(--text-dim); margin-top: 1px; }
-    .search-empty {
-      padding: 22px 16px;
-      text-align: center;
-      color: var(--text-dim);
-      font-size: 0.86rem;
-    }
-    .search-empty i { display: block; font-size: 1.6rem; margin-bottom: 8px; color: rgba(5,213,255,0.5); }
-
-    /* 用户区 */
-    .nav-auth {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 0 0 auto;
-    }
-    .btn-auth {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 9px 18px;
-      border-radius: 22px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      text-decoration: none;
-      cursor: pointer;
-      border: 1px solid transparent;
-      font-family: inherit;
-      transition: all 0.25s;
-      white-space: nowrap;
-    }
-    .btn-login {
-      background: rgba(5, 213, 255, 0.1);
-      border-color: rgba(5, 213, 255, 0.4);
-      color: var(--cyan);
-    }
-    .btn-login:hover { background: rgba(5, 213, 255, 0.2); box-shadow: var(--glow-cyan); }
-    .btn-register {
-      background: linear-gradient(135deg, var(--cyan), #0a98c0);
-      color: #02060f;
-    }
-    .btn-register:hover { box-shadow: 0 0 20px rgba(5, 213, 255, 0.55); transform: translateY(-1px); }
-
-    .user-menu { position: relative; }
-    .user-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 14px 7px 10px;
-      border-radius: 24px;
-      background: rgba(34, 197, 94, 0.1);
-      border: 1px solid rgba(34, 197, 94, 0.4);
-      color: var(--text-main);
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      font-family: inherit;
-      transition: all 0.25s;
-      max-width: 210px;
-    }
-    .user-chip:hover { box-shadow: 0 0 18px rgba(34, 197, 94, 0.35); }
-    .user-chip .fa-circle-user { font-size: 1.35rem; color: #22c55e; }
-    .user-chip .user-name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .user-chip .fa-chevron-down { font-size: 0.62rem; opacity: 0.7; }
-    .user-menu:hover .user-chip .fa-chevron-down,
-    .user-menu.open .user-chip .fa-chevron-down { transform: rotate(180deg); }
-    .user-dropdown {
-      position: absolute;
-      top: calc(100% + 12px);
-      right: 0;
-      min-width: 190px;
-      background: rgba(5, 11, 24, 0.96);
-      backdrop-filter: blur(22px);
-      border: 1px solid rgba(34, 197, 94, 0.3);
-      border-radius: 16px;
-      padding: 8px;
-      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.9);
-      opacity: 0;
-      visibility: hidden;
-      transform: translateY(10px);
-      transition: all 0.25s;
-      z-index: 200;
-    }
-    .user-dropdown::before {
-      content: "";
-      position: absolute;
-      top: -14px;
-      left: 0;
-      right: 0;
-      height: 14px;
-    }
-    .user-menu:hover .user-dropdown,
-    .user-menu:focus-within .user-dropdown,
-    .user-menu.open .user-dropdown {
-      opacity: 1;
-      visibility: visible;
-      transform: translateY(0);
-    }
-
-    /* 通知铃铛 */
-    .notif-wrap { position: relative; display: inline-flex; align-items: center; }
-    .notif-bell {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background: rgba(0, 229, 255, 0.08);
-      border: 1px solid rgba(0, 229, 255, 0.3);
-      color: var(--cyan);
-      font-size: 1.05rem;
-      cursor: pointer;
-      font-family: inherit;
-      transition: all 0.25s;
-    }
-    .notif-bell:hover { box-shadow: 0 0 16px rgba(0, 229, 255, 0.4); transform: translateY(-1px); }
-    .notif-badge {
-      position: absolute;
-      top: -4px;
-      right: -4px;
-      min-width: 17px;
-      height: 17px;
-      padding: 0 4px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, #ff4d6d, #e11d48);
-      color: #fff;
-      font-size: 0.68rem;
-      font-weight: 800;
-      line-height: 17px;
-      text-align: center;
-      border: 1.5px solid rgba(5, 11, 24, 0.9);
-      box-shadow: 0 0 10px rgba(255, 77, 109, 0.6);
-      animation: notifPulse 1.6s infinite;
-    }
-    @keyframes notifPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.18); } }
-    .notif-panel {
-      position: absolute;
-      top: calc(100% + 12px);
-      right: 0;
-      width: 350px;
-      max-width: 86vw;
-      background: rgba(5, 11, 24, 0.97);
-      backdrop-filter: blur(22px);
-      border: 1px solid rgba(0, 229, 255, 0.3);
-      border-radius: 16px;
-      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.9);
-      opacity: 0;
-      visibility: hidden;
-      transform: translateY(10px);
-      transition: all 0.25s;
-      z-index: 300;
-      overflow: hidden;
-    }
-    .notif-wrap.open .notif-panel { opacity: 1; visibility: visible; transform: translateY(0); }
-    .notif-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 13px 16px;
-      border-bottom: 1px solid rgba(0, 229, 255, 0.15);
-    }
-    .notif-head strong { color: var(--text-main); font-size: 0.92rem; display: flex; align-items: center; gap: 8px; }
-    .notif-readall {
-      background: none; border: none; color: var(--cyan); font-size: 0.78rem; font-weight: 700;
-      cursor: pointer; font-family: inherit; padding: 4px 6px; border-radius: 8px;
-    }
-    .notif-readall:hover { background: rgba(0, 229, 255, 0.12); }
-    .notif-list { max-height: 340px; overflow-y: auto; padding: 6px; }
-    .notif-item {
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-      padding: 11px 12px;
-      border-radius: 12px;
-      cursor: pointer;
-      transition: background 0.2s;
-      position: relative;
-    }
-    .notif-item:hover { background: rgba(0, 229, 255, 0.07); }
-    .notif-item.unread { background: rgba(0, 229, 255, 0.06); }
-    .notif-item .ni-dot {
-      flex: 0 0 auto;
-      width: 8px; height: 8px; border-radius: 50%;
-      margin-top: 6px; background: transparent;
-    }
-    .notif-item.unread .ni-dot { background: #00e5ff; box-shadow: 0 0 8px #00e5ff; }
-    .notif-item .ni-body { min-width: 0; flex: 1; }
-    .notif-item .ni-text { color: var(--text-main); font-size: 0.84rem; line-height: 1.5; word-break: break-word; }
-    .notif-item .ni-time { color: var(--text-dim); font-size: 0.72rem; margin-top: 4px; display: block; }
-    .notif-item .ni-tag {
-      display: inline-block; font-size: 0.68rem; font-weight: 700; padding: 1px 7px; border-radius: 8px;
-      margin-bottom: 4px; background: rgba(217, 70, 239, 0.16); color: #e879f9; border: 1px solid rgba(217, 70, 239, 0.35);
-    }
-    .notif-empty { text-align: center; padding: 36px 20px; color: var(--text-dim); font-size: 0.85rem; }
-    .notif-empty i { font-size: 2rem; display: block; margin-bottom: 10px; opacity: 0.6; }
-    .notif-footer {
-      padding: 10px 16px; border-top: 1px solid rgba(0, 229, 255, 0.15); text-align: center;
-    }
-    .notif-footer a { color: var(--cyan); font-size: 0.8rem; font-weight: 700; text-decoration: none; }
-
-    .user-dropdown a, .user-dropdown button {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      width: 100%;
-      padding: 10px 14px;
-      border-radius: 11px;
-      background: transparent;
-      border: none;
-      color: var(--text-main);
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-      font-family: inherit;
-      text-decoration: none;
-      transition: background 0.2s;
-    }
-    .user-dropdown a:hover, .user-dropdown button:hover { background: rgba(5, 213, 255, 0.12); }
-    .user-dropdown i { color: var(--cyan); width: 18px; text-align: center; }
-    .user-dropdown .logout-item { color: #ef4444; }
-    .user-dropdown .logout-item i { color: #ef4444; }
-    .user-dropdown .dd-sep { height: 1px; background: rgba(5,213,255,0.15); margin: 6px 8px; }
-
-    /* ================= Hero ================= */
-    .hero {
-      background: linear-gradient(105deg,
-        rgba(5, 213, 255, 0.08) 0%,
-        rgba(217, 70, 239, 0.08) 100%);
-      border-radius: 32px;
-      padding: 42px 40px 34px;
-      border: 1px solid rgba(5, 213, 255, 0.25);
-      box-shadow:
-        0 0 60px -20px rgba(5, 213, 255, 0.3),
-        inset 0 0 60px -30px rgba(5, 213, 255, 0.15);
-      position: relative;
-      overflow: hidden;
-      margin: 4px 0 28px;
-    }
-    .hero::before {
-      content: "";
-      position: absolute;
-      top: -50%;
-      right: -20%;
-      width: 600px;
-      height: 600px;
-      background: radial-gradient(circle, rgba(5, 213, 255, 0.15) 0%, transparent 70%);
-      pointer-events: none;
-    }
-    .hero::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      width: 100%;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
-      animation: scanline 3s linear infinite;
-    }
-    @keyframes scanline {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(100%); }
-    }
-    .hero h1 {
-      font-size: 2.4rem;
-      font-weight: 800;
-      background: linear-gradient(135deg, var(--cyan) 0%, var(--magenta) 100%);
-      background-clip: text;
-      -webkit-background-clip: text;
-      color: transparent;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      filter: drop-shadow(0 0 16px rgba(5, 213, 255, 0.5));
-      letter-spacing: 0.5px;
-      margin-bottom: 14px;
-    }
-    .hero h1 i {
-      background: none;
-      color: var(--cyan);
-      font-size: 2.6rem;
-      filter: drop-shadow(0 0 10px var(--cyan));
-      animation: pulse-icon 2.5s ease-in-out infinite;
-    }
-    .hero-sub {
-      border-left: 4px solid var(--cyan);
-      padding-left: 18px;
-      color: var(--text-dim);
-      font-weight: 450;
-      font-size: 1rem;
-      max-width: 760px;
-      margin-bottom: 24px;
-    }
-    .hero-stats {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-    .stat-pill {
-      background: rgba(5, 213, 255, 0.08);
-      border: 1px solid rgba(5, 213, 255, 0.25);
-      border-radius: 40px;
-      padding: 10px 22px;
-      font-size: 0.88rem;
-      color: var(--cyan);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      backdrop-filter: blur(4px);
-      transition: all 0.3s;
-    }
-    .stat-pill:hover {
-      background: rgba(5, 213, 255, 0.15);
-      box-shadow: 0 0 20px rgba(5, 213, 255, 0.3);
-    }
-    .stat-pill strong { color: #fff; font-weight: 700; }
-
-    /* ================= 轮播图 ================= */
-    .carousel {
-      position: relative;
-      border-radius: 28px;
-      overflow: hidden;
-      border: 1px solid rgba(5, 213, 255, 0.3);
-      box-shadow: 0 30px 80px -30px rgba(5, 213, 255, 0.35),
-                  0 0 0 1px rgba(217, 70, 239, 0.08);
-      height: clamp(300px, 42vw, 460px);
-      margin-bottom: 10px;
-      background: #040810;
-    }
-    .slide {
-      position: absolute;
-      inset: 0;
-      background-size: cover;
-      background-position: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.55s ease-out;
-      will-change: opacity;
-    }
-    .slide.active {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .slide-overlay {
-      position: absolute;
-      inset: 0;
-      background:
-        linear-gradient(90deg, rgba(2,6,16,0.88) 0%, rgba(2,6,16,0.5) 46%, rgba(2,6,16,0.12) 100%),
-        linear-gradient(0deg, rgba(2,6,16,0.75) 0%, transparent 48%);
-    }
-    .slide-caption {
-      position: absolute;
-      left: 48px;
-      bottom: 48px;
-      max-width: 540px;
-      z-index: 3;
-    }
-    .slide-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 15px;
-      border-radius: 20px;
-      background: rgba(5, 213, 255, 0.16);
-      border: 1px solid rgba(5, 213, 255, 0.5);
-      color: var(--cyan);
-      font-size: 0.77rem;
-      font-weight: 700;
-      letter-spacing: 1.2px;
-      backdrop-filter: blur(6px);
-    }
-    .slide-caption h2 {
-      font-size: clamp(1.5rem, 3vw, 2.25rem);
-      font-weight: 800;
-      color: #fff;
-      margin: 15px 0 10px;
-      text-shadow: 0 2px 24px rgba(0, 0, 0, 0.7);
-      letter-spacing: 0.5px;
-    }
-    .slide-caption p {
-      color: rgba(226, 232, 255, 0.88);
-      font-size: 0.95rem;
-      line-height: 1.75;
-      margin-bottom: 22px;
-      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
-    }
-    .slide-cta {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      padding: 12px 27px;
-      border-radius: 30px;
-      background: linear-gradient(135deg, var(--cyan), #0a98c0);
-      color: #02060f;
-      font-weight: 700;
-      font-size: 0.9rem;
-      text-decoration: none;
-      box-shadow: 0 0 26px rgba(5, 213, 255, 0.45);
-      transition: all 0.3s;
-    }
-    .slide-cta:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 0 34px rgba(5, 213, 255, 0.65);
-      gap: 14px;
-    }
-    .car-arrow {
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 6;
-      width: 54px;
-      height: 54px;
-      border-radius: 50%;
-      border: 1px solid transparent;
-      background: transparent;
-      color: rgba(255, 255, 255, 0.78);
-      font-size: 1.15rem;
-      cursor: pointer;
-      transition: color 0.2s ease, transform 0.2s ease, background 0.2s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
-      line-height: 1;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
-    }
-    .car-arrow:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: #fff;
-      transform: translateY(-50%) scale(1.15);
-    }
-    .car-arrow:active {
-      transform: translateY(-50%) scale(0.92);
-    }
-    .car-arrow.prev { left: 16px; }
-    .car-arrow.next { right: 16px; }
-    .car-dots {
-      position: absolute;
-      bottom: 22px;
-      right: 44px;
-      z-index: 5;
-      display: flex;
-      gap: 9px;
-      align-items: center;
-    }
-    .car-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.28);
-      border: 1px solid rgba(5, 213, 255, 0.6);
-      cursor: pointer;
-      padding: 0;
-      transition: all 0.3s;
-    }
-    .car-dot.active {
-      background: var(--cyan);
-      box-shadow: 0 0 12px var(--cyan);
-      width: 26px;
-      border-radius: 6px;
-    }
-
-    /* ================= 区块标题 ================= */
-    .section-title {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 40px 0 20px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid rgba(5, 213, 255, 0.2);
-    }
-    .section-title i {
-      color: var(--cyan);
-      font-size: 1.4rem;
-      filter: drop-shadow(0 0 8px var(--cyan));
-    }
-    .section-title h2 {
-      font-size: 1.4rem;
-      font-weight: 700;
-      color: #fff;
-      letter-spacing: 0.3px;
-    }
-    .section-title .count {
-      margin-left: auto;
-      font-size: 0.85rem;
-      color: var(--text-dim);
-      background: rgba(5, 213, 255, 0.08);
-      padding: 4px 14px;
-      border-radius: 20px;
-      border: 1px solid rgba(5, 213, 255, 0.2);
-    }
-
-    /* ================= 新闻资讯 ================= */
-    .news-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-      gap: 20px;
-    }
-    .news-card {
-      background: rgba(8, 16, 30, 0.6);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(5, 213, 255, 0.18);
-      border-radius: 20px;
-      padding: 22px 24px;
-      text-decoration: none;
-      color: inherit;
-      display: block;
-      position: relative;
-      overflow: hidden;
-      transition: all 0.32s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-    .news-card::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      left: 20px;
-      right: 20px;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
-      opacity: 0;
-      transition: opacity 0.3s;
-    }
-    .news-card:hover {
-      transform: translateY(-5px);
-      border-color: rgba(5, 213, 255, 0.48);
-      box-shadow: 0 22px 50px -16px rgba(5, 213, 255, 0.3);
-    }
-    .news-card:hover::after { opacity: 1; }
-    .news-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 13px;
-    }
-    .news-tag {
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 4px 13px;
-      border-radius: 14px;
-      letter-spacing: 0.6px;
-    }
-    .tag-pop { background: rgba(5,213,255,0.16); color: var(--cyan); border: 1px solid rgba(5,213,255,0.4); }
-    .tag-eco { background: rgba(251,191,36,0.16); color: var(--gold); border: 1px solid rgba(251,191,36,0.4); }
-    .tag-city { background: rgba(34,197,94,0.16); color: #22c55e; border: 1px solid rgba(34,197,94,0.4); }
-    .tag-platform { background: rgba(217,70,239,0.16); color: var(--magenta); border: 1px solid rgba(217,70,239,0.4); }
-    .news-date { font-size: 0.76rem; color: var(--text-dim); }
-    .news-card h3 {
-      font-size: 1.06rem;
-      color: #fff;
-      font-weight: 700;
-      line-height: 1.45;
-      margin-bottom: 9px;
-    }
-    .news-card p {
-      font-size: 0.86rem;
-      color: var(--text-dim);
-      line-height: 1.7;
-      margin-bottom: 16px;
-    }
-    .news-more {
-      font-size: 0.83rem;
-      color: var(--cyan);
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      transition: gap 0.3s;
-    }
-    .news-card:hover .news-more { gap: 13px; }
-
-    /* ================= 功能卡片 ================= */
-    .filter-bar {
-      display: none;
-      align-items: center;
-      gap: 14px;
-      margin: -4px 0 16px;
-      padding: 10px 18px;
-      background: rgba(5, 213, 255, 0.07);
-      border: 1px solid rgba(5, 213, 255, 0.25);
-      border-radius: 14px;
-      font-size: 0.86rem;
-      color: var(--text-dim);
-    }
-    .filter-bar.show { display: flex; }
-    .filter-bar strong { color: var(--cyan); }
-    .filter-clear {
-      margin-left: auto;
-      background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-      color: #ef4444;
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 5px 14px;
-      border-radius: 18px;
-      cursor: pointer;
-      font-family: inherit;
-      transition: all 0.25s;
-    }
-    .filter-clear:hover { background: rgba(239, 68, 68, 0.22); }
-
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-      gap: 24px;
-    }
-    .card {
-      background: rgba(8, 16, 30, 0.6);
-      backdrop-filter: blur(20px) saturate(200%);
-      -webkit-backdrop-filter: blur(20px) saturate(200%);
-      border-radius: 24px;
-      padding: 28px 26px;
-      border: 1px solid rgba(5, 213, 255, 0.2);
-      box-shadow: 0 15px 40px -10px rgba(0, 0, 0, 0.9),
-                  inset 0 0 40px -15px rgba(5, 213, 255, 0.1);
-      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-      position: relative;
-      overflow: hidden;
-      text-decoration: none;
-      color: inherit;
-      display: block;
-    }
-    .card.hidden { display: none; }
-    .card::before {
-      content: "";
-      position: absolute;
-      top: 0; left: -100%;
-      width: 100%;
-      height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(5, 213, 255, 0.1), transparent);
-      transition: left 0.6s;
-    }
-    .card:hover::before { left: 100%; }
-    .card::after {
-      content: "";
-      position: absolute;
-      bottom: 0;
-      left: 20px;
-      right: 20px;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
-      opacity: 0;
-      transition: opacity 0.3s;
-    }
-    .card:hover {
-      transform: translateY(-6px);
-      border-color: rgba(5, 213, 255, 0.5);
-      box-shadow:
-        0 25px 60px -10px rgba(5, 213, 255, 0.35),
-        inset 0 0 50px -15px rgba(5, 213, 255, 0.2);
-    }
-    .card:hover::after { opacity: 1; }
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      margin-bottom: 16px;
-    }
-    .card-icon {
-      width: 58px;
-      height: 58px;
-      border-radius: 18px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.65rem;
-      flex-shrink: 0;
-    }
-    .card-title {
-      font-size: 1.2rem;
-      font-weight: 700;
-      color: #fff;
-      letter-spacing: 0.2px;
-    }
-    .card-badge {
-      display: inline-block;
-      font-size: 0.7rem;
-      padding: 3px 10px;
-      border-radius: 12px;
-      margin-left: 8px;
-      font-weight: 600;
-      letter-spacing: 0.3px;
-    }
-    .badge-new { background: rgba(34,197,94,0.2); color: #22c55e; border: 1px solid rgba(34,197,94,0.4); }
-    .badge-hot { background: rgba(249,115,22,0.2); color: #f97316; border: 1px solid rgba(249,115,22,0.4); }
-    .badge-core { background: rgba(5,213,255,0.2); color: var(--cyan); border: 1px solid rgba(5,213,255,0.4); }
-
-    .card-desc {
-      color: var(--text-dim);
-      font-size: 0.88rem;
-      line-height: 1.6;
-      margin-bottom: 18px;
-    }
-    .card-features {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-    .feature-tag {
-      background: rgba(5, 213, 255, 0.08);
-      border: 1px solid rgba(5, 213, 255, 0.2);
-      border-radius: 20px;
-      padding: 4px 12px;
-      font-size: 0.75rem;
-      color: var(--text-dim);
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .feature-tag i { font-size: 0.65rem; color: var(--cyan); }
-    .card-footer {
-      display: flex;
-      align-items: center;
-      padding-top: 14px;
-      border-top: 1px solid rgba(5, 213, 255, 0.12);
-    }
-    .card-link {
-      font-size: 0.88rem;
-      color: var(--cyan);
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      transition: gap 0.3s;
-    }
-    .card:hover .card-link {
-      gap: 12px;
-      text-shadow: 0 0 10px rgba(5, 213, 255, 0.6);
-    }
-
-    /* ================= 页脚 ================= */
-    footer {
-      text-align: center;
-      padding: 40px 20px 30px;
-      font-size: 0.8rem;
-      color: var(--text-dim);
-      border-top: 1px solid rgba(5, 213, 255, 0.12);
-      margin-top: 44px;
-      letter-spacing: 0.4px;
-    }
-    footer .footer-stats {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 40px;
-      margin-bottom: 16px;
-    }
-    footer .footer-stats div {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-    }
-    footer .footer-stats strong {
-      font-size: 1.4rem;
-      color: var(--cyan);
-      font-weight: 700;
-    }
-    footer .footer-stats span {
-      font-size: 0.75rem;
-      color: var(--text-dim);
-    }
-
-    /* ================= 响应式 ================= */
-    @media (max-width: 1100px) {
-      .brand .brand-text { display: none; }
-      .nav-links .nav-item > span { display: none; }
-      .nav-links .nav-item .caret { display: none; }
-      .nav-links .nav-item { padding: 10px 11px; gap: 0; }
-    }
-    @media (max-width: 980px) {
-      .nav-toggle { display: flex; }
-      .nav-search { flex: 1 1 auto; max-width: none; }
-      .nav-search-right { flex-direction: column; align-items: stretch; }
-
-      /* 平板/手机下采用折叠面板（通过 JS 切换 nav-main.open） */
-      .nav-links, .nav-search, .nav-search-right { display: none; }
-
-      .nav-main {
-        display: flex;
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 2px;
-        background: rgba(3, 8, 18, 0.98);
-        backdrop-filter: blur(24px);
-        border-bottom: 1px solid rgba(5, 213, 255, 0.25);
-        padding: 0 16px;
-        max-height: 0;
-        overflow: hidden;
-        transition: max-height 0.38s ease, padding 0.38s ease;
-        order: 5;
-      }
-      .nav-main .nav-links {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        justify-content: flex-start;
-        gap: 2px;
-      }
-      .nav-main .nav-links .nav-item,
-      .nav-main .nav-links .nav-group { justify-content: flex-start; }
-      .nav-main .nav-links .nav-item > span,
-      .nav-main .nav-links .nav-item .caret { display: inline; }
-      .nav-main .nav-links .nav-item { padding: 12px 14px; gap: 8px; }
-      .nav-main .nav-search { display: flex; margin: 10px 0 4px; width: 100%; max-width: none; }
-      .nav-main .nav-search-right {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 0;
-        margin-bottom: 6px;
-      }
-      .nav-main .nav-auth { justify-content: flex-start; }
-
-      .nav-main.open {
-        max-height: 82vh;
-        overflow-y: auto;
-        padding: 12px 16px 22px;
-      }
-      .nav-main .nav-item { width: 100%; padding: 12px 14px; justify-content: flex-start; }
-      .nav-main .nav-group .dropdown {
-        position: static;
-        min-width: 0;
-        opacity: 1;
-        visibility: visible;
-        transform: none;
-        border: none;
-        box-shadow: none;
-        background: rgba(5, 213, 255, 0.05);
-        border-radius: 12px;
-        margin: 2px 0 6px 10px;
-        padding: 0;
-        max-height: 0;
-        overflow: hidden;
-        transition: max-height 0.3s ease, padding 0.3s ease;
-      }
-      .nav-main .nav-group.open .dropdown {
-        max-height: 520px;
-        padding: 8px;
-      }
-      .dropdown::before, .user-dropdown::before { display: none; }
-      .nav-main .search-box { width: 100%; }
-      .nav-main .search-box:focus-within { width: 100%; }
-      .nav-main .search-results {
-        position: static;
-        min-width: 0;
-        margin-top: 8px;
-        box-shadow: none;
-      }
-      .nav-main .nav-auth { margin: 10px 0 0; justify-content: flex-start; }
-      .nav-main .user-dropdown {
-        position: static;
-        margin-top: 8px;
-        opacity: 1;
-        visibility: visible;
-        transform: none;
-        display: none;
-      }
-      .nav-main .user-menu.open .user-dropdown { display: block; }
-
-      .page-wrap { padding: 18px 14px 0; }
-      .hero { padding: 30px 24px 26px; border-radius: 24px; }
-      .hero h1 { font-size: 1.7rem; }
-      .slide-caption { left: 24px; right: 24px; bottom: 64px; }
-      .car-dots { right: 22px; bottom: 20px; }
-      .car-arrow { width: 38px; height: 38px; font-size: 0.95rem; }
-      .car-arrow:hover { background: rgba(255,255,255,0.08); color: #fff; }
-      .car-arrow.prev { left: 6px; }
-      .car-arrow.next { right: 6px; }
-      .cards, .news-grid { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 600px) {
-      .slide-caption p { display: none; }
-      .slide-caption { bottom: 58px; }
-      .slide-cta { padding: 10px 20px; font-size: 0.82rem; }
-      .stat-pill { font-size: 0.78rem; padding: 8px 16px; }
-    }
-
-    /* ================= 天气小组件 ================= */
-    .w-widget {
-      position: absolute;
-      top: 16px;
-      right: 16px;
-      z-index: 50;
-      width: 230px;
-      background: transparent;
-      border: none;
-      border-radius: 0;
-      padding: 8px 10px;
-      box-shadow: none;
-      transition: all 0.3s;
-      font-size: 0.82rem;
-    }
-    .w-widget.w-loading { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
-    .w-widget.w-error { border-color: rgba(239, 68, 68, 0.3); }
-    .w-main { display: flex; align-items: center; gap: 10px; }
-    .w-icon { width: 48px; height: 48px; flex-shrink: 0; }
-    .w-info { flex: 1; min-width: 0; }
-    .w-temp { font-size: 1.5rem; font-weight: 800; line-height: 1.1; color: var(--text-main); }
-    .w-temp small { font-size: 0.9rem; font-weight: 600; }
-    .w-text { font-size: 0.76rem; color: var(--cyan); font-weight: 600; }
-    .w-loc { font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; display: flex; align-items: center; gap: 4px; }
-    .w-loc i { font-size: 0.65rem; }
-    .w-chips { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-    .w-chip { background: rgba(5, 213, 255, 0.08); border: 1px solid rgba(5, 213, 255, 0.18); border-radius: 8px; padding: 3px 8px; font-size: 0.68rem; color: var(--text-main); white-space: nowrap; }
-    .w-chip i { font-size: 0.6rem; margin-right: 3px; opacity: 0.7; }
-    .w-chip.w-chip-warn { border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.1); color: var(--gold); }
-    .w-toggle { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 8px; padding: 4px 0; border: none; border-top: 1px solid rgba(5, 213, 255, 0.12); background: none; color: var(--text-dim); font-size: 0.7rem; cursor: pointer; font-family: inherit; transition: color 0.2s; }
-    .w-toggle:hover { color: var(--cyan); }
-    .w-toggle i { transition: transform 0.3s; }
-    .w-widget.w-open .w-toggle i { transform: rotate(180deg); }
-    .w-detail { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; }
-    .w-widget.w-open .w-detail { max-height: 600px; }
-    .w-detail-inner { padding-top: 8px; }
-    .w-sec { margin-bottom: 8px; }
-    .w-sec-title { font-size: 0.66rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; }
-    .w-fc-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 0.72rem; }
-    .w-fc-row .w-fc-day { width: 36px; flex-shrink: 0; color: var(--text-dim); }
-    .w-fc-row .w-fc-icon { width: 20px; height: 20px; flex-shrink: 0; }
-    .w-fc-row .w-fc-temp { color: var(--text-main); font-weight: 600; }
-    .w-astro { display: flex; gap: 12px; font-size: 0.7rem; color: var(--text-dim); }
-    .w-astro span { display: flex; align-items: center; gap: 4px; }
-    .w-astro i { color: var(--gold); }
-    .w-warn-item { background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 10px; padding: 6px 10px; font-size: 0.7rem; color: var(--gold); margin-top: 4px; }
-    .w-warn-item strong { color: #fff; }
-
-    /* --- animated weather icons (SVG + CSS) --- */
-    @keyframes w-sun-spin { from { transform-origin: center; transform: rotate(0); } to { transform: rotate(360deg); } }
-    @keyframes w-sun-glow { 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
-    @keyframes w-cloud-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
-    @keyframes w-rain-fall { 0% { transform: translateY(-2px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(16px); opacity: 0; } }
-    @keyframes w-bolt-flash { 0%, 88%, 100% { opacity: 0; } 90%, 94% { opacity: 1; } }
-    @keyframes w-snow-fall { 0% { transform: translateY(-2px) rotate(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(16px) rotate(180deg); opacity: 0; } }
-    @keyframes w-fog-slide { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
-    @keyframes w-haze-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.6; } }
-    .w-sun-rays { animation: w-sun-spin 12s linear infinite; transform-origin: 24px 24px; }
-    .w-sun-core { animation: w-sun-glow 3s ease-in-out infinite; }
-    .w-cloud-bob { animation: w-cloud-bob 4s ease-in-out infinite; }
-    .w-rain-drop { animation: w-rain-fall 1.2s linear infinite; }
-    .w-rain-drop:nth-child(2) { animation-delay: 0.3s; }
-    .w-rain-drop:nth-child(3) { animation-delay: 0.6s; }
-    .w-rain-drop:nth-child(4) { animation-delay: 0.9s; }
-    .w-bolt { animation: w-bolt-flash 2.5s ease-in-out infinite; }
-    .w-snow-flake { animation: w-snow-fall 2s linear infinite; }
-    .w-snow-flake:nth-child(2) { animation-delay: 0.5s; }
-    .w-snow-flake:nth-child(3) { animation-delay: 1s; }
-    .w-snow-flake:nth-child(4) { animation-delay: 1.5s; }
-    .w-fog-line { animation: w-fog-slide 3s ease-in-out infinite; }
-    .w-fog-line:nth-child(2) { animation-delay: 0.5s; }
-    .w-fog-line:nth-child(3) { animation-delay: 1s; }
-    .w-haze-ring { animation: w-haze-pulse 3s ease-in-out infinite; }
-    .w-haze-ring:nth-child(2) { animation-delay: 1s; }
-
-    @media (max-width: 1280px) {
-      .w-widget { display: none !important; }
-    }
-    @media (max-width: 540px) {
-      .w-widget { display: none !important; }
-    }
-  </style>
+  <!-- 首屏轮播图预加载，提升 LCP -->
+  <link rel="preload" as="image" href="img/carousel-1.jpg" fetchpriority="high">
 </head>
 <body>
 
@@ -1420,6 +82,48 @@
           <a class="drop-item" href="user_prediction.html">
             <span class="drop-icon icon-purple"><i class="fas fa-flask"></i></span>
             <span class="drop-text"><strong>自定义人口预测</strong><small>参数调节 · 场景模拟</small></span>
+          </a>
+        </div>
+      </div>
+
+      <!-- 未来实验室 -->
+      <div class="nav-group">
+        <span class="nav-item" tabindex="0">
+          <i class="fas fa-flask-vial"></i><span>未来实验室</span>
+          <i class="fas fa-chevron-down caret"></i>
+        </span>
+        <div class="dropdown">
+          <a class="drop-item" href="lab/time_machine.html">
+            <span class="drop-icon icon-cyan"><i class="fas fa-hourglass-half"></i></span>
+            <span class="drop-text"><strong>省域时间机器</strong><small>25 年回放 · 全国快照逐帧</small></span>
+          </a>
+          <a class="drop-item" href="lab/future_simulator.html">
+            <span class="drop-icon icon-orange"><i class="fas fa-wand-magic-sparkles"></i></span>
+            <span class="drop-text"><strong>未来模拟器</strong><small>情景滑杆 · 分位预测区间</small></span>
+          </a>
+          <a class="drop-item" href="lab/ai_insight.html">
+            <span class="drop-icon icon-purple"><i class="fas fa-brain"></i></span>
+            <span class="drop-text"><strong>AI 揭秘</strong><small>SHAP 贡献度 · 模型关注点</small></span>
+          </a>
+          <a class="drop-item" href="lab/city_id.html">
+            <span class="drop-icon icon-green"><i class="fas fa-address-card"></i></span>
+            <span class="drop-text"><strong>省份身份证</strong><small>六维雷达 · 全国位次</small></span>
+          </a>
+          <a class="drop-item" href="lab/age_machine.html">
+            <span class="drop-icon icon-magenta"><i class="fas fa-user-clock"></i></span>
+            <span class="drop-text"><strong>年龄结构时间机器</strong><small>老少抚养 · 老龄化跨段回放</small></span>
+          </a>
+          <a class="drop-item" href="lab/county_shrink.html">
+            <span class="drop-icon icon-indigo"><i class="fas fa-arrow-trend-down"></i></span>
+            <span class="drop-text"><strong>消失的县城</strong><small>省级口径 · 收缩连降观察</small></span>
+          </a>
+          <a class="drop-item" href="lab/detective.html">
+            <span class="drop-icon icon-purple"><i class="fas fa-user-secret"></i></span>
+            <span class="drop-text"><strong>数据侦探</strong><small>核实事实库 · 追问数据出处</small></span>
+          </a>
+          <a class="drop-item" href="lab/eco_weather.html">
+            <span class="drop-icon icon-gold"><i class="fas fa-traffic-light"></i></span>
+            <span class="drop-text"><strong>人口经济天气预报</strong><small>六指标信号灯 · 晴雨回放</small></span>
           </a>
         </div>
       </div>
@@ -1543,6 +247,47 @@
 
         <div class="nav-group">
           <button class="nav-item" type="button">
+            <i class="fas fa-flask-vial"></i><span>未来实验室</span>
+            <i class="fas fa-chevron-down caret"></i>
+          </button>
+          <div class="dropdown">
+            <a class="drop-item" href="lab/time_machine.html">
+              <span class="drop-icon icon-cyan"><i class="fas fa-hourglass-half"></i></span>
+              <span class="drop-text"><strong>省域时间机器</strong><small>25 年回放 · 全国快照逐帧</small></span>
+            </a>
+            <a class="drop-item" href="lab/future_simulator.html">
+              <span class="drop-icon icon-orange"><i class="fas fa-wand-magic-sparkles"></i></span>
+              <span class="drop-text"><strong>未来模拟器</strong><small>情景滑杆 · 分位预测区间</small></span>
+            </a>
+            <a class="drop-item" href="lab/ai_insight.html">
+              <span class="drop-icon icon-purple"><i class="fas fa-brain"></i></span>
+              <span class="drop-text"><strong>AI 揭秘</strong><small>SHAP 贡献度 · 模型关注点</small></span>
+            </a>
+            <a class="drop-item" href="lab/city_id.html">
+              <span class="drop-icon icon-green"><i class="fas fa-address-card"></i></span>
+              <span class="drop-text"><strong>省份身份证</strong><small>六维雷达 · 全国位次</small></span>
+            </a>
+            <a class="drop-item" href="lab/age_machine.html">
+              <span class="drop-icon icon-magenta"><i class="fas fa-user-clock"></i></span>
+              <span class="drop-text"><strong>年龄结构时间机器</strong><small>老少抚养 · 老龄化跨段回放</small></span>
+            </a>
+            <a class="drop-item" href="lab/county_shrink.html">
+              <span class="drop-icon icon-indigo"><i class="fas fa-arrow-trend-down"></i></span>
+              <span class="drop-text"><strong>消失的县城</strong><small>省级口径 · 收缩连降观察</small></span>
+            </a>
+            <a class="drop-item" href="lab/detective.html">
+              <span class="drop-icon icon-purple"><i class="fas fa-user-secret"></i></span>
+              <span class="drop-text"><strong>数据侦探</strong><small>核实事实库 · 追问数据出处</small></span>
+            </a>
+            <a class="drop-item" href="lab/eco_weather.html">
+              <span class="drop-icon icon-gold"><i class="fas fa-traffic-light"></i></span>
+              <span class="drop-text"><strong>人口经济天气预报</strong><small>六指标信号灯 · 晴雨回放</small></span>
+            </a>
+          </div>
+        </div>
+
+        <div class="nav-group">
+          <button class="nav-item" type="button">
             <i class="fas fa-comments"></i><span>社区 · AI</span>
             <i class="fas fa-chevron-down caret"></i>
           </button>
@@ -1637,7 +382,7 @@
         <a class="slide-cta" href="index.html">进入人口趋势洞察 <i class="fas fa-arrow-right"></i></a>
       </div>
     </div>
-    <div class="slide" style="background-image:url('img/carousel-2.jpg');">
+    <div class="slide" data-bg="img/carousel-2.jpg">
       <div class="slide-overlay"></div>
       <div class="slide-caption">
         <span class="slide-tag"><i class="fas fa-city"></i> 城市化</span>
@@ -1646,7 +391,7 @@
         <a class="slide-cta" href="population_density_map.html">查看人口密度地图 <i class="fas fa-arrow-right"></i></a>
       </div>
     </div>
-    <div class="slide" style="background-image:url('img/carousel-3.jpg');">
+    <div class="slide" data-bg="img/carousel-3.jpg">
       <div class="slide-overlay"></div>
       <div class="slide-caption">
         <span class="slide-tag"><i class="fas fa-chart-line"></i> 数据洞察</span>
@@ -1655,7 +400,7 @@
         <a class="slide-cta" href="prediction.html">开始数据预测 <i class="fas fa-arrow-right"></i></a>
       </div>
     </div>
-    <div class="slide" style="background-image:url('img/carousel-4.jpg');">
+    <div class="slide" data-bg="img/carousel-4.jpg">
       <div class="slide-overlay"></div>
       <div class="slide-caption">
         <span class="slide-tag"><i class="fas fa-earth-americas"></i> 全球对比</span>
@@ -1664,7 +409,7 @@
         <a class="slide-cta" href="global_comparison.html">打开全球对比 <i class="fas fa-arrow-right"></i></a>
       </div>
     </div>
-    <div class="slide" style="background-image:url('img/carousel-5.jpg');">
+    <div class="slide" data-bg="img/carousel-5.jpg">
       <div class="slide-overlay"></div>
       <div class="slide-caption">
         <span class="slide-tag"><i class="fas fa-users"></i> 社区论坛</span>
@@ -1693,6 +438,7 @@
         <span class="news-date">2022-11</span>
       </div>
       <h3>全球人口正式突破 80 亿</h3>
+      <button type="button" class="news-fav" data-fav-id="news-population-80b" aria-label="收藏该资讯"><i class="fa-regular fa-bookmark"></i></button>
       <p>联合国《世界人口展望》显示，全球人口于 2022 年 11 月达到 80 亿，预计 2080 年代达到约 103 亿峰值后趋于回落。</p>
       <span class="news-more">查看相关分析 <i class="fas fa-arrow-right"></i></span>
     </a>
@@ -1703,6 +449,7 @@
         <span class="news-date">2023-04</span>
       </div>
       <h3>印度成为世界第一人口大国</h3>
+      <button type="button" class="news-fav" data-fav-id="news-india-largest" aria-label="收藏该资讯"><i class="fa-regular fa-bookmark"></i></button>
       <p>联合国数据显示，印度人口在 2023 年超过中国，成为全球人口最多的国家，亚洲人口格局迎来历史性变化。</p>
       <span class="news-more">查看相关分析 <i class="fas fa-arrow-right"></i></span>
     </a>
@@ -1713,6 +460,7 @@
         <span class="news-date">2023-01</span>
       </div>
       <h3>中国人口进入负增长阶段</h3>
+      <button type="button" class="news-fav" data-fav-id="news-china-negative" aria-label="收藏该资讯"><i class="fa-regular fa-bookmark"></i></button>
       <p>统计数据显示，2022 年末全国人口较上年减少，出生人口首次低于死亡人口，老龄化加速与经济结构调整并行。</p>
       <span class="news-more">查看相关分析 <i class="fas fa-arrow-right"></i></span>
     </a>
@@ -1723,6 +471,7 @@
         <span class="news-date">持续追踪</span>
       </div>
       <h3>全球城市化率跨越 55%</h3>
+      <button type="button" class="news-fav" data-fav-id="news-urbanization-55" aria-label="收藏该资讯"><i class="fa-regular fa-bookmark"></i></button>
       <p>世界银行数据显示，全球城市人口占比已超过 55%，城市群持续成为经济增长与人口流动的核心承载地。</p>
       <span class="news-more">查看相关分析 <i class="fas fa-arrow-right"></i></span>
     </a>
@@ -1733,6 +482,7 @@
         <span class="news-date">NEW</span>
       </div>
       <h3>自定义人口预测实验上线</h3>
+      <button type="button" class="news-fav" data-fav-id="news-user-prediction" aria-label="收藏该资讯"><i class="fa-regular fa-bookmark"></i></button>
       <p>自由调节出生率、死亡率、GDP 等变量，多模型拟合模拟不同政策场景下的人口演变轨迹，亲手推演未来。</p>
       <span class="news-more">前往体验 <i class="fas fa-arrow-right"></i></span>
     </a>
@@ -1743,6 +493,7 @@
         <span class="news-date">NEW</span>
       </div>
       <h3>社区论坛与 AI 助手开放</h3>
+      <button type="button" class="news-fav" data-fav-id="news-community-ai" aria-label="收藏该资讯"><i class="fa-regular fa-bookmark"></i></button>
       <p>图文发帖、三级评论互动与信誉体系，以及专注人口经济问答、主动指引页面的 AI 助手，现已向注册用户开放。</p>
       <span class="news-more">前往社区 <i class="fas fa-arrow-right"></i></span>
     </a>
@@ -1891,6 +642,150 @@
       </div>
     </a>
 
+    <a href="lab/time_machine.html" class="card" data-search="省域时间机器 回放 历史 快照 排名 演变 播放 年份 省份 时间机器">
+      <div class="card-header">
+        <div class="card-icon icon-cyan"><i class="fas fa-hourglass-half"></i></div>
+        <div class="card-title">省域时间机器 <span class="card-badge badge-new">新增</span></div>
+      </div>
+      <div class="card-desc">
+        一键回放 31 个省级行政区 25 年人口经济演变，播放指针逐年读数；全国单年快照逐帧播放，观察十强省份位次更替。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 逐年回放</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 全国快照</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 十强位次</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </a>
+
+    <a href="lab/future_simulator.html" class="card" data-search="未来模拟器 情景 滑杆 分位 预测 置信区间 推演 中位 模拟">
+      <div class="card-header">
+        <div class="card-icon icon-orange"><i class="fas fa-wand-magic-sparkles"></i></div>
+        <div class="card-title">未来模拟器 <span class="card-badge badge-new">新增</span></div>
+      </div>
+      <div class="card-desc">
+        拖动情景滑杆推演未来 1-10 年：出生率、城镇化、经济增速随心组合，输出中位曲线与 P10-P90 置信区间，回测质量透明可见。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 情景滑杆</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 分位区间</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 回测质量</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </a>
+
+    <a href="lab/ai_insight.html" class="card" data-search="AI 揭秘 SHAP 解释 贡献度 特征重要性 黑箱 模型 可解释">
+      <div class="card-header">
+        <div class="card-icon icon-purple"><i class="fas fa-brain"></i></div>
+        <div class="card-title">AI 揭秘 <span class="card-badge badge-new">新增</span></div>
+      </div>
+      <div class="card-desc">
+        打开预测模型的黑箱：SHAP 贡献度逐项拆解每个省份的预测依据，正负作用一目了然，并明确提示模型关注点不等于因果。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> SHAP 拆解</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 正负贡献</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 全国重要性</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </a>
+
+    <a href="lab/city_id.html" class="card" data-search="省份身份证 雷达 位次 档案 画像 排名 六维 身份证">
+      <div class="card-header">
+        <div class="card-icon icon-green"><i class="fas fa-address-card"></i></div>
+        <div class="card-title">省份身份证 <span class="card-badge badge-new">新增</span></div>
+      </div>
+      <div class="card-desc">
+        一省一档：六维能力雷达 + 全国位次徽章 + 近 5 年均值 + 人口经济双轴成长史，各指标按最新发布年份取值。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 六维雷达</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 全国位次</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 成长史</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </a>
+
+    <a href="lab/age_machine.html" class="card" data-search="年龄结构时间机器 老龄化 少子化 抚养比 65岁 0-14 年轻型 老龄社会 超老龄 阶段 门槛">
+      <div class="card-header">
+        <div class="card-icon icon-magenta"><i class="fas fa-user-clock"></i></div>
+        <div class="card-title">年龄结构时间机器 <span class="card-badge badge-new">二期</span></div>
+      </div>
+      <div class="card-desc">
+        回放 31 省 2002 年以来少儿与老年人口占比、三大抚养比的逐年变化，自动标注年轻型、老龄化、老龄社会、超老龄社会四个阶段，看清每省跨过 7%、14%、20% 门槛的年份。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 阶段自动标注</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 跨省门槛对比</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 23 年逐年回放</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </a>
+
+    <a href="lab/county_shrink.html" class="card" data-search="消失的县城 人口收缩 收缩 连降 峰值回撤 东北 黑龙江 省份 省级口径 县域">
+      <div class="card-header">
+        <div class="card-icon icon-indigo"><i class="fas fa-arrow-trend-down"></i></div>
+        <div class="card-title">消失的县城 <span class="card-badge badge-new">二期</span></div>
+      </div>
+      <div class="card-desc">
+        县级常住人口持续数据尚未公开，本模块诚实采用省级口径观察人口收缩：峰值年份与回撤幅度、连续减少年数、近 5 年与近 10 年增速、全国收缩省份榜单，一省一轨迹。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 收缩省份榜单</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 连降年数追踪</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 口径透明声明</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </a>
+
+    <a href="lab/detective.html" class="card" data-search="数据侦探 问答 事实库 语义检索 数据出处 追问 大模型 核实 依据 离线">
+      <div class="card-header">
+        <div class="card-icon icon-purple"><i class="fas fa-user-secret"></i></div>
+        <div class="card-title">数据侦探 <span class="card-badge badge-new">二期</span></div>
+      </div>
+      <div class="card-desc">
+        向数据侦探提问人口与经济问题：答案只从数百条经核实的事实中检索生成，每条回答附数据依据（省份、年份、指标），断网时自动切换本地检索，超出人口经济范围的问题会被拒绝。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 逐条数据依据</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 语义检索问答</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 离线可用兜底</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </a>
+
+    <a href="lab/eco_weather.html" class="card" data-search="人口经济天气预报 信号灯 晴 多云 雨 常住人口 GDP 出生率 死亡率 城镇化 预警 播放 排行">
+      <div class="card-header">
+        <div class="card-icon icon-gold"><i class="fas fa-traffic-light"></i></div>
+        <div class="card-title">人口经济天气预报 <span class="card-badge badge-new">二期</span></div>
+      </div>
+      <div class="card-desc">
+        把常住人口、GDP、人均 GDP、城镇化率、出生率、死亡率的年度变化按固定规则转成晴、多云、雨三色信号灯，全国与 31 省逐年天气一键回放，谁在转雨一目了然。
+      </div>
+      <div class="card-features">
+        <span class="feature-tag"><i class="fas fa-check"></i> 六指标信号灯</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 历年天气播放</span>
+        <span class="feature-tag"><i class="fas fa-check"></i> 省际晴雨排行</span>
+      </div>
+      <div class="card-footer">
+        <span class="card-link">进入模块 <i class="fas fa-arrow-right"></i></span>
+      </div>
+    </a>
+
     <a href="community.html" class="card" data-search="社区论坛 发帖 评论 点赞 收藏 举报 评审 信誉 互动 社区">
       <div class="card-header">
         <div class="card-icon icon-green"><i class="fas fa-users"></i></div>
@@ -2011,910 +906,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/utils.js"></script>
-<script>
-(function () {
-  'use strict';
-
-  /* ---------------- 认证状态 (see js/utils.js) ---------------- */
-
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-
-  var adminSection = document.getElementById('adminSection');
-  var adminCards = document.getElementById('adminCards');
-
-  function setAdminVisible(isAdmin) {
-    Array.prototype.forEach.call(document.querySelectorAll('.nav-admin-group'), function (el) {
-      el.style.display = isAdmin ? '' : 'none';
-    });
-    adminSection.style.display = isAdmin ? '' : 'none';
-    adminCards.style.display = isAdmin ? 'grid' : 'none';
-  }
-
-  async function doLogout() {
-    try {
-      var token = localStorage.getItem(AUTH_KEY);
-      if (token) {
-        await fetch(API.AUTH.LOGOUT, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
-        });
-      }
-    } catch (e) { /* 忽略网络错误，本地仍清除 */ }
-    localStorage.removeItem(AUTH_KEY);
-    localStorage.removeItem('auth_refresh_token');
-    localStorage.removeItem(USER_KEY);
-    window.location.href = '/';
-  }
-
-  function buildUserMenu(idx, auth) {
-    var name = (auth.user.username || auth.user.email || '用户') + '#' + auth.user.uid;
-    var mid = 'userMenu_' + idx;
-    var tid = 'userChip_' + idx;
-    var lid = 'navLogout_' + idx;
-    var html =
-      '<div class="user-menu" id="' + mid + '">' +
-      '  <button class="user-chip" type="button" id="' + tid + '">' +
-      '    <i class="fas fa-circle-user"></i>' +
-      '    <span class="user-name">' + esc(name) + '</span>' +
-      '    <i class="fas fa-chevron-down"></i>' +
-      '  </button>' +
-      '  <div class="user-dropdown">' +
-      '    <a href="profile.html"><i class="fas fa-id-card"></i> 个人中心</a>' +
-      '    <a href="community.html"><i class="fas fa-users"></i> 我的社区</a>' +
-      '    <div class="dd-sep"></div>' +
-      '    <button type="button" class="logout-item" id="' + lid + '"><i class="fas fa-right-from-bracket"></i> 退出登录</button>' +
-      '  </div>' +
-      '</div>';
-    return { html: html, mid: mid, tid: tid, lid: lid };
-  }
-
-  /* ---------------- 通知铃铛 ---------------- */
-  function buildNotifBell(idx) {
-    return '<div class="notif-wrap" id="notifWrap_' + idx + '">' +
-      '<button class="notif-bell" type="button" id="notifBell_' + idx + '" aria-label="通知">' +
-        '<i class="fas fa-bell"></i>' +
-        '<span class="notif-badge" id="notifBadge_' + idx + '" style="display:none;">0</span>' +
-      '</button>' +
-      '<div class="notif-panel">' +
-        '<div class="notif-head"><strong><i class="fas fa-bell"></i> 消息通知</strong>' +
-          '<button type="button" class="notif-readall" id="notifReadAll_' + idx + '">全部已读</button></div>' +
-        '<div class="notif-list" id="notifList_' + idx + '">' +
-          '<div class="notif-empty"><i class="fas fa-bell-slash"></i>暂无消息</div></div>' +
-      '</div>' +
-    '</div>';
-  }
-
-  var NOTIF_TYPE_META = {
-    like: { tag: '点赞', href: '' },
-    comment: { tag: '评论', href: '' },
-    bookmark: { tag: '收藏', href: '' },
-    report_handled: { tag: '举报处理', href: '' },
-    reputation_change: { tag: '信誉变动', href: 'profile.html' },
-    jury_apply: { tag: '评审员申请', href: 'admin_moderation.html' },
-    jury_result: { tag: '评审结果', href: 'community.html' },
-    system: { tag: '系统', href: '' }
-  };
-
-  function notifTimeAgo(iso) {
-    try {
-      var d = new Date(iso);
-      var diff = (Date.now() - d.getTime()) / 1000;
-      if (isNaN(diff)) return '';
-      if (diff < 60) return '刚刚';
-      if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
-      if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
-      if (diff < 86400 * 30) return Math.floor(diff / 86400) + ' 天前';
-      var p = function (n) { return String(n).padStart(2, '0'); };
-      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-    } catch (e) { return ''; }
-  }
-
-  function initNotifBell(idx, auth) {
-    var wrap = document.getElementById('notifWrap_' + idx);
-    if (!wrap) return;
-    var bell = document.getElementById('notifBell_' + idx);
-    var badge = document.getElementById('notifBadge_' + idx);
-    var list = document.getElementById('notifList_' + idx);
-    var readAllBtn = document.getElementById('notifReadAll_' + idx);
-    var token = auth.token;
-
-    async function fetchList() {
-      try {
-        var res = await fetch(API.COMMUNITY.NOTIFICATIONS + '?limit=30', {
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
-        var data = await res.json();
-        if (data && data.code === 200 && data.data) return data.data;
-      } catch (e) { /* ignore */ }
-      return null;
-    }
-
-    function render(data) {
-      if (!data) return;
-      var unread = data.unread_count || 0;
-      if (unread > 0) {
-        badge.style.display = '';
-        badge.textContent = unread > 99 ? '99+' : String(unread);
-      } else {
-        badge.style.display = 'none';
-      }
-      var notifs = data.notifications || [];
-      if (!notifs.length) {
-        list.innerHTML = '<div class="notif-empty"><i class="fas fa-bell-slash"></i>暂无消息</div>';
-        return;
-      }
-      list.innerHTML = notifs.map(function (n) {
-        var meta = NOTIF_TYPE_META[n.type] || { tag: '消息', href: '' };
-        return '<div class="notif-item' + (n.is_read ? '' : ' unread') + '" data-id="' + n.id + '" data-type="' + esc(n.type) + '">' +
-          '<span class="ni-dot"></span>' +
-          '<div class="ni-body">' +
-            '<span class="ni-tag">' + esc(meta.tag) + '</span>' +
-            '<div class="ni-text">' + esc(n.content) + '</div>' +
-            '<span class="ni-time">' + notifTimeAgo(n.created_at) + '</span>' +
-          '</div>' +
-        '</div>';
-      }).join('');
-    }
-
-    function refresh() { return fetchList().then(render); }
-
-    bell.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var open = wrap.classList.toggle('open');
-      if (open) refresh();
-    });
-    document.addEventListener('click', function (e) {
-      if (!wrap.contains(e.target)) wrap.classList.remove('open');
-    });
-
-    readAllBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      fetch(API.COMMUNITY.NOTIFICATION_READ_ALL, {
-        method: 'PUT',
-        headers: { 'Authorization': 'Bearer ' + token }
-      }).then(refresh).catch(function () { });
-    });
-
-    list.addEventListener('click', function (e) {
-      var item = e.target.closest ? e.target.closest('.notif-item') : null;
-      if (!item) return;
-      var id = item.getAttribute('data-id');
-      var type = item.getAttribute('data-type');
-      var meta = NOTIF_TYPE_META[type] || { href: '' };
-      fetch(API.COMMUNITY.NOTIFICATION_READ(id), {
-        method: 'PUT',
-        headers: { 'Authorization': 'Bearer ' + token }
-      }).then(function () {
-        if (meta.href) { window.location.href = meta.href; }
-        else { refresh(); wrap.classList.remove('open'); }
-      }).catch(function () {
-        if (meta.href) { window.location.href = meta.href; }
-      });
-    });
-
-    refresh();
-    setInterval(refresh, 60000);
-  }
-
-  function renderAuthTo(container, idx, auth) {
-    if (auth) {
-      var r = buildUserMenu(idx, auth);
-      container.innerHTML = buildNotifBell(idx) + r.html;
-      var menu = document.getElementById(r.mid);
-      var chip = document.getElementById(r.tid);
-      initNotifBell(idx, auth);
-      chip.addEventListener('click', function (e) {
-        e.stopPropagation();
-        menu.classList.toggle('open');
-      });
-      document.addEventListener('click', function (e) {
-        if (!menu.contains(e.target)) menu.classList.remove('open');
-      });
-      document.getElementById(r.lid).addEventListener('click', function () { doLogout(); });
-    } else {
-      container.innerHTML =
-        '<a class="btn-auth btn-login" href="login.html"><i class="fas fa-right-to-bracket"></i> 登录</a>' +
-        '<a class="btn-auth btn-register" href="register.html">注册</a>';
-    }
-  }
-
-  function renderAuth() {
-    var auth = getAuth();
-    var isAdmin = !!(auth && auth.user.role === 1);
-    setAdminVisible(isAdmin);
-    var i = 0;
-    Array.prototype.forEach.call(document.querySelectorAll('.nav-auth'), function (c) {
-      renderAuthTo(c, i++, auth);
-    });
-  }
-
-  renderAuth();
-
-  /* ---------------- 页面内搜索 ---------------- */
-  var PAGES = [
-    { name: '人口趋势洞察', url: 'index.html', icon: 'fa-chart-line', color: 'icon-cyan', group: '数据洞察', keywords: '人口 趋势 折线 对比 排行 地球 首页 洞察' },
-    { name: '全球人口经济对比', url: 'global_comparison.html', icon: 'fa-earth-americas', color: 'icon-blue', group: '数据洞察', keywords: '全球 对比 GDP 柱状 散点 年份 国家 KPI' },
-    { name: '人口密度地图', url: 'population_density_map.html', icon: 'fa-map', color: 'icon-green', group: '数据洞察', keywords: '密度 地图 瓦片 热力 空间 分布 城市' },
-    { name: '三维趋势预测', url: 'three_d_trend.html', icon: 'fa-cube', color: 'icon-orange', group: '数据洞察', keywords: '3D 三维 柱状 立体 旋转 趋势' },
-    { name: '地理天气探索', url: 'weather_explorer.html', icon: 'fa-cloud-sun-rain', color: 'icon-cyan', group: '数据洞察', keywords: '地理 天气 城市 国家 地图 人口 经济 探索 预报' },
-    { name: '人口数据预测', url: 'prediction.html', icon: 'fa-crystal-ball', color: 'icon-magenta', group: '预测分析', keywords: '人口 预测 XGBoost SHAP 机器学习 模型' },
-    { name: '经济指标预测', url: 'economic_prediction.html', icon: 'fa-coins', color: 'icon-gold', group: '预测分析', keywords: '经济 GDP 增长率 人均 预测 多项式' },
-    { name: '自定义人口预测', url: 'user_prediction.html', icon: 'fa-flask', color: 'icon-purple', group: '预测分析', keywords: '自定义 实验 出生率 死亡率 场景 模拟 参数' },
-    { name: '社区论坛', url: 'community.html', icon: 'fa-users', color: 'icon-green', group: '社区 · AI', keywords: '社区 论坛 发帖 评论 点赞 收藏 举报 互动' },
-    { name: 'AI 智能助手', url: 'ai_assistant.html', icon: 'fa-robot', color: 'icon-purple', group: '社区 · AI', keywords: 'AI 助手 问答 机器人 对话 大模型' },
-    { name: '个人中心', url: 'profile.html', icon: 'fa-id-card', color: 'icon-cyan', group: '账户', keywords: '个人 中心 资料 账号 设置 密码' },
-    { name: '访问统计', url: 'analytics.html', icon: 'fa-chart-radar', color: 'icon-magenta', group: '管理', keywords: '统计 PV UV 在线 访问 看板', admin: true },
-    { name: '举报工单处理', url: 'admin_moderation.html', icon: 'fa-gavel', color: 'icon-red', group: '管理', keywords: '举报 工单 评审 处罚 封禁 风控', admin: true },
-    { name: '下载日志管理', url: 'admin_downloads.html', icon: 'fa-download', color: 'icon-indigo', group: '管理', keywords: '下载 日志 审计 追溯 记录', admin: true },
-    { name: 'API 文档', url: '/docs', icon: 'fa-code', color: 'icon-cyan', group: '管理', keywords: 'API 文档 swagger 接口 开发', admin: true },
-    { name: 'ReDoc 文档', url: '/redoc', icon: 'fa-book', color: 'icon-magenta', group: '管理', keywords: 'redoc 文档 接口 规范 开发', admin: true }
-  ];
-
-  function visiblePages() {
-    var auth = getAuth();
-    var isAdmin = !!(auth && auth.user.role === 1);
-    return PAGES.filter(function (p) { return !p.admin || isAdmin; });
-  }
-
-  function matchPage(p, q) {
-    return (p.name + ' ' + p.keywords + ' ' + p.group).toLowerCase().indexOf(q) !== -1;
-  }
-
-  function resultsHtml(q) {
-    var list = visiblePages();
-    if (q) list = list.filter(function (p) { return matchPage(p, q); });
-    if (!list.length) {
-      return '<div class="search-empty"><i class="fas fa-robot"></i>未找到相关功能页面<br>换个关键词试试，如「人口」「GDP」「社区」</div>';
-    }
-    return list.slice(0, 8).map(function (p, i) {
-      return '<a class="search-item' + (i === 0 ? ' active' : '') + '" href="' + p.url + '">' +
-        '<span class="si-icon ' + p.color + '"><i class="fas ' + p.icon + '"></i></span>' +
-        '<span><span class="si-name">' + p.name + '</span>' +
-        '<span class="si-group">' + p.group + '</span></span></a>';
-    }).join('');
-  }
-
-  var filterBar = document.getElementById('filterBar');
-  var filterCount = document.getElementById('filterCount');
-  var filterKeyword = document.getElementById('filterKeyword');
-  var coreCards = Array.prototype.slice.call(document.querySelectorAll('#coreCards .card'));
-  var lastInput = null;
-
-  function filterCards(q) {
-    var shown = 0;
-    coreCards.forEach(function (card) {
-      var hay = (card.getAttribute('data-search') || '').toLowerCase();
-      var hit = !q || hay.indexOf(q) !== -1;
-      card.classList.toggle('hidden', !hit);
-      if (hit) shown++;
-    });
-    if (q) {
-      filterBar.classList.add('show');
-      filterCount.textContent = shown;
-      filterKeyword.textContent = lastInput ? lastInput.value.trim() : '';
-    } else {
-      filterBar.classList.remove('show');
-    }
-  }
-
-  function bindSearch(inputEl, resultsEl) {
-    inputEl.addEventListener('input', function () {
-      var q = inputEl.value.trim().toLowerCase();
-      lastInput = inputEl;
-      if (q) {
-        resultsEl.innerHTML = resultsHtml(q);
-      } else {
-        resultsEl.innerHTML = '';
-      }
-      resultsEl.classList.toggle('show', !!q);
-      filterCards(q);
-    });
-    inputEl.addEventListener('focus', function () {
-      var q = inputEl.value.trim().toLowerCase();
-      if (q) {
-        resultsEl.innerHTML = resultsHtml(q);
-        resultsEl.classList.add('show');
-      }
-    });
-    inputEl.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') {
-        var first = resultsEl.querySelector('.search-item');
-        if (first) { window.location.href = first.getAttribute('href'); }
-      } else if (e.key === 'Escape') {
-        inputEl.value = '';
-        resultsEl.classList.remove('show');
-        resultsEl.innerHTML = '';
-        filterCards('');
-        inputEl.blur();
-      }
-    });
-  }
-
-  // 桌面端搜索
-  var searchInput = document.getElementById('navSearchInput');
-  var searchResults = document.getElementById('searchResults');
-  bindSearch(searchInput, searchResults);
-
-  // 移动端搜索
-  var mSearchInput = document.querySelector('.navSearchInputMobile');
-  var mSearchResults = document.querySelector('.searchResultsMobile');
-  if (mSearchInput && mSearchResults) {
-    bindSearch(mSearchInput, mSearchResults);
-  }
-
-  document.addEventListener('click', function (e) {
-    if (!e.target.closest('.nav-search')) {
-      Array.prototype.forEach.call(document.querySelectorAll('.search-results'), function (r) {
-        r.classList.remove('show');
-      });
-    }
-  });
-
-  document.getElementById('filterClear').addEventListener('click', function () {
-    searchInput.value = '';
-    if (mSearchInput) mSearchInput.value = '';
-    searchResults.classList.remove('show');
-    if (mSearchResults) mSearchResults.classList.remove('show');
-    filterCards('');
-  });
-
-  /* ---------------- 轮播图 ---------------- */
-  var carousel = document.getElementById('carousel');
-  var slides = Array.prototype.slice.call(carousel.querySelectorAll('.slide'));
-  var dotsBox = document.getElementById('carDots');
-  var curIdx = 0, timer = null;
-
-  slides.forEach(function (_, i) {
-    var dot = document.createElement('button');
-    dot.className = 'car-dot' + (i === 0 ? ' active' : '');
-    dot.setAttribute('aria-label', '第 ' + (i + 1) + ' 张');
-    dot.addEventListener('click', function () { go(i); });
-    dotsBox.appendChild(dot);
-  });
-  var dots = Array.prototype.slice.call(dotsBox.children);
-
-  function go(i, userAction) {
-    var len = slides.length;
-    var nextIdx = ((i % len) + len) % len;
-    if (nextIdx === curIdx && userAction) {
-      // 刷新停留计时
-      lastTickMs = Date.now();
-      return;
-    }
-    curIdx = nextIdx;
-    slides.forEach(function (s, k) { s.classList.toggle('active', k === curIdx); });
-    dots.forEach(function (d, k) { d.classList.toggle('active', k === curIdx); });
-    lastTickMs = Date.now();
-  }
-  function next() { go(curIdx + 1, false); }
-
-  // 用单一 setTimeout 循环：避免反复 clearInterval/setInterval 造成抖动
-  var timer = null, paused = false;
-  var INTERVAL_MS = 5000;
-  var lastTickMs = Date.now();
-
-  function tick() {
-    stopLoop();
-    timer = setTimeout(function () {
-      if (!paused && !document.hidden) {
-        var now = Date.now();
-        if (now - lastTickMs >= INTERVAL_MS) {
-          next();
-          lastTickMs = Date.now();
-        }
-      }
-      tick();
-    }, 200);
-  }
-  function stopLoop() { if (timer) { clearTimeout(timer); timer = null; } }
-  function startLoop() {
-    lastTickMs = Date.now();
-    tick();
-  }
-  function pause() { paused = true; }
-  function resume() {
-    paused = false;
-    lastTickMs = Date.now();
-  }
-
-  document.getElementById('carPrev').addEventListener('click', function () { go(curIdx - 1, true); });
-  document.getElementById('carNext').addEventListener('click', function () { go(curIdx + 1, true); });
-  carousel.addEventListener('mouseenter', pause);
-  carousel.addEventListener('mouseleave', resume);
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { pause(); stopLoop(); } else { startLoop(); }
-  });
-  // 预加载后续图，减小首次切换的解码抖动
-  (function preload() {
-    for (var i = 0; i < slides.length; i++) {
-      var el = slides[i];
-      var bg = el.style.backgroundImage || '';
-      var m = bg.match(/url\(["']?([^"']+)["']?\)/);
-      if (m && m[1]) { var img = new Image(); img.src = m[1]; }
-    }
-  })();
-  startLoop();
-
-  /* ---------------- 移动端菜单 ---------------- */
-  var navToggle = document.getElementById('navToggle');
-  var navMain = document.getElementById('navMain');
-
-  navToggle.addEventListener('click', function () {
-    var open = navMain.classList.toggle('open');
-    navToggle.innerHTML = open ? '<i class="fas fa-xmark"></i>' : '<i class="fas fa-bars"></i>';
-    navMain.setAttribute('aria-hidden', String(!open));
-  });
-
-  // 仅 navMain 内部的分组按钮生效（桌面端分组改为纯 :hover 悬浮展开）
-  Array.prototype.forEach.call(document.querySelectorAll('#navMain .nav-group > .nav-item[type="button"]'), function (btn) {
-    btn.addEventListener('click', function (e) {
-      if (window.innerWidth <= 980) {
-        e.preventDefault();
-        btn.parentElement.classList.toggle('open');
-      }
-    });
-  });
-
-  // 点击菜单内链接后收起移动端面板
-  navMain.addEventListener('click', function (e) {
-    if (e.target.closest('a') && window.innerWidth <= 980) {
-      navMain.classList.remove('open');
-      navToggle.innerHTML = '<i class="fas fa-bars"></i>';
-      navMain.setAttribute('aria-hidden', 'true');
-    }
-  });
-
-})();
-
-/* ================= 天气小组件 ================= */
-(function () {
-  'use strict';
-
-  var widget = document.getElementById('weatherWidget');
-  if (!widget) return;
-
-  // --- animated SVG icon templates ---
-  var ICONS = {
-    sunny: '<svg viewBox="0 0 48 48" width="48" height="48">'
-      + '<g class="w-sun-rays">'
-      + '<line x1="24" y1="4" x2="24" y2="11" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>'
-      + '<line x1="38.5" y1="9.5" x2="33.5" y2="14.5" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>'
-      + '<line x1="44" y1="24" x2="37" y2="24" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>'
-      + '<line x1="38.5" y1="38.5" x2="33.5" y2="33.5" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>'
-      + '<line x1="24" y1="44" x2="24" y2="37" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>'
-      + '<line x1="9.5" y1="38.5" x2="14.5" y2="33.5" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>'
-      + '<line x1="4" y1="24" x2="11" y2="24" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>'
-      + '<line x1="9.5" y1="9.5" x2="14.5" y2="14.5" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>'
-      + '</g>'
-      + '<circle class="w-sun-core" cx="24" cy="24" r="9" fill="#fbbf24"/>'
-      + '<circle cx="24" cy="24" r="6" fill="#fde68a"/>'
-      + '</svg>',
-
-    cloudy: '<svg viewBox="0 0 48 48" width="48" height="48">'
-      + '<g class="w-sun-rays" transform="translate(-4 -4) scale(0.6)">'
-      + '<line x1="24" y1="4" x2="24" y2="11" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>'
-      + '<line x1="38.5" y1="9.5" x2="33.5" y2="14.5" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>'
-      + '<line x1="44" y1="24" x2="37" y2="24" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>'
-      + '<line x1="4" y1="24" x2="11" y2="24" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>'
-      + '</g>'
-      + '<g class="w-cloud-bob">'
-      + '<path d="M16 34 Q10 34 10 28 Q10 22 16 22 Q18 16 26 16 Q34 16 36 24 Q42 24 42 30 Q42 34 36 34 Z" '
-      + 'fill="rgba(148,163,184,0.9)" stroke="rgba(148,163,184,1)" stroke-width="0.5"/>'
-      + '</g>'
-      + '</svg>',
-
-    overcast: '<svg viewBox="0 0 48 48" width="48" height="48">'
-      + '<g class="w-cloud-bob">'
-      + '<path d="M12 22 Q8 22 8 18 Q8 14 12 14 Q14 10 20 10 Q26 10 28 16 Q32 16 32 20 Q32 22 28 22 Z" '
-      + 'fill="rgba(100,116,139,0.85)"/>'
-      + '</g>'
-      + '<g class="w-cloud-bob" style="animation-delay:1s">'
-      + '<path d="M16 38 Q12 38 12 34 Q12 30 16 30 Q18 26 24 26 Q30 26 32 32 Q38 32 38 36 Q38 38 32 38 Z" '
-      + 'fill="rgba(148,163,184,0.9)"/>'
-      + '</g>'
-      + '</svg>',
-
-    rain: '<svg viewBox="0 0 48 48" width="48" height="48">'
-      + '<g class="w-cloud-bob">'
-      + '<path d="M14 24 Q8 24 8 18 Q8 12 14 12 Q16 6 24 6 Q32 6 34 14 Q40 14 40 20 Q40 24 34 24 Z" '
-      + 'fill="rgba(100,116,139,0.95)" stroke="rgba(71,85,105,1)" stroke-width="0.5"/>'
-      + '</g>'
-      + '<line class="w-rain-drop" x1="16" y1="28" x2="14" y2="34" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>'
-      + '<line class="w-rain-drop" x1="24" y1="28" x2="22" y2="34" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>'
-      + '<line class="w-rain-drop" x1="32" y1="28" x2="30" y2="34" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>'
-      + '<line class="w-rain-drop" x1="20" y1="28" x2="18" y2="34" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>'
-      + '</svg>',
-
-    thunder: '<svg viewBox="0 0 48 48" width="48" height="48">'
-      + '<g class="w-cloud-bob">'
-      + '<path d="M14 22 Q8 22 8 16 Q8 10 14 10 Q16 4 24 4 Q32 4 34 12 Q40 12 40 18 Q40 22 34 22 Z" '
-      + 'fill="rgba(71,85,105,0.95)" stroke="rgba(51,65,85,1)" stroke-width="0.5"/>'
-      + '</g>'
-      + '<path class="w-bolt" d="M24 24 L18 34 L22 34 L18 44 L28 30 L24 30 L28 24 Z" fill="#fbbf24" '
-      + 'stroke="#f59e0b" stroke-width="0.5"/>'
-      + '<line class="w-rain-drop" x1="14" y1="26" x2="12" y2="32" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/>'
-      + '<line class="w-rain-drop" x1="34" y1="26" x2="32" y2="32" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/>'
-      + '</svg>',
-
-    snow: '<svg viewBox="0 0 48 48" width="48" height="48">'
-      + '<g class="w-cloud-bob">'
-      + '<path d="M14 22 Q8 22 8 16 Q8 10 14 10 Q16 4 24 4 Q32 4 34 12 Q40 12 40 18 Q40 22 34 22 Z" '
-      + 'fill="rgba(186,194,210,0.95)" stroke="rgba(148,163,184,1)" stroke-width="0.5"/>'
-      + '</g>'
-      + '<g class="w-snow-flake" transform="translate(14 28)"><circle cx="0" cy="0" r="1.8" fill="#e0f2fe"/></g>'
-      + '<g class="w-snow-flake" transform="translate(22 28)"><circle cx="0" cy="0" r="1.8" fill="#e0f2fe"/></g>'
-      + '<g class="w-snow-flake" transform="translate(30 28)"><circle cx="0" cy="0" r="1.8" fill="#e0f2fe"/></g>'
-      + '<g class="w-snow-flake" transform="translate(18 28)"><circle cx="0" cy="0" r="1.5" fill="#e0f2fe"/></g>'
-      + '</svg>',
-
-    fog: '<svg viewBox="0 0 48 48" width="48" height="48">'
-      + '<g class="w-fog-line" transform="translate(0 14)">'
-      + '<path d="M6 4 Q14 0 22 4 Q30 8 42 4" stroke="rgba(148,163,184,0.6)" stroke-width="3" fill="none" stroke-linecap="round"/></g>'
-      + '<g class="w-fog-line" transform="translate(0 22)">'
-      + '<path d="M4 4 Q14 8 24 4 Q32 0 44 4" stroke="rgba(148,163,184,0.7)" stroke-width="3" fill="none" stroke-linecap="round"/></g>'
-      + '<g class="w-fog-line" transform="translate(0 30)">'
-      + '<path d="M6 4 Q14 0 22 4 Q30 8 42 4" stroke="rgba(148,163,184,0.6)" stroke-width="3" fill="none" stroke-linecap="round"/></g>'
-      + '<g class="w-fog-line" transform="translate(0 38)">'
-      + '<path d="M4 4 Q14 8 24 4 Q32 0 44 4" stroke="rgba(148,163,184,0.5)" stroke-width="3" fill="none" stroke-linecap="round"/></g>'
-      + '</svg>',
-
-    haze: '<svg viewBox="0 0 48 48" width="48" height="48">'
-      + '<circle class="w-haze-ring" cx="24" cy="24" r="14" fill="none" stroke="rgba(148,163,184,0.4)" stroke-width="2"/>'
-      + '<circle class="w-haze-ring" cx="24" cy="24" r="9" fill="none" stroke="rgba(148,163,184,0.5)" stroke-width="2"/>'
-      + '<circle cx="24" cy="24" r="5" fill="rgba(148,163,184,0.3)"/>'
-      + '</svg>',
-
-    unknown: '<svg viewBox="0 0 48 48" width="48" height="48">'
-      + '<path d="M14 30 Q8 30 8 24 Q8 18 14 18 Q16 12 24 12 Q32 12 34 20 Q40 20 40 26 Q40 30 34 30 Z" '
-      + 'fill="rgba(148,163,184,0.6)" stroke="rgba(148,163,184,0.8)" stroke-width="0.5"/>'
-      + '<text x="24" y="40" text-anchor="middle" font-size="8" fill="rgba(148,163,184,0.8)">?</text>'
-      + '</svg>'
-  };
-
-  // small icon for forecast rows
-  var SMALL_ICONS = {};
-  Object.keys(ICONS).forEach(function (k) {
-    SMALL_ICONS[k] = ICONS[k].replace(/width="48"/g, 'width="20"').replace(/height="48"/g, 'height="20"');
-  });
-
-  // --- QWeather indices name map (type -> short label) ---
-  var IDX_NAMES = {
-    '1': '运动', '2': '洗车', '3': '穿衣', '4': '钓鱼', '5': '紫外线',
-    '6': '旅游', '7': '花粉', '8': '舒适度', '9': '感冒', '10': '空气污染',
-    '11': '空调', '12': '过敏', '13': '太阳镜', '14': '风寒', '15': '交通', '16': '路况'
-  };
-
-  // --- helpers ---
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-
-  function getIcon(category) {
-    return ICONS[category] || ICONS.unknown;
-  }
-
-  function getSmallIcon(category) {
-    return SMALL_ICONS[category] || SMALL_ICONS.unknown;
-  }
-
-  function buildLocationName(loc) {
-    if (!loc) return '未知位置';
-    var parts = [];
-    if (loc.adm1 && loc.adm1 !== loc.name) parts.push(loc.adm1);
-    if (loc.adm2 && loc.adm2 !== loc.name && loc.adm2 !== loc.adm1) parts.push(loc.adm2);
-    if (loc.name) parts.push(loc.name);
-    // prefer county-level: if adm2 is county-level, use it
-    if (loc.adm2 && loc.adm2 !== loc.name) return loc.adm2;
-    return parts.join(' · ') || loc.name || '未知位置';
-  }
-
-  // --- render ---
-  function render(d) {
-    if (!d || !d.now) {
-      widget.className = 'w-widget w-error';
-      widget.innerHTML = '<i class="fas fa-cloud-slash"></i> <span>天气数据获取失败</span>';
-      return;
-    }
-
-    var now = d.now;
-    var loc = buildLocationName(d.location);
-    var iconCat = now.iconCategory || 'unknown';
-    var temp = now.temp || '--';
-    var text = now.text || '';
-
-    // chips: air quality + key indices
-    var chips = [];
-    if (d.air && d.air.aqi) {
-      var aqiCat = d.air.category || '';
-      var aqiColor = aqiCat.indexOf('优') >= 0 ? '' :
-        (aqiCat.indexOf('良') >= 0 ? '' : ' w-chip-warn');
-      chips.push('<span class="w-chip' + aqiColor + '"><i class="fas fa-wind"></i>AQI ' +
-        esc(d.air.aqi) + ' ' + esc(aqiCat) + '</span>');
-    }
-
-    // find UV index (type 5)
-    if (d.indices && d.indices.length) {
-      for (var i = 0; i < d.indices.length; i++) {
-        var idx = d.indices[i];
-        if (idx.type === '5' || idx.name === '紫外线指数') {
-          chips.push('<span class="w-chip"><i class="fas fa-sun"></i>UV ' +
-            esc(idx.level || idx.category || '--') + '</span>');
-          break;
-        }
-      }
-    }
-
-    // wind chip
-    if (now.windDir && now.windScale) {
-      chips.push('<span class="w-chip"><i class="fas fa-leaf"></i>' +
-        esc(now.windDir) + '风 ' + esc(now.windScale) + '级</span>');
-    }
-
-    // humidity chip
-    if (now.humidity) {
-      chips.push('<span class="w-chip"><i class="fas fa-droplet"></i>湿度 ' +
-        esc(now.humidity) + '%</span>');
-    }
-
-    // --- detail section ---
-    var detail = '';
-
-    // forecast
-    if (d.forecast && d.forecast.length) {
-      detail += '<div class="w-sec"><div class="w-sec-title">未来天气</div>';
-      d.forecast.forEach(function (f) {
-        var dayLabel = f.fxDate ? f.fxDate.slice(5) : '--';
-        var icon = getSmallIcon(f.iconDayCategory);
-        detail += '<div class="w-fc-row">' +
-          '<span class="w-fc-day">' + esc(dayLabel) + '</span>' +
-          '<span class="w-fc-icon">' + icon + '</span>' +
-          '<span class="w-fc-temp">' + esc(f.tempMax || '--') + '° / ' + esc(f.tempMin || '--') + '°</span>' +
-          '</div>';
-      });
-      detail += '</div>';
-    }
-
-    // astronomy
-    if (d.astronomy) {
-      detail += '<div class="w-sec"><div class="w-sec-title">天文</div><div class="w-astro">';
-      if (d.astronomy.sun) {
-        var sr = (d.astronomy.sun.sunrise || '').replace(/^.*T/, '').replace(/\+.*$/, '');
-        var ss = (d.astronomy.sun.sunset || '').replace(/^.*T/, '').replace(/\+.*$/, '');
-        detail += '<span><i class="fas fa-sun"></i> ' + esc(sr || '--') +
-          ' - ' + esc(ss || '--') + '</span>';
-      }
-      if (d.astronomy.moon) {
-        detail += '<span><i class="fas fa-moon"></i> ' + esc(d.astronomy.moon.moonPhase || '--') + '</span>';
-      }
-      detail += '</div></div>';
-    }
-
-    // indices (show 3 most useful: clothing, comfort, cold)
-    if (d.indices && d.indices.length) {
-      var shown = {};
-      var priority = ['3', '8', '9'];
-      var idxItems = [];
-      d.indices.forEach(function (idx) {
-        if (priority.indexOf(idx.type) >= 0 && !shown[idx.type]) {
-          shown[idx.type] = true;
-          idxItems.push(idx);
-        }
-      });
-      if (idxItems.length) {
-        detail += '<div class="w-sec"><div class="w-sec-title">生活指数</div>';
-        idxItems.forEach(function (idx) {
-          var label = IDX_NAMES[idx.type] || idx.name || '--';
-          detail += '<div style="font-size:0.7rem;color:var(--text-dim);padding:2px 0;">' +
-            '<strong style="color:var(--cyan)">' + esc(label) + ':</strong> ' +
-            esc(idx.level || '') + ' ' + esc(idx.text || '').slice(0, 40) + '…</div>';
-        });
-        detail += '</div>';
-      }
-    }
-
-    // warnings
-    if (d.warning && d.warning.length) {
-      detail += '<div class="w-sec"><div class="w-sec-title">天气预警</div>';
-      d.warning.forEach(function (w) {
-        var wType = (w.eventType && w.eventType.name) || w.typeName || '';
-        var wColor = (w.color && w.color.code) || w.level || '';
-        var wDesc = w.description || w.text || '';
-        detail += '<div class="w-warn-item"><strong>' + esc(wType) + ' ' +
-          esc(wColor) + '色预警</strong><br>' + esc(wDesc).slice(0, 60) + '…</div>';
-      });
-      detail += '</div>';
-    }
-
-    widget.className = 'w-widget';
-    widget.innerHTML =
-      '<div class="w-main">' +
-        '<div class="w-icon">' + getIcon(iconCat) + '</div>' +
-        '<div class="w-info">' +
-          '<div class="w-temp">' + esc(temp) + '<small>°C</small></div>' +
-          '<div class="w-text">' + esc(text) + '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="w-loc"><i class="fas fa-location-dot"></i>' + esc(loc) + '</div>' +
-      (chips.length ? '<div class="w-chips">' + chips.join('') + '</div>' : '') +
-      '<button class="w-toggle" type="button" id="wToggleBtn">展开详情 <i class="fas fa-chevron-down"></i></button>' +
-      '<div class="w-detail"><div class="w-detail-inner">' + detail + '</div></div>';
-
-    var btn = document.getElementById('wToggleBtn');
-    if (btn) {
-      btn.addEventListener('click', function () {
-        widget.classList.toggle('w-open');
-        var isOpen = widget.classList.contains('w-open');
-        btn.innerHTML = (isOpen ? '收起' : '展开详情') + ' <i class="fas fa-chevron-down"></i>';
-      });
-    }
-  }
-
-  // --- geolocation + fetch ---
-  // Default fallback location (Beijing: 39.9042, 116.4074) used as the final
-  // fallback when both browser geolocation AND server-side IP locating fail.
-  var DEFAULT_LAT = 39.9042;
-  var DEFAULT_LON = 116.4074;
-  var DEFAULT_NAME = '北京';
-
-  function init() {
-    // Show Beijing weather immediately so the widget is never blank while
-    // we resolve the user's actual location in the background.
-    fetchWeather(DEFAULT_LAT, DEFAULT_LON, DEFAULT_NAME);
-
-    // Strategy 1: Browser Geolocation API (most accurate when HTTPS grants)
-    var geoStarted = false;
-    try {
-      if (navigator.geolocation) {
-        geoStarted = true;
-        navigator.geolocation.getCurrentPosition(
-          function (pos) {
-            fetchWeather(pos.coords.latitude, pos.coords.longitude);
-          },
-          function () { tryIpLocate(); },
-          { timeout: 5000, enableHighAccuracy: false, maximumAge: 600000 }
-        );
-      }
-    } catch (e) { /* security error in non-HTTPS contexts */ }
-
-    // Strategy 2: IP-based geolocation via backend (works on HTTP)
-    // Run in parallel as backup; if browser geolocation succeeds first,
-    // its result will already be rendered.
-    if (!geoStarted) tryIpLocate();
-    else setTimeout(tryIpLocate, 6000); // only if geo hasn't returned yet
-  }
-
-  function tryIpLocate() {
-    var base = (typeof API !== 'undefined' ? API.BASE : '');
-    fetch(base + (typeof getGeoUrl === 'function' ? getGeoUrl('IP_LOCATE') : '/api/geo/ip-locate'))
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        var info = d && d.data;
-        if (info && info.available && info.lat != null && info.lon != null) {
-          var name = info.district || info.city || info.province || '当前位置';
-          fetchWeather(info.lat, info.lon, name);
-        }
-      })
-      .catch(function () { /* keep Beijing fallback */ });
-  }
-
-  function fetchWeather(lat, lon, fallbackName) {
-    var base = (typeof API !== 'undefined' ? API.BASE : '');
-    var weatherUrl = base + '/api/weather/all?lat=' + lat + '&lon=' + lon;
-    var geoUrl = base + '/api/geo/reverse-geocode?lat=' + lat + '&lon=' + lon;
-
-    Promise.all([
-      fetch(weatherUrl).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-      fetch(geoUrl).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-    ]).then(function (results) {
-      var d = results[0] && results[0].data;
-      var geo = results[1] && results[1].data;
-      if (d && geo && geo.city) {
-        d.location = {
-          name: geo.district || geo.city,
-          adm1: geo.province || '',
-          adm2: geo.district || '',
-          country: geo.country || ''
-        };
-      } else if (d && fallbackName) {
-        d.location = { name: fallbackName, adm1: '', adm2: '', country: '' };
-      }
-      if (d) render(d);
-      else {
-        widget.className = 'w-widget w-error';
-        widget.innerHTML = '<i class="fas fa-cloud-slash"></i> <span>天气数据获取失败</span>';
-      }
-    });
-
-    // auto-refresh every 15 minutes
-    setTimeout(function () { fetchWeather(lat, lon, fallbackName); }, 900000);
-  }
-
-  // delay init slightly to not block initial page render
-  setTimeout(init, 500);
-})();
-</script>
-<script>
-// Hero KPI cards — fetch real-time population & economy data
-(function () {
-  'use strict';
-  var base = (typeof API !== 'undefined' ? API.BASE : '');
-
-  function formatBig(n, suffix) {
-    suffix = suffix || '';
-    if (n >= 1e12) return (n / 1e12).toFixed(2) + ' 万亿' + suffix;
-    if (n >= 1e8) return (n / 1e8).toFixed(2) + ' 亿' + suffix;
-    if (n >= 1e4) return (n / 1e4).toFixed(2) + ' 万' + suffix;
-    return Math.round(n).toString() + suffix;
-  }
-
-  function setText(id, text) {
-    var el = document.getElementById(id);
-    if (el) el.textContent = text;
-  }
-
-  var popYear = new Date().getFullYear();
-
-  // World population for the current year
-  fetch(base + '/api/population?location=World&start_year=' + popYear + '&end_year=' + popYear)
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) {
-      if (d && d.population && d.population.length) {
-        // API returns actual population counts (already scaled)
-        var val = d.population[d.population.length - 1];
-        setText('statWorldPop', formatBig(val, ' 人'));
-        setText('statPopYear', String(d.time[d.time.length - 1]));
-      } else {
-        setText('statWorldPop', '暂无');
-        setText('statPopYear', String(popYear));
-      }
-    })
-    .catch(function () {
-      setText('statWorldPop', '暂无');
-      setText('statPopYear', String(popYear));
-    });
-
-  // China GDP latest available year
-  fetch(base + '/api/economy/summary?country=China&indicator=GDP_current_USD')
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) {
-      if (d && d.data && d.data.latest != null) {
-        setText('statChinaGdp', '$' + formatBig(d.data.latest, ''));
-        setText('statGdpYear', String(d.data.latest_year));
-      } else {
-        setText('statChinaGdp', '暂无');
-        setText('statGdpYear', '--');
-      }
-    })
-    .catch(function () {
-      setText('statChinaGdp', '暂无');
-      setText('statGdpYear', '--');
-    });
-
-  // Count of locations in the population dataset
-  fetch(base + '/api/locations')
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) {
-      var n = d && d.data && d.data.locations ? d.data.locations.length : 0;
-      setText('statLocations', String(n) || '--');
-    })
-    .catch(function () { setText('statLocations', '--'); });
-
-  // Count of countries in the economy dataset
-  fetch(base + '/api/economy/countries')
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) {
-      var n = d && d.data && d.data.countries ? d.data.countries.length : 0;
-      setText('statCountries', String(n) || '--');
-    })
-    .catch(function () { setText('statCountries', '--'); });
-})();
-</script>
+<script src="js/hub.js"></script>
 <script src="js/ai_widget.js" defer></script>
 </body>
 </html>

@@ -36,18 +36,19 @@ body {
 body::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: -50px;
   background-image:
     linear-gradient(rgba(5, 213, 255, 0.07) 1px, transparent 1px),
     linear-gradient(90deg, rgba(5, 213, 255, 0.07) 1px, transparent 1px);
   background-size: 50px 50px;
   animation: gridMove 20s linear infinite;
+  will-change: transform;
   z-index: 0;
   pointer-events: none;
 }
 @keyframes gridMove {
-  0% { background-position: 0 0; }
-  100% { background-position: 50px 50px; }
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(50px, 50px, 0); }
 }
 
 /* 扫描线效果 */
@@ -64,7 +65,7 @@ body::after {
   );
   z-index: 0;
   pointer-events: none;
-  opacity: 0.5;
+  opacity: 0.18;
 }
 
 .dashboard {
@@ -72,15 +73,35 @@ body::after {
   z-index: 1;
   max-width: 1480px;
   margin: 0 auto;
-  background: rgba(7, 15, 28, 0.5);
-  backdrop-filter: blur(20px) saturate(200%);
-  -webkit-backdrop-filter: blur(20px) saturate(200%);
+  background: rgba(7, 15, 28, 0.88);
   border-radius: 32px;
   border: 1px solid rgba(5, 213, 255, 0.25);
   box-shadow:
     0 0 60px -20px rgba(5, 213, 255, 0.3),
     inset 0 0 60px -30px rgba(5, 213, 255, 0.15);
   overflow: hidden;
+}
+
+/* --- 返回总控中心 --- */
+.back-hub {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 7px 16px;
+  border-radius: 40px;
+  background: rgba(5, 213, 255, 0.1);
+  border: 1px solid rgba(5, 213, 255, 0.35);
+  color: var(--cyan);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: all 0.25s;
+}
+.back-hub:hover {
+  background: rgba(5, 213, 255, 0.2);
+  box-shadow: 0 0 18px rgba(5, 213, 255, 0.35);
+  transform: translateX(-2px);
 }
 
 /* --- 头部 --- */
@@ -176,8 +197,6 @@ h1 i {
 
 .spot-group {
   background: var(--bg-card);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border-radius: 20px;
   margin-bottom: 24px;
   padding: 20px 24px;
@@ -281,8 +300,7 @@ h1 i {
   flex-wrap: wrap;
   align-items: center;
   gap: 18px;
-  background: rgba(15, 25, 45, 0.4);
-  backdrop-filter: blur(12px);
+  background: rgba(15, 25, 45, 0.75);
   border: 1px solid rgba(5, 213, 255, 0.15);
   padding: 12px 24px;
   border-radius: 60px;
@@ -290,7 +308,7 @@ h1 i {
 }
 .compare-bar {
   margin-top: 0;
-  background: rgba(18, 32, 52, 0.4);
+  background: rgba(18, 32, 52, 0.78);
 }
 .ranking-bar {
   margin-bottom: 24px;
@@ -392,8 +410,7 @@ select option {
 /* --- 图表区域 --- */
 .chart-container {
   margin: 16px 28px 28px;
-  background: rgba(8, 16, 30, 0.5);
-  backdrop-filter: blur(20px);
+  background: rgba(8, 16, 30, 0.82);
   border-radius: 24px;
   padding: 16px;
   border: 1px solid rgba(5, 213, 255, 0.2);
@@ -423,8 +440,7 @@ select option {
 /* --- 三维地球 --- */
 .globe-section {
   margin: 20px 28px 28px;
-  background: rgba(8, 16, 30, 0.4);
-  backdrop-filter: blur(18px);
+  background: rgba(8, 16, 30, 0.82);
   border-radius: 24px;
   padding: 20px 24px 24px;
   border: 1px solid rgba(5, 213, 255, 0.18);
@@ -457,8 +473,7 @@ select option {
 /* --- 多指标查询表格 --- */
 .indicators-panel {
   margin: 20px 28px 28px;
-  background: rgba(8, 16, 30, 0.45);
-  backdrop-filter: blur(18px);
+  background: rgba(8, 16, 30, 0.84);
   border-radius: 24px;
   padding: 22px 26px;
   border: 1px solid rgba(5, 213, 255, 0.2);
@@ -518,8 +533,7 @@ select option {
   overflow-y: auto;
   border: 1px solid rgba(5, 213, 255, 0.2);
   border-radius: 14px;
-  background: rgba(4, 10, 22, 0.5);
-  backdrop-filter: blur(8px);
+  background: rgba(4, 10, 22, 0.8);
 }
 
 /* 滚动条美化 */
@@ -547,7 +561,7 @@ select option {
   color: #cfdefa;
 }
 .indicator-table th {
-  background: linear-gradient(180deg, rgba(5, 213, 255, 0.2), rgba(217, 70, 239, 0.12));
+  background: linear-gradient(180deg, rgba(5, 213, 255, 0.2), rgba(217, 70, 239, 0.12)), #080f1e;
   padding: 12px 16px;
   text-align: center;
   font-weight: 600;
@@ -556,7 +570,6 @@ select option {
   position: sticky;
   top: 0;
   z-index: 2;
-  backdrop-filter: blur(12px);
   text-shadow: 0 0 8px rgba(5, 213, 255, 0.6);
   letter-spacing: 0.3px;
 }
@@ -580,8 +593,6 @@ footer {
   font-size: 0.75rem;
   color: #5b749e;
   border-top: 1px solid rgba(5, 213, 255, 0.12);
-  backdrop-filter: blur(8px);
-  letter-spacing: 0.4px;
 }
 
 /* --- 移动端适配 --- */

@@ -1,0 +1,86 @@
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+      background: linear-gradient(145deg, #eef4ff 0%, #e4ecf8 100%);
+      min-height: 100vh; padding: 1.5rem; display: flex; justify-content: center;
+      color: #2c3e50;
+    }
+    .container {
+      max-width: 1280px; width: 100%; background: #fff; border-radius: 1.5rem;
+      box-shadow: 0 20px 50px rgba(30,58,95,0.10); padding: 2.2rem;
+    }
+    .topbar { margin-bottom: 1rem; }
+    .topbar a { color: #2c7da0; text-decoration: none; font-size: 0.88rem; font-weight: 600; }
+    .topbar a:hover { text-decoration: underline; }
+    h1 { color: #1e3a5f; font-size: 1.7rem; margin-bottom: 0.2rem; }
+    .subtitle { color: #6c757d; font-size: 0.92rem; margin-bottom: 1.5rem; }
+    .card {
+      background: #f8faff; border-radius: 1rem; padding: 1.4rem;
+      margin-bottom: 1.2rem; border: 1px solid #e1e8f0;
+    }
+    .card h2 { color: #1e3a5f; font-size: 1.12rem; margin-bottom: 0.9rem; display: flex; align-items: center; gap: 0.4rem; }
+    .muted { color: #6c757d; font-size: 0.82rem; }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.9rem; align-items: end;
+    }
+    .field label { display: block; font-size: 0.78rem; font-weight: 600; color: #5a6b7f; margin-bottom: 0.25rem; }
+    select, input[type="number"] {
+      width: 100%; padding: 0.5rem 0.6rem; border-radius: 8px;
+      border: 1px solid #ccd5e0; background: #fff; font-size: 0.9rem; color: #2c3e50;
+    }
+    select:focus, input:focus { outline: none; border-color: #2c7da0; box-shadow: 0 0 0 3px rgba(44,125,160,0.12); }
+    button {
+      padding: 0.55rem 1.3rem; background: #2c7da0; color: #fff; border: none;
+      border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.15s; font-size: 0.9rem;
+    }
+    button:hover:not(:disabled) { background: #1e5d7a; transform: translateY(-1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary { background: #6c757d; }
+    button.ghost { background: transparent; color: #2c7da0; border: 1px solid #2c7da0; }
+    button.ghost:hover:not(:disabled) { background: #eaf4f8; }
+    button.small { padding: 0.35rem 0.9rem; font-size: 0.82rem; }
+    .btn-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.8rem; align-items: center; }
+    /* 指标选择 chips */
+    .chip-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
+    .chip {
+      padding: 0.3rem 0.85rem; border-radius: 16px; border: 1px solid #ccd5e0;
+      background: #fff; font-size: 0.82rem; cursor: pointer; user-select: none;
+      transition: all 0.12s; color: #5a6b7f;
+    }
+    .chip.on { background: #2c7da0; border-color: #2c7da0; color: #fff; font-weight: 600; }
+    .chart-box { background: #fff; border-radius: 10px; padding: 0.6rem; border: 1px solid #e1e8f0; }
+    #tmChart { height: 400px; }
+    #snapChart { height: 420px; }
+    /* 回放读数 */
+    .playback-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 0.7rem; }
+    .year-badge {
+      min-width: 110px; text-align: center; background: linear-gradient(90deg, #2c7da0, #5fb4d6);
+      color: #fff; border-radius: 12px; padding: 0.45rem 1rem;
+      font-size: 1.35rem; font-weight: 700; letter-spacing: 1px;
+      box-shadow: 0 2px 8px rgba(44,125,160,0.25);
+    }
+    .readout { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+    .readout .item {
+      background: #fff; border: 1px solid #e1e8f0; border-radius: 10px;
+      padding: 0.4rem 0.85rem; font-size: 0.86rem;
+    }
+    .readout .item b { color: #1e3a5f; }
+    /* 快照控制 */
+    .snap-ctrl { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+    .snap-ctrl input[type="range"] { flex: 1; min-width: 220px; accent-color: #2c7da0; cursor: pointer; }
+    .snap-year { font-size: 1.05rem; font-weight: 700; color: #1e3a5f; min-width: 64px; text-align: center; }
+    .err { display: none; background: #fdecea; border: 1px solid #f5b7b1; color: #943126; font-size: 0.85rem; padding: 0.55rem 0.9rem; border-radius: 8px; margin-top: 0.6rem; }
+    footer { text-align: center; color: #9aa5b1; font-size: 0.8rem; margin-top: 1rem; }
+    .loading-overlay {
+      position: fixed; inset: 0; background: rgba(255,255,255,0.55);
+      display: none; align-items: center; justify-content: center; z-index: 999;
+      backdrop-filter: blur(2px);
+    }
+    .loading-spinner {
+      width: 46px; height: 46px; border: 4px solid #dceaf3; border-top-color: #2c7da0;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  
