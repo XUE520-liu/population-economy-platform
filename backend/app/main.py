@@ -51,6 +51,7 @@ from app.schemas.common import (
     ValidationErrorResponse,
 )
 from app.utils.exceptions import AuthException
+from app.utils.files import safe_join
 from app.utils.response import error_response
 from app.utils.security import decode_token
 from app.database import SessionLocal
@@ -97,6 +98,39 @@ async def static_cache_middleware(request: Request, call_next):
         # a stale disk-cached file. 304s keep this cheap. Vendor libs under
         # /js/lib/ are covered by _CACHE_PREFIXES above and stay long-cached.
         response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+# --------------------------------------------------------------------------- #
+# Security headers — 基础防护（点击劫持 / MIME 嗅探 / 降级 / 越权引用）。
+# CSP 现阶段仍需 'unsafe-inline'（页面存在内联样式与事件）与 'unsafe-eval'
+# （可视化库动态求值），后续随前端构建改为 nonce/hash 逐步收紧。
+# --------------------------------------------------------------------------- #
+_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
+    "worker-src 'self' blob:; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'none'"
+)
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    headers = response.headers
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    headers.setdefault("X-Frame-Options", "DENY")
+    headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    headers.setdefault("Permissions-Policy", "geolocation=(self), camera=(), microphone=()")
+    headers.setdefault("Content-Security-Policy", _CSP)
+    if request.url.scheme == "https":
+        headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
 
 
@@ -512,11 +546,18 @@ async def favicon():
 
 @app.get("/download/{filename}")
 async def download_file(filename: str):
-    """Serve generated test-result artifacts (charts, reports) from test_results/."""
-    file_path = os.path.join(TEST_RESULTS_DIR, filename)
-    if not os.path.exists(file_path):
+    """Serve generated test-result artifacts (charts, reports) from test_results/.
+
+    文件名经 ``safe_join`` 归一化并限制在 TEST_RESULTS_DIR 内，阻断
+    ``../``、``..\\``、绝对路径与符号链接逃逸（任意文件读取）。
+    """
+    try:
+        file_path = safe_join(TEST_RESULTS_DIR, filename)
+    except ValueError:
         raise HTTPException(status_code=404, detail="文件不存在")
-    return FileResponse(file_path, media_type="application/octet-stream", filename=filename)
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail="文件不存在")
+    return FileResponse(str(file_path), media_type="application/octet-stream", filename=filename)
 
 
 # --------------------------------------------------------------------------- #

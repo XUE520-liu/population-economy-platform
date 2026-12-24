@@ -135,11 +135,8 @@ def init_db():
             )
             db.add(key_record)
             db.commit()
-            logger.info("Seeded admin secret key (id=%s). Key: %s", key_record.id, secret_key)
-            print(f"\n{'='*60}")
-            print(f"  管理员升级密钥已生成: {secret_key}")
-            print(f"  普通用户登录后，在个人中心输入此密钥可升级为管理员")
-            print(f"{'='*60}\n")
+            # 密钥明文不写日志/控制台：仅管理员在后台「密钥管理」中查看
+            logger.info("Seeded admin secret key (id=%s), 明文请到后台查看", key_record.id)
         else:
             logger.info("Admin secret keys already exist (%d enabled)", key_count)
 
