@@ -1,4 +1,4 @@
-﻿# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 # Population & Economic Data Analysis Platform — Python dependencies
 # Install with:  pip install -r requirements.txt
 # ---------------------------------------------------------------------------
@@ -21,7 +21,7 @@ rasterio>=1.3.0          # gridded archive -> province aggregation (Jiang Tong)
 
 # --- Geospatial / country helpers ---
 pycountry>=22.3.0
-rio-tiler>=4.1.0          # COG raster tiling for the population-density map
+rio-tiler>=4.1.13          # COG raster tiling for the population-density map
 pillow>=9.5.0             # image manipulation (PIL) used by the tiles router
 
 # --- Machine learning (prediction service) ---
