@@ -45,7 +45,7 @@ _geocode_cache = TTLCache(ttl=86400)       # 24h — reverse geocoding rarely ch
 # --------------------------------------------------------------------------- #
 _cities_data: dict[str, list[dict]] = {}
 
-def _load_cities():
+def _load_cities() -> None:
     global _cities_data
     if _cities_data:
         return
@@ -378,8 +378,9 @@ async def get_country_weather(country: str) -> dict[str, Any]:
                 if regeo:
                     loc_info["province"] = regeo.get("province", "")
                     loc_info["district"] = regeo.get("district", "")
-            except Exception:
-                pass
+            except Exception as exc:
+                # 逆地理编码失败只影响省/区展示，不影响天气主体数据
+                logger.debug("reverse geocode failed (lat=%s, lon=%s): %s", lat, lon, exc)
 
         weather["location"] = loc_info
         return weather

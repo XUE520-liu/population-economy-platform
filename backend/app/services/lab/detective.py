@@ -130,7 +130,9 @@ def _age_facts(panel) -> list[dict]:
     for code in sorted(panel["province_code"].unique()):
         try:
             d = age.age_series(str(code), panel=panel)
-        except Exception:
+        except Exception as exc:
+            # 单省数据异常不应影响事实库整体构建
+            logger.debug("age_series failed for %s: %s", code, exc)
             continue
         if not d:
             continue
@@ -374,6 +376,7 @@ def _build_store_locked() -> dict:
         try:
             client.delete_collection(COLLECTION_NAME)
         except Exception:
+            # 集合尚不存在时删除会失败，属预期情况
             pass
         collection = client.create_collection(
             COLLECTION_NAME, metadata={"hnsw:space": "cosine"})

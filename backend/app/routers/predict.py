@@ -3,7 +3,7 @@ import logging
 import numpy as np
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Any
 
 from app.config import MODEL_CACHE_DIR as CACHE_DIR
 from app.services.predict.schemas import (
@@ -20,14 +20,14 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 @router.on_event("startup")
-async def startup():
+async def startup() -> None:
     os.makedirs(CACHE_DIR, exist_ok=True)
     from app.services.predict.model_trainer import get_df
     df = get_df()
     logger.info(f"人口预测数据加载完成，共 {df['iso_code'].nunique()} 个地点")
 
 @router.get("/countries")
-async def list_countries():
+async def list_countries() -> dict[str, Any]:
     from app.services.predict.model_trainer import get_df
     df = get_df()
     countries = (
@@ -40,7 +40,7 @@ async def list_countries():
     return success_response(data=[CountryInfo(**c) for c in countries])
 
 @router.post("/train")
-async def train_model(location: str, train_start: int = 1960, train_end: int = 2020):
+async def train_model(location: str, train_start: int = 1960, train_end: int = 2020) -> dict[str, Any]:
     entry = train_for_location(location, start=train_start, end=train_end)
     if entry is None:
         raise HTTPException(status_code=400, detail=f"{location} 训练失败，样本不足或特征缺失")
@@ -49,7 +49,7 @@ async def train_model(location: str, train_start: int = 1960, train_end: int = 2
             "r2": entry['metrics']['r2']})
 
 @router.post("/predict")
-async def predict_population(req: PredictRequest):
+async def predict_population(req: PredictRequest) -> dict[str, Any]:
     entry = load_model(req.location)
     if entry is None:
         raise HTTPException(status_code=404, detail=f"未找到 {req.location} 的模型")
@@ -174,7 +174,7 @@ async def predict_population(req: PredictRequest):
     ))
 
 @router.get("/shap")
-async def get_shap(location: str):
+async def get_shap(location: str) -> dict[str, Any]:
     entry = load_model(location)
     if entry is None:
         raise HTTPException(status_code=404, detail=f"未找到 {location} 的模型")

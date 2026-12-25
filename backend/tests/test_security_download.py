@@ -20,7 +20,8 @@ if BACKEND_DIR not in sys.path:
 
 from fastapi.testclient import TestClient
 
-from app.main import app, TEST_RESULTS_DIR
+from app.config import TEST_RESULTS_DIR
+from app.main import app
 from app.utils.files import safe_join
 
 

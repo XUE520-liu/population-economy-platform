@@ -8,8 +8,10 @@ Tables:
 
 from datetime import datetime
 
+from app.utils.timeutil import utcnow
+
 from sqlalchemy import (
-    BigInteger, DateTime, Integer, SmallInteger, String, Text, UniqueConstraint,
+    BigInteger, DateTime, Index, Integer, SmallInteger, String, Text, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -25,11 +27,13 @@ class UserFavorite(Base):
     __tablename__ = "user_favorites"
     __table_args__ = (
         UniqueConstraint("user_uid", "item_type", "item_id", name="uq_user_favorite"),
+        # 我的收藏：user_uid + item_type 过滤，created_at 倒序
+        Index("ix_user_favorites_user_type_created", "user_uid", "item_type", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_uid: Mapped[int] = mapped_column(
-        BigIntegerSqlite, nullable=False, index=True, comment="用户 uid",
+        BigIntegerSqlite, nullable=False, comment="用户 uid",
     )
     item_type: Mapped[str] = mapped_column(
         String(20), nullable=False, default="news", comment="内容类型，如 news",
@@ -38,7 +42,7 @@ class UserFavorite(Base):
         String(64), nullable=False, comment="内容 ID（与各端内容主键一致）",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -60,5 +64,5 @@ class Feedback(Base):
         comment="0=待处理 1=已处理 2=已忽略",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )

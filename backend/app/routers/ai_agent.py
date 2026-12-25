@@ -27,7 +27,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import defaultdict, deque
-from typing import Deque, Dict, List, Optional
+from typing import Any, Deque, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -63,17 +63,17 @@ _user_history: Dict[int, Deque[dict]] = defaultdict(
 )
 
 
-def _history_for(uid) -> List[dict]:
+def _history_for(uid: int) -> List[dict]:
     """Return the user's recent conversation as a plain list (oldest -> newest)."""
     return list(_user_history[uid])
 
 
-def _append_history(uid, role: str, content: str) -> None:
+def _append_history(uid: int, role: str, content: str) -> None:
     """Append a message to the user's history (drops oldest when window full)."""
     _user_history[uid].append({"role": role, "content": content})
 
 
-def clear_user_history(uid) -> int:
+def clear_user_history(uid: int) -> int:
     """Drop the in-memory conversation for a user. Returns # of messages dropped."""
     n = len(_user_history[uid])
     _user_history[uid].clear()
@@ -189,7 +189,7 @@ async def chat(
     request: Request,
     body: ChatRequest,
     current_user: Optional[User] = Depends(get_optional_user),
-):
+) -> dict[str, Any]:
     """Single/multi-turn chat with the constrained AI agent.
 
     The agent only answers questions about this platform's data and
@@ -268,7 +268,7 @@ async def chat(
 async def get_agent_config(
     request: Request,
     current_user: User = Depends(get_current_user),
-):
+) -> dict[str, Any]:
     """Return agent metadata for the frontend chat UI."""
     return success_response(data={
         "model": AI_CHAT_MODEL,
@@ -288,7 +288,7 @@ async def get_agent_config(
 async def clear_history(
     request: Request,
     current_user: User = Depends(get_current_user),
-):
+) -> dict[str, Any]:
     """Clear the current user's in-memory conversation history."""
     dropped = clear_user_history(current_user.uid)
     return success_response(msg=f"已清空 {dropped} 条历史消息")
@@ -298,7 +298,7 @@ async def clear_history(
 # 4. Public health probe
 # --------------------------------------------------------------------------- #
 @router.get("/health")
-async def health():
+async def health() -> dict[str, Any]:
     """Public health check — does NOT require login.
 
     Reports whether the AI agent is configured. Used by the landing page to

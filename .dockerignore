@@ -1,0 +1,31 @@
+# ---------------------------------------------------------------------------
+# 构建上下文裁剪：镜像内不需要仓库元数据、本地数据与产物
+# ---------------------------------------------------------------------------
+.git/
+.github/
+.idea/
+.vscode/
+.trae/
+miniprogram/
+docs/
+deploy/
+*.md
+*.log
+.env
+.env.*
+!.env.example
+backend/data/*.db
+backend/data/*.db-*
+backend/data/lab_detective/chroma/
+backend/logs/
+backend/model_cache/
+backend/outputs/
+backend/test_results/
+backend/uploads/
+backend/secrets/
+**/__pycache__/
+**/*.pyc
+.venv/
+venv/
+*.ps1
+*.bat

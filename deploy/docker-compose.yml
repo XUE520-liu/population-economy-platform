@@ -1,0 +1,66 @@
+# ---------------------------------------------------------------------------
+# 本地/预发一键启动：应用 + PostgreSQL + Redis + Prometheus
+#   docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
+# 注：应用当前仍使用 SQLite 与内置限流；postgres/redis 服务为 P2 迁移预留，
+#     未设置 DATABASE_URL/REDIS_URL 时应用会回退到本地实现。
+# ---------------------------------------------------------------------------
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: popeco:local
+    env_file:
+      - ../.env
+    environment:
+      APP_ENV: prod
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    volumes:
+      - app_data:/app/backend/data
+      - app_uploads:/app/backend/uploads
+      - app_models:/app/backend/model_cache
+      - app_logs:/app/backend/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    depends_on:
+      - app
+
+volumes:
+  app_data:
+  app_uploads:
+  app_models:
+  app_logs:
+  redis_data:
+  prometheus_data:

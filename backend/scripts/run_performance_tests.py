@@ -1,4 +1,7 @@
 import requests
+import sqlite3
+import statistics
+import tempfile
 import time
 import threading
 import os
@@ -62,6 +65,142 @@ def concurrent_test(endpoint, method="GET", params=None, json=None, count=10):
         min_ms = min(valid) * 1000
         return round(min_ms, 2), round(avg_ms, 2), round(max_ms, 2)
     return None, None, None
+
+
+def http_read_bench(path, threads=20, duration=3.0):
+    """循环压单个只读接口，返回 QPS 与分位延迟（ADR-001 第 3 节容量基线用）。
+
+    Args:
+        path: 以 ``/`` 开头的接口路径。
+        threads: 并发线程数。
+        duration: 持续秒数。
+
+    Returns:
+        dict: path / threads / requests / qps / p50_ms / p95_ms / p99_ms / max_ms / errors
+    """
+    stop = time.time() + duration
+    latencies = []
+    errors = []
+    lock = threading.Lock()
+
+    def worker():
+        local = []
+        while time.time() < stop:
+            t0 = time.perf_counter()
+            try:
+                resp = requests.get(BASE_URL + path, timeout=5)
+                if resp.status_code == 200:
+                    local.append((time.perf_counter() - t0) * 1000)
+                else:
+                    with lock:
+                        errors.append(resp.status_code)
+            except Exception as exc:  # 压测脚本：记录失败即可
+                with lock:
+                    errors.append(str(exc)[:40])
+        with lock:
+            latencies.extend(local)
+
+    workers = [threading.Thread(target=worker) for _ in range(threads)]
+    started = time.perf_counter()
+    for t in workers:
+        t.start()
+    for t in workers:
+        t.join()
+    elapsed = time.perf_counter() - started
+
+    lat = sorted(latencies)
+    if not lat:
+        return {"path": path, "threads": threads, "requests": 0, "qps": 0,
+                "p50_ms": None, "p95_ms": None, "p99_ms": None, "max_ms": None,
+                "errors": len(errors)}
+
+    def pct(q):
+        return lat[min(len(lat) - 1, int(len(lat) * q))]
+
+    return {
+        "path": path,
+        "threads": threads,
+        "requests": len(lat),
+        "qps": round(len(lat) / elapsed, 1),
+        "p50_ms": round(statistics.median(lat), 1),
+        "p95_ms": round(pct(0.95), 1),
+        "p99_ms": round(pct(0.99), 1),
+        "max_ms": round(lat[-1], 1),
+        "errors": len(errors),
+    }
+
+
+def sqlite_write_bench(seq_count=200, workers=10, per_worker=30):
+    """用临时库测 SQLite 单写锁写入吞吐（默认 rollback journal，单行事务）。
+
+    Returns:
+        dict: sequential{wps} / concurrent{threads, attempts, succeeded, lock_errors, wps}
+    """
+    tmp_dir = tempfile.mkdtemp(prefix="sqlite_bench_")
+    db_path = os.path.join(tmp_dir, "bench.db")
+    conn = sqlite3.connect(db_path)
+    conn.execute("CREATE TABLE t (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT)")
+    conn.commit()
+    conn.close()
+
+    def one_write():
+        c = sqlite3.connect(db_path, timeout=5)
+        try:
+            c.execute("INSERT INTO t (title) VALUES (?)", ("payload",))
+            c.commit()
+        finally:
+            c.close()
+
+    t0 = time.perf_counter()
+    for _ in range(seq_count):
+        one_write()
+    seq_elapsed = time.perf_counter() - t0
+
+    ok, fail = [], []
+    lock = threading.Lock()
+
+    def worker():
+        local_ok = 0
+        local_fail = 0
+        for _ in range(per_worker):
+            try:
+                one_write()
+                local_ok += 1
+            except sqlite3.OperationalError:
+                local_fail += 1
+        with lock:
+            ok.append(local_ok)
+            fail.append(local_fail)
+
+    threads = [threading.Thread(target=worker) for _ in range(workers)]
+    t1 = time.perf_counter()
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    conc_elapsed = time.perf_counter() - t1
+
+    try:
+        os.remove(db_path)
+        os.rmdir(tmp_dir)
+    except OSError:
+        pass  # 临时文件清理失败不影响压测结果
+
+    return {
+        "sequential": {
+            "writes": seq_count,
+            "seconds": round(seq_elapsed, 3),
+            "wps": round(seq_count / seq_elapsed, 1),
+        },
+        "concurrent": {
+            "threads": workers,
+            "attempts": workers * per_worker,
+            "succeeded": sum(ok),
+            "lock_errors": sum(fail),
+            "seconds": round(conc_elapsed, 3),
+            "wps": round(sum(ok) / conc_elapsed, 1),
+        },
+    }
 
 def run_all_tests():
     print("=" * 80)
@@ -161,6 +300,38 @@ def run_all_tests():
     df_econ = load_economy_data()
     load_time = (time.time() - start) * 1000
     print(f"加载经济数据: {round(load_time, 2)}ms, 行数: {len(df_econ)}")
+
+    print("\n" + "=" * 60)
+    print("第八部分: 容量基线测量（ADR-001 第 3 节回填用）")
+    print("=" * 60)
+
+    for path in (
+        "/api/economy/indicators",
+        "/api/locations",
+        "/api/ranking",
+        "/api/population?location=World",
+    ):
+        stat = http_read_bench(path, threads=20, duration=3.0)
+        print(
+            f"20 并发 {stat['path']}: QPS={stat['qps']} P50={stat['p50_ms']}ms "
+            f"P95={stat['p95_ms']}ms P99={stat['p99_ms']}ms 错误={stat['errors']}"
+        )
+
+    for path in ("/api/economy/indicators", "/api/locations"):
+        stat = http_read_bench(path, threads=100, duration=3.0)
+        print(
+            f"100 并发 {stat['path']}: QPS={stat['qps']} P50={stat['p50_ms']}ms "
+            f"P95={stat['p95_ms']}ms P99={stat['p99_ms']}ms 错误={stat['errors']}"
+        )
+
+    write_stats = sqlite_write_bench()
+    print(f"SQLite 顺序写入: {write_stats['sequential']['wps']} 写/秒")
+    print(
+        f"SQLite 并发写入({write_stats['concurrent']['threads']}线程): "
+        f"成功={write_stats['concurrent']['succeeded']} "
+        f"锁冲突={write_stats['concurrent']['lock_errors']} "
+        f"有效={write_stats['concurrent']['wps']} 写/秒"
+    )
 
     print("\n" + "=" * 80)
     print("📈 测试结果汇总")

@@ -7,6 +7,8 @@ so admins can review who downloaded what.
 
 from datetime import datetime
 
+from app.utils.timeutil import utcnow
+
 from sqlalchemy import (
     String, Integer, BigInteger, SmallInteger, DateTime, Text,
 )
@@ -70,5 +72,5 @@ class DownloadLog(Base):
         comment="IP address of the requester",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow, index=True,
+        DateTime, nullable=False, default=utcnow, index=True,
     )

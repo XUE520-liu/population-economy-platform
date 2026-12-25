@@ -18,7 +18,7 @@ import logging
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Any, Optional
 
 from app.database import get_db
 from app.dependencies import rate_limit, get_current_user
@@ -50,7 +50,7 @@ async def send_register_captcha(
     body: CaptchaRequest,
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """Send email captcha for user registration.
 
     Validates email format, checks email is not already registered,
@@ -69,7 +69,7 @@ async def register_user(
     body: RegisterRequest,
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """Register a new user account.
 
     Requires a valid email captcha (one-time use, 5-minute expiry).
@@ -90,7 +90,7 @@ async def login_user(
     body: LoginRequest,
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """Authenticate user with email and password.
 
     Returns access_token + refresh_token and user info (uid, username, role, credit_level).
@@ -109,7 +109,7 @@ async def wechat_login(
     body: WechatLoginRequest,
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """微信小程序登录：用 wx.login 的 code 换取 openid，自动建号/登录。
 
     AppSecret 仅在服务端使用，不会下发到客户端。
@@ -129,7 +129,7 @@ async def send_bind_email_captcha(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """向待绑定邮箱发送验证码（bind_email 场景）。"""
     data = auth_service.send_captcha(db, body.email, "bind_email")
     return success_response(msg="验证码已发送到您的邮箱", data=data)
@@ -141,7 +141,7 @@ async def bind_email(
     body: BindEmailRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """微信用户绑定邮箱并设置密码，绑定后可与网页版登录同一账号。"""
     data = auth_service.bind_email(
         db, current_user, body.email, body.captcha, body.password,
@@ -158,7 +158,7 @@ async def send_login_code_captcha(
     body: CaptchaRequest,
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """向已注册邮箱发送登录验证码。"""
     data = auth_service.send_captcha(db, body.email, "login_code")
     return success_response(msg="验证码已发送到您的邮箱", data=data)
@@ -170,7 +170,7 @@ async def login_with_email_code(
     body: EmailCodeLoginRequest,
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """邮箱 + 验证码登录；成功后发送登录通知邮件。"""
     data = auth_service.login_with_email_code(db, body.email, body.captcha)
     return success_response(msg="登录成功", data=data)
@@ -185,7 +185,7 @@ async def send_reset_password_captcha(
     body: CaptchaRequest,
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """Send email captcha for password reset."""
     data = auth_service.send_captcha(db, body.email, "reset_pwd")
     return success_response(msg="重置密码验证码已发送到您的邮箱", data=data)
@@ -200,7 +200,7 @@ async def reset_password(
     body: ResetPasswordRequest,
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """Reset password via email captcha.
 
     Verifies the captcha, then generates a temporary password, hashes it,
@@ -221,7 +221,7 @@ async def change_password(
     body: ChangePasswordRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Change password for the logged-in user.
 
     Requires the current password. Limited to once per 30 days.
@@ -240,7 +240,7 @@ async def upgrade_to_admin(
     body: AdminUpgradeRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Upgrade current user to admin role by providing a valid admin secret key.
 
     After upgrade, user must re-login to refresh their token with the new role.
@@ -260,7 +260,7 @@ async def refresh_token(
     request: Request,
     body: RefreshTokenRequest,
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Refresh (re-issue) an access token using a valid refresh token."""
     data = auth_service.refresh_access_token(db, body.refresh_token)
     return success_response(msg="令牌续期成功", data=data)
@@ -275,7 +275,7 @@ async def logout_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(http_bearer),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Logout current user by adding their access token to the blacklist."""
     if credentials is None:
         raise_error(ErrorCode.NOT_LOGGED_IN)
@@ -288,7 +288,7 @@ async def logout_user(
 # 9. Get current user info (requires login)
 # --------------------------------------------------------------------------- #
 @router.get("/me")
-async def get_me(current_user: User = Depends(get_current_user)):
+async def get_me(current_user: User = Depends(get_current_user)) -> dict[str, Any]:
     """Return the current authenticated user's full info."""
     bound = auth_service.is_email_bound(current_user)
     return success_response(
@@ -320,7 +320,7 @@ async def update_username(
     body: UpdateUsernameRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Update the current user's display nickname.
 
     Nicknames allow duplicates — no uniqueness check.

@@ -45,8 +45,21 @@ from app.services.data_update.sources.nbs_dg import NBSNewPortalSource
 # Helpers
 # --------------------------------------------------------------------------- #
 class TempEnvTestCase(unittest.TestCase):
+    # 这些模块级配置会被改写，tearDown 必须还原：
+    # 否则临时目录删除后，lab 等按 du_config.DUCKDB_PATH 连接的模块会 500。
+    _TEMP_ATTRS = (
+        "DATA_UPDATE_DIR", "RAW_DIR", "INBOX_DIR", "INBOX_PROCESSED_DIR",
+        "GRID_DIR", "CONFIG_DIR", "PARQUET_DIR", "BRONZE_PARQUET_DIR",
+        "SILVER_PARQUET_DIR", "FEATURE_STORE_DIR", "REPORT_DIR", "MODEL_DIR",
+        "DUCKDB_PATH", "JOURNAL_JSONL", "PROVINCE_BOUNDARY_FILE",
+        "GRID_BASE_URL", "RANKER_BACKEND", "QA_MODEL_BACKEND",
+    )
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="du_test_")
+        self._saved_config = {
+            attr: getattr(du_config, attr, None) for attr in self._TEMP_ATTRS
+        }
         dirs = {
             "DATA_UPDATE_DIR": "data_update",
             "RAW_DIR": "data_update/raw",
@@ -74,6 +87,8 @@ class TempEnvTestCase(unittest.TestCase):
         storage.init_db()
 
     def tearDown(self):
+        for attr, value in self._saved_config.items():
+            setattr(du_config, attr, value)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 

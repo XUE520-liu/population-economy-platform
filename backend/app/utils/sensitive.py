@@ -14,7 +14,7 @@ Usage:
 
 import re
 import logging
-from typing import List, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +85,7 @@ class SensitiveCheckResult:
     def is_banned(self) -> bool:
         return self.level == "banned"
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> Dict[str, Any]:
         return {
             "level": self.level,
             "words": self.words,
@@ -183,7 +183,7 @@ class SensitiveFilter:
         return any(w.lower() in text_lower for w in HIGH_RISK_WORDS)
 
     @classmethod
-    def find_all_matches(cls, text: str) -> List[Dict]:
+    def find_all_matches(cls, text: str) -> List[Dict[str, Any]]:
         """Find all matched words with their tier classification."""
         if not text:
             return []

@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """City Future Lab -- future simulator endpoints (quantile scenario forecast)."""
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
@@ -22,7 +24,7 @@ class ForecastRequest(BaseModel):
 
 
 @router.get("/params")
-def forecast_params():
+def forecast_params() -> dict[str, Any]:
     """Adjustable parameter metadata for the simulator UI."""
     adjustable = []
     for key in common.LAB_INDICATORS:
@@ -48,7 +50,7 @@ def forecast_params():
 
 
 @router.get("/presets")
-def forecast_presets():
+def forecast_presets() -> dict[str, Any]:
     """Named scenario presets shown as quick buttons in the simulator."""
     presets = [
         {"key": "baseline", "name": "基准延续",
@@ -71,7 +73,7 @@ def forecast_presets():
 
 
 @router.post("/run")
-def run_forecast(req: ForecastRequest):
+def run_forecast(req: ForecastRequest) -> dict[str, Any]:
     """Quantile scenario forecast for one province and target."""
     if req.target not in common.FORECAST_TARGETS:
         raise HTTPException(status_code=400,
@@ -95,7 +97,7 @@ def run_forecast(req: ForecastRequest):
 def validate_model(
     target: str = Query(..., description="预测目标指标键"),
     province: str | None = Query(None, description="可选：只看某省误差"),
-):
+) -> dict[str, Any]:
     """Backtest quality of the P50 model (walk-forward, last 3 years)."""
     if target not in common.FORECAST_TARGETS:
         raise HTTPException(status_code=400,

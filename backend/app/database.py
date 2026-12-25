@@ -13,6 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
 from app.config import DATA_DIR, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_USERNAME
+from app.perf import install_slow_query_logging
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,9 @@ engine = create_engine(
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# 慢查询埋点：阈值可用 SLOW_SQL_MS 调整，默认 200ms
+install_slow_query_logging()
+
 Base = declarative_base()
 
 
@@ -46,6 +50,13 @@ def get_db():
 def init_db():
     """Create all tables and seed initial data.
 
+    Schema evolution is owned by Alembic (``backend/migrations``):
+    新的列/索引一律通过 ``alembic revision --autogenerate`` 生成迁移，
+    不再在本函数里手写 ``ALTER TABLE``。
+
+    ``create_all`` 仅作为首次初始化的兜底（全新库也可直接用
+    ``alembic upgrade head`` 建表），已存在的表不会被修改。
+
     Seeds:
         1. Admin account (email/password from config) with role=1 if none exists.
         2. One enabled admin secret key if none exists.
@@ -58,37 +69,10 @@ def init_db():
     import app.models.user_content  # noqa: F401
     Base.metadata.create_all(bind=engine)
 
-    # --- Lightweight column migrations for existing SQLite tables ---
-    # create_all() never ALTERs an existing table, so new columns added to
-    # models must be backfilled here.
-    with engine.connect() as conn:
-        from sqlalchemy import text
-        existing_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(users)"))}
-
-        new_columns = {
-            "last_password_change_at": "DATETIME",
-            "reputation_score": "INTEGER NOT NULL DEFAULT 100",
-            "jury_eligible": "SMALLINT NOT NULL DEFAULT 0",
-            "last_penalty_time": "DATETIME",
-            "failed_login_count": "INTEGER NOT NULL DEFAULT 0",
-            "locked_until": "DATETIME",
-            "wechat_openid": "VARCHAR(64)",
-        }
-        for col, ddl in new_columns.items():
-            if col not in existing_cols:
-                conn.execute(text(f"ALTER TABLE users ADD COLUMN {col} {ddl}"))
-                logger.info("Migrated users table: added column %s", col)
-
-        # Unique index for the wechat openid column (ALTER cannot add UNIQUE)
-        conn.execute(text(
-            "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_wechat_openid "
-            "ON users (wechat_openid)"
-        ))
-        conn.commit()
-
     from app.models.auth import User, AdminSecretKey, EmailCaptcha, ROLE_ADMIN, CREDIT_HIGH, STATUS_ACTIVE
     from app.utils.security import hash_password, generate_admin_secret_key
     from datetime import datetime
+    from app.utils.timeutil import utcnow
 
     # --- UID starts at 10000000 (8-digit UIDs) ---
     # SQLite without AUTOINCREMENT uses max(rowid)+1 for the next insert.
@@ -141,7 +125,7 @@ def init_db():
             logger.info("Admin secret keys already exist (%d enabled)", key_count)
 
         # --- Cleanup expired captcha ---
-        now = datetime.utcnow()
+        now = utcnow()
         expired = db.query(EmailCaptcha).filter(EmailCaptcha.expire_at < now).all()
         for rec in expired:
             db.delete(rec)

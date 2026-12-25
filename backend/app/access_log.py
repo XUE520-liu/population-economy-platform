@@ -25,6 +25,7 @@ Additional features (2026-08):
 from __future__ import annotations
 
 import asyncio
+import csv
 import ipaddress
 import json
 import logging
@@ -35,6 +36,8 @@ import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
+
+from app.utils.timeutil import utcnow
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import (
@@ -106,7 +109,7 @@ class IpGeoCache(AccessBase):
     region: str = Column(String(64), nullable=True)
     city: str = Column(String(64), nullable=True)
     isp: str = Column(String(128), nullable=True)
-    updated_at: datetime = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at: datetime = Column(DateTime, nullable=False, default=utcnow)
 
 
 class SeenIp(AccessBase):
@@ -115,7 +118,7 @@ class SeenIp(AccessBase):
     __tablename__ = "seen_ip"
 
     ip: str = Column(String(64), primary_key=True)
-    first_seen_at: datetime = Column(DateTime, nullable=False, default=datetime.utcnow)
+    first_seen_at: datetime = Column(DateTime, nullable=False, default=utcnow)
     first_path: str = Column(String(512), nullable=True)
     first_ua: str = Column(String(512), nullable=True)
     alert_sent: int = Column(Integer, nullable=False, default=0)  # 0=no, 1=yes
@@ -138,7 +141,9 @@ def _row_count(model) -> int:
     try:
         with AccessSessionLocal() as s:
             return s.query(func.count(model.ip if model is not AccessLog else model.id)).scalar() or 0
-    except Exception:
+    except Exception as exc:
+        # 仅用于启动日志统计，失败时按 0 处理
+        logger.debug("access log row count failed for %s: %s", model.__name__, exc)
         return 0
 
 
@@ -146,18 +151,14 @@ def _row_count(model) -> int:
 # Helpers used by the middleware + router endpoints
 # --------------------------------------------------------------------------- #
 def _client_ip(request: "Request") -> str:
-    """Best effort real client IP, honoring reverse-proxy headers."""
-    # Cloudflare / nginx header
-    xff = request.headers.get("x-forwarded-for")
-    if xff:
-        return xff.split(",", 1)[0].strip()
-    # Serveo / other forwarders
-    xri = request.headers.get("x-real-ip")
-    if xri:
-        return xri.strip()
-    # Fallback to direct transport peer
-    host = getattr(request.client, "host", None) or "unknown"
-    return host
+    """客户端 IP（沿用旧函数名；解析规则统一到 ``app.utils.net``）。
+
+    只采信可信代理（``TRUSTED_PROXIES``）追加的 X-Forwarded-For，防止
+    客户端伪造该头污染访问日志统计。
+    """
+    from app.utils.net import get_client_ip
+
+    return get_client_ip(request)
 
 
 def _is_private_ip(ip: str) -> bool:
@@ -259,7 +260,7 @@ def _save_ip_geo(ip: str, geo: Dict[str, Optional[str]]) -> None:
                 row.region = geo.get("region")
                 row.city = geo.get("city")
                 row.isp = geo.get("isp")
-                row.updated_at = datetime.utcnow()
+                row.updated_at = utcnow()
                 db.commit()
     except Exception:
         logger.exception("ip_geo cache save failed")
@@ -295,7 +296,9 @@ def bulk_lookup_ip_geo(ips: List[str]) -> Dict[str, Dict[str, Optional[str]]]:
                 }
             else:
                 to_query.append(ip)
-        except Exception:
+        except Exception as exc:
+            # 单条缓存查询失败：该 IP 降级为“未知”，继续处理其余 IP
+            logger.debug("ip geo cache lookup failed for %s: %s", ip, exc)
             result[ip] = {"country": "未知", "region": "-", "city": "-", "isp": "-"}
 
     # Batch query ip-api.com (chunks of 100)
@@ -422,7 +425,7 @@ def is_first_seen_ip(ip: str) -> bool:
                     return False
                 db.add(SeenIp(
                     ip=ip,
-                    first_seen_at=datetime.utcnow(),
+                    first_seen_at=utcnow(),
                 ))
                 db.commit()
                 return True
@@ -537,8 +540,9 @@ class ConnectionManager:
                 try:
                     q.get_nowait()
                     q.put_nowait(event)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    # 队列持续满：丢弃本次广播，不能影响请求处理
+                    logger.debug("ws queue full, drop event: %s", exc)
 
 
 ws_manager = ConnectionManager()
@@ -568,7 +572,7 @@ def log_request(
         with _ACCESS_LOCK:
             with AccessSessionLocal() as db:
                 row = AccessLog(
-                    timestamp=datetime.utcnow(),
+                    timestamp=utcnow(),
                     ip=ip,
                     method=method.upper(),
                     path=path,
@@ -606,7 +610,9 @@ def log_request(
         geo = lookup_ip_geo(ip)
         event["geo"] = geo
         event["geo_text"] = _format_geo(geo)
-    except Exception:
+    except Exception as exc:
+        # 地理信息仅用于看板展示，失败降级为“未知”
+        logger.debug("geo lookup failed for %s: %s", ip, exc)
         event["geo"] = {"country": "未知", "region": "-", "city": "-", "isp": "-"}
         event["geo_text"] = "未知"
 
@@ -625,7 +631,9 @@ def log_request(
             event["is_first_seen"] = True
         else:
             event["is_first_seen"] = False
-    except Exception:
+    except Exception as exc:
+        # 陌生访客告警失败不影响访问日志本身落库
+        logger.debug("stranger alert failed for %s: %s", ip, exc)
         event["is_first_seen"] = False
 
     # WebSocket broadcast
@@ -638,6 +646,213 @@ def log_request(
 
 
 # --------------------------------------------------------------------------- #
+# Retention policy — archive then prune old access_log rows (ADR-001 后续动作)
+# --------------------------------------------------------------------------- #
+DEFAULT_PRUNE_BATCH_SIZE = 5000
+_ARCHIVE_COLUMNS = (
+    "id", "timestamp", "ip", "method", "path", "status_code",
+    "latency_ms", "user_agent", "referer", "uid",
+)
+_RETENTION_WORKER_LOCK = threading.Lock()
+_RETENTION_WORKER_STARTED = False
+
+
+def _archive_path(archive_dir: str, cutoff: datetime) -> str:
+    """归档文件名：带上保留截止日与执行时刻，避免重名覆盖。"""
+    stamp = utcnow().strftime("%Y%m%d%H%M%S")
+    return os.path.join(
+        archive_dir, "access_log_before_%s_%s.csv" % (cutoff.strftime("%Y%m%d"), stamp)
+    )
+
+
+def _archive_old_rows(session_factory, cutoff: datetime, path: str) -> int:
+    """把 ``timestamp < cutoff`` 的行流式写为 CSV，返回写入行数。"""
+    written = 0
+    with session_factory() as db, open(path, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(_ARCHIVE_COLUMNS)
+        query = (
+            db.query(AccessLog)
+            .filter(AccessLog.timestamp < cutoff)
+            .order_by(AccessLog.id)
+            .yield_per(1000)
+        )
+        for row in query:
+            writer.writerow([
+                row.id,
+                row.timestamp.isoformat() if row.timestamp else "",
+                row.ip,
+                row.method,
+                row.path,
+                row.status_code,
+                row.latency_ms,
+                row.user_agent or "",
+                row.referer or "",
+                row.uid if row.uid is not None else "",
+            ])
+            written += 1
+    return written
+
+
+def prune_access_logs(
+    retention_days: int,
+    *,
+    now: Optional[datetime] = None,
+    archive_dir: Optional[str] = None,
+    batch_size: int = DEFAULT_PRUNE_BATCH_SIZE,
+    dry_run: bool = False,
+    engine=None,
+) -> Dict[str, Any]:
+    """清理超过保留期的访问日志；默认「先归档、再分批删除」。
+
+    安全约束：
+        * ``retention_days <= 0`` 直接跳过（默认不删除任何数据）；
+        * 传入 ``archive_dir`` 时先导出 CSV，**归档行数少于待删行数则中止**，
+          宁可保留数据也不丢；
+        * 分批删除并在每批提交，避免长事务长期占用 SQLite 写锁。
+
+    Args:
+        retention_days: 保留天数；<=0 表示不清理。
+        now: 基准时间（测试可注入），默认当前 UTC。
+        archive_dir: 归档目录；None 表示不归档（直接删除）。
+        batch_size: 每批删除行数。
+        dry_run: 仅统计不落盘、不删除。
+        engine: 覆盖数据库引擎（测试用），默认模块级 access_log 库。
+
+    Returns:
+        执行摘要字典：cutoff / matched / archived / archive_file / deleted /
+        batches / skipped / dry_run。
+    """
+    summary: Dict[str, Any] = {
+        "retention_days": int(retention_days),
+        "cutoff": None,
+        "matched": 0,
+        "archived": 0,
+        "archive_file": None,
+        "deleted": 0,
+        "batches": 0,
+        "skipped": False,
+        "dry_run": bool(dry_run),
+    }
+    if retention_days <= 0:
+        summary["skipped"] = True
+        return summary
+
+    cutoff = (now or utcnow()) - timedelta(days=retention_days)
+    summary["cutoff"] = cutoff.isoformat() + "Z"
+
+    session_factory = (
+        AccessSessionLocal
+        if engine is None
+        else sessionmaker(bind=engine, autocommit=False, autoflush=False, future=True)
+    )
+
+    with session_factory() as db:
+        matched = (
+            db.query(func.count(AccessLog.id))
+            .filter(AccessLog.timestamp < cutoff)
+            .scalar()
+            or 0
+        )
+    summary["matched"] = int(matched)
+    if not matched:
+        return summary
+    if dry_run:
+        if archive_dir:
+            summary["archive_file"] = _archive_path(archive_dir, cutoff)
+        return summary
+
+    if archive_dir:
+        os.makedirs(archive_dir, exist_ok=True)
+        path = _archive_path(archive_dir, cutoff)
+        archived = _archive_old_rows(session_factory, cutoff, path)
+        summary["archive_file"] = path
+        summary["archived"] = archived
+        if archived < matched:
+            raise RuntimeError(
+                "归档行数不足（%d/%d），已中止清理" % (archived, matched)
+            )
+
+    batch_size = max(1, int(batch_size))
+    with _ACCESS_LOCK:
+        while True:
+            with session_factory() as db:
+                ids = [
+                    row[0]
+                    for row in db.query(AccessLog.id)
+                    .filter(AccessLog.timestamp < cutoff)
+                    .order_by(AccessLog.id)
+                    .limit(batch_size)
+                    .all()
+                ]
+                if not ids:
+                    break
+                deleted = (
+                    db.query(AccessLog)
+                    .filter(AccessLog.id.in_(ids))
+                    .delete(synchronize_session=False)
+                )
+                db.commit()
+            summary["deleted"] += int(deleted)
+            summary["batches"] += 1
+
+    logger.info(
+        "access_log 保留策略完成：匹配 %d 行，归档 %d 行，删除 %d 行（%d 批）",
+        summary["matched"], summary["archived"], summary["deleted"], summary["batches"],
+    )
+    return summary
+
+
+def vacuum_access_db(engine=None) -> None:
+    """回收清理后的 SQLite 空洞（VACUUM 不能在事务中执行）。"""
+    target = engine or _access_engine
+    with target.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("VACUUM"))
+
+
+def start_retention_scheduler(interval_hours: float = 24.0) -> bool:
+    """按配置启动每日保留策略任务；未配置保留天数时不启动（幂等）。
+
+    Returns:
+        是否已启动（配置 ``ACCESS_LOG_RETENTION_DAYS<=0`` 时返回 False）。
+    """
+    global _RETENTION_WORKER_STARTED
+    try:
+        from app.settings import get_settings
+
+        retention_days = int(get_settings().access_log_retention_days)
+    except Exception as exc:
+        # 配置读取失败不应影响服务启动，按“不清理”处理
+        logger.debug("读取访问日志保留配置失败: %s", exc)
+        return False
+    if retention_days <= 0:
+        return False
+
+    with _RETENTION_WORKER_LOCK:
+        if _RETENTION_WORKER_STARTED:
+            return True
+        _RETENTION_WORKER_STARTED = True
+
+    archive_dir = os.path.join(DATA_DIR, "access_log_archive")
+    interval_seconds = max(1.0, float(interval_hours) * 3600.0)
+
+    def _run() -> None:
+        while True:
+            try:
+                prune_access_logs(retention_days, archive_dir=archive_dir)
+            except Exception:
+                logger.exception("access_log 保留策略执行失败")
+            time.sleep(interval_seconds)
+
+    threading.Thread(target=_run, name="access-log-retention", daemon=True).start()
+    logger.info(
+        "access_log 保留策略已启动：保留 %s 天，每 %s 小时执行一次，归档目录 %s",
+        retention_days, interval_hours, archive_dir,
+    )
+    return True
+
+
+# --------------------------------------------------------------------------- #
 # Analytics query helpers — exposed via the router.
 # --------------------------------------------------------------------------- #
 def _to_date_sqlite(field: str) -> str:
@@ -647,7 +862,7 @@ def _to_date_sqlite(field: str) -> str:
 
 def get_summary(db: Session) -> Dict[str, Any]:
     """Dashboard aggregates — today & total."""
-    now = datetime.utcnow()
+    now = utcnow()
     today_start = datetime(now.year, now.month, now.day)
     day_7 = today_start - timedelta(days=6)
 
@@ -771,3 +986,66 @@ def get_access_db():
         yield db
     finally:
         db.close()
+
+
+# --------------------------------------------------------------------------- #
+# 异步写入（P1-13）：请求线程只做入队，落库与 IP 富化交给后台单线程。
+# 这样请求延迟不再包含 SQLite 写锁等待与外部 HTTP 调用；
+# 队列有界，溢出时丢弃并计数，保证"分析不拖垮业务"。
+# --------------------------------------------------------------------------- #
+_ASYNC_QUEUE_MAX = 10000
+_async_queue: "queue.Queue[Dict[str, Any]]" = queue.Queue(maxsize=_ASYNC_QUEUE_MAX)
+_async_lock = threading.Lock()
+_async_started = False
+_async_dropped = 0
+
+
+def _writer_loop() -> None:  # pragma: no cover - 后台线程
+    while True:
+        payload = _async_queue.get()
+        if payload is None:
+            _async_queue.task_done()
+            break
+        try:
+            log_request(**payload)
+        except Exception:
+            logger.warning("async access log write failed", exc_info=True)
+        finally:
+            _async_queue.task_done()
+
+
+def enqueue_request(**payload: Any) -> None:
+    """把一条访问日志投入后台队列（非阻塞）。"""
+    global _async_started, _async_dropped
+    if not _async_started:
+        with _async_lock:
+            if not _async_started:
+                threading.Thread(
+                    target=_writer_loop, name="access-log-writer", daemon=True
+                ).start()
+                _async_started = True
+    try:
+        _async_queue.put_nowait(payload)
+    except queue.Full:
+        _async_dropped += 1
+        if _async_dropped % 100 == 1:
+            logger.warning("access log queue full, dropped=%d", _async_dropped)
+
+
+def queue_stats() -> Dict[str, int]:
+    """队列水位，供 /metrics 或运维脚本采集。"""
+    return {
+        "size": _async_queue.qsize(),
+        "capacity": _ASYNC_QUEUE_MAX,
+        "dropped": _async_dropped,
+    }
+
+
+def flush(timeout: float = 5.0) -> bool:
+    """等待队列排空（测试与优雅停机用）。"""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if _async_queue.empty():
+            return True
+        time.sleep(0.05)
+    return _async_queue.empty()

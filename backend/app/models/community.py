@@ -18,6 +18,8 @@ Tables:
 
 from datetime import datetime
 
+from app.utils.timeutil import utcnow
+
 from sqlalchemy import (
     String, Integer, BigInteger, SmallInteger, DateTime, Text, UniqueConstraint, Index,
 )
@@ -62,12 +64,20 @@ class Post(Base):
     """User-created post with title, content, images, visibility, status."""
 
     __tablename__ = "posts"
+    __table_args__ = (
+        # 公共信息流：status+visibility 等值过滤后按 created_at, id 倒序扫描
+        Index("ix_posts_feed", "status", "visibility", "created_at", "id"),
+        # 我的帖子 / 用户主页：author_uid 过滤 + 时间倒序
+        Index("ix_posts_author_created", "author_uid", "created_at", "id"),
+        # 热门排序：like_count, comment_count, id 倒序
+        Index("ix_posts_hot", "like_count", "comment_count", "id"),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True,
     )
     author_uid: Mapped[int] = mapped_column(
-        BigIntegerSqlite, nullable=False, index=True,
+        BigIntegerSqlite, nullable=False,
         comment="UID of the post author",
     )
     title: Mapped[str] = mapped_column(
@@ -97,11 +107,11 @@ class Post(Base):
         Integer, nullable=False, default=0,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
+        onupdate=utcnow,
     )
 
 
@@ -109,12 +119,16 @@ class PostImage(Base):
     """Images attached to a post (multiple, ordered)."""
 
     __tablename__ = "post_images"
+    __table_args__ = (
+        # 帖子图片按 sort_order 升序取
+        Index("ix_post_images_post_sort", "post_id", "sort_order"),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True,
     )
     post_id: Mapped[int] = mapped_column(
-        Integer, nullable=False, index=True,
+        Integer, nullable=False,
     )
     image_url: Mapped[str] = mapped_column(
         String(500), nullable=False,
@@ -123,7 +137,7 @@ class PostImage(Base):
         Integer, nullable=False, default=0,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -139,12 +153,16 @@ class Comment(Base):
     """
 
     __tablename__ = "comments"
+    __table_args__ = (
+        # 某帖评论树：post_id 等值过滤，按 depth, created_at 升序输出
+        Index("ix_comments_post_depth_created", "post_id", "depth", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True,
     )
     post_id: Mapped[int] = mapped_column(
-        Integer, nullable=False, index=True,
+        Integer, nullable=False,
     )
     author_uid: Mapped[int] = mapped_column(
         BigIntegerSqlite, nullable=False, index=True,
@@ -172,11 +190,11 @@ class Comment(Base):
         Integer, nullable=False, default=0,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
+        onupdate=utcnow,
     )
 
 
@@ -195,7 +213,7 @@ class Like(Base):
         Integer, primary_key=True, autoincrement=True,
     )
     user_uid: Mapped[int] = mapped_column(
-        BigIntegerSqlite, nullable=False, index=True,
+        BigIntegerSqlite, nullable=False,
     )
     target_type: Mapped[str] = mapped_column(
         String(20), nullable=False,
@@ -205,7 +223,7 @@ class Like(Base):
         Integer, nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -215,19 +233,21 @@ class Bookmark(Base):
     __tablename__ = "bookmarks"
     __table_args__ = (
         UniqueConstraint("user_uid", "post_id", name="uq_bookmark"),
+        # 我的收藏列表：user_uid 过滤 + created_at 倒序
+        Index("ix_bookmarks_user_created", "user_uid", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True,
     )
     user_uid: Mapped[int] = mapped_column(
-        BigIntegerSqlite, nullable=False, index=True,
+        BigIntegerSqlite, nullable=False,
     )
     post_id: Mapped[int] = mapped_column(
         Integer, nullable=False, index=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -243,19 +263,29 @@ class Report(Base):
     """
 
     __tablename__ = "reports"
+    __table_args__ = (
+        # 管理后台举报列表：status 过滤 + created_at 倒序
+        Index("ix_reports_status_created", "status", "created_at"),
+        # 按严重度筛选（高危直接进管理队列）
+        Index("ix_reports_severity_status", "severity", "status"),
+        # 同目标举报计数（严重度升级判定）
+        Index("ix_reports_target", "target_type", "target_id"),
+        # 重复举报检查：reporter_uid + 目标
+        Index("ix_reports_reporter_target", "reporter_uid", "target_type", "target_id"),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True,
     )
     reporter_uid: Mapped[int] = mapped_column(
-        BigIntegerSqlite, nullable=False, index=True,
+        BigIntegerSqlite, nullable=False,
     )
     target_type: Mapped[str] = mapped_column(
         String(20), nullable=False,
         comment="post / comment",
     )
     target_id: Mapped[int] = mapped_column(
-        Integer, nullable=False, index=True,
+        Integer, nullable=False,
     )
     reason: Mapped[str] = mapped_column(
         String(500), nullable=False,
@@ -304,7 +334,7 @@ class Report(Base):
         DateTime, nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -323,7 +353,7 @@ class JuryVote(Base):
         Integer, primary_key=True, autoincrement=True,
     )
     report_id: Mapped[int] = mapped_column(
-        Integer, nullable=False, index=True,
+        Integer, nullable=False,
     )
     juror_uid: Mapped[int] = mapped_column(
         BigIntegerSqlite, nullable=False, index=True,
@@ -333,7 +363,7 @@ class JuryVote(Base):
         comment="0=not_violation, 1=violation",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -344,12 +374,16 @@ class ReputationLog(Base):
     """Reputation score change history for each user."""
 
     __tablename__ = "reputation_logs"
+    __table_args__ = (
+        # 用户信誉流水：user_uid 过滤 + created_at 倒序
+        Index("ix_reputation_logs_user_created", "user_uid", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True,
     )
     user_uid: Mapped[int] = mapped_column(
-        BigIntegerSqlite, nullable=False, index=True,
+        BigIntegerSqlite, nullable=False,
     )
     change_type: Mapped[str] = mapped_column(
         String(30), nullable=False,
@@ -370,7 +404,7 @@ class ReputationLog(Base):
         Integer, nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -378,12 +412,22 @@ class AuditLog(Base):
     """Immutable operation audit log for key actions."""
 
     __tablename__ = "audit_logs"
+    __table_args__ = (
+        # 按操作人 + 时间倒序
+        Index("ix_audit_logs_operator_created", "operator_uid", "created_at"),
+        # 按动作类型 + 时间倒序
+        Index("ix_audit_logs_action_created", "action", "created_at"),
+        # 按目标追溯（target_type + target_id）
+        Index("ix_audit_logs_target", "target_type", "target_id"),
+        # 无过滤条件的默认倒序分页
+        Index("ix_audit_logs_created", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True,
     )
     operator_uid: Mapped[int] = mapped_column(
-        BigIntegerSqlite, nullable=False, index=True,
+        BigIntegerSqlite, nullable=False,
     )
     action: Mapped[str] = mapped_column(
         String(50), nullable=False,
@@ -407,7 +451,7 @@ class AuditLog(Base):
         String(50), nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -432,7 +476,7 @@ class BlockedUser(Base):
         BigIntegerSqlite, nullable=False, index=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -443,12 +487,16 @@ class Notification(Base):
     """User-facing notifications (likes, comments, report results, etc.)."""
 
     __tablename__ = "notifications"
+    __table_args__ = (
+        # 通知列表 / 未读数：user_uid + is_read 过滤，created_at 倒序
+        Index("ix_notifications_user_read_created", "user_uid", "is_read", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True,
     )
     user_uid: Mapped[int] = mapped_column(
-        BigIntegerSqlite, nullable=False, index=True,
+        BigIntegerSqlite, nullable=False,
     )
     type: Mapped[str] = mapped_column(
         String(30), nullable=False,
@@ -467,7 +515,7 @@ class Notification(Base):
         SmallInteger, nullable=False, default=0,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -493,8 +541,8 @@ class SystemConfig(Base):
         String(500), nullable=True,
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
+        onupdate=utcnow,
     )
 
 
@@ -508,6 +556,10 @@ class JuryApplication(Base):
     """
 
     __tablename__ = "jury_applications"
+    __table_args__ = (
+        # 管理后台按状态筛选 + created_at 倒序
+        Index("ix_jury_applications_status_created", "status", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True,
@@ -538,5 +590,5 @@ class JuryApplication(Base):
         DateTime, nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )

@@ -36,7 +36,7 @@ Endpoints (prefix /api/v1/community):
 """
 
 import logging
-from typing import Optional, List
+from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, UploadFile, File
 from sqlalchemy.orm import Session
@@ -48,14 +48,16 @@ from app.models.auth import User, ROLE_JURY
 from app.models.community import (
     POST_VISIBILITY_PUBLIC, POST_VISIBILITY_PRIVATE,
 )
-from app.services.community.service import (
-    PostService, CommentService, InteractionService,
-    ReportService, BlockService, UserService,
-)
+from app.services.community.comments import CommentService
+from app.services.community.interactions import InteractionService
+from app.services.community.posts import PostService
+from app.services.community.reports import ReportService
+from app.services.community.users import BlockService, UserService
 from app.services.community.reputation import ReputationService
 from app.services.community.notification import NotificationService
 from app.services.community.config import MAX_POST_IMAGES, MAX_IMAGE_SIZE_MB
 from app.utils.response import success_response
+from app.utils.timeutil import utcnow
 from app.utils.exceptions import AuthException, raise_error
 
 logger = logging.getLogger(__name__)
@@ -117,7 +119,7 @@ async def create_post(
     body: CreatePostRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Create a new post."""
     image_urls = body.image_urls[:MAX_POST_IMAGES] if body.image_urls else None
     post, result = PostService.create_post(
@@ -139,12 +141,17 @@ async def list_posts(
     page_size: int = Query(20, ge=1, le=100),
     keyword: str = Query(""),
     order_by: str = Query("latest", pattern="^(latest|hot)$"),
+    cursor: Optional[str] = Query(None, description="游标分页 token；与 page 二选一，传了优先走游标"),
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
-):
-    """List posts with filtering. Public endpoint."""
+) -> dict[str, Any]:
+    """List posts with filtering. Public endpoint.
+
+    支持 offset（page）与游标（cursor）两种分页，响应额外返回
+    ``next_cursor`` / ``has_more``，前端可无缝切换。
+    """
     data = PostService.list_posts(
-        db, current_user, page, page_size, keyword, order_by,
+        db, current_user, page, page_size, keyword, order_by, cursor=cursor,
     )
     return success_response(data=data)
 
@@ -158,7 +165,7 @@ async def get_post(
     post_id: int,
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get post detail with visibility checks."""
     data = PostService.get_post(db, post_id, current_user)
     if data is None:
@@ -176,7 +183,7 @@ async def update_post(
     body: UpdatePostRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Update a post. Only author or admin can edit."""
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
@@ -206,7 +213,7 @@ async def update_post(
     if body.visibility is not None:
         post.visibility = body.visibility
 
-    post.updated_at = __import__("datetime").datetime.utcnow()
+    post.updated_at = utcnow()
     db.commit()
 
     from app.services.community.audit import AuditService
@@ -230,7 +237,7 @@ async def delete_post(
     post_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Delete a post. Author or admin only."""
     ok = PostService.delete_post(db, post_id, current_user)
     if not ok:
@@ -248,7 +255,7 @@ async def my_posts(
     page_size: int = Query(20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get current user's posts."""
     data = PostService.list_posts(
         db, current_user, page, page_size, author_uid=current_user.uid,
@@ -265,7 +272,7 @@ async def create_comment(
     body: CreateCommentRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Create a comment or reply."""
     post_id = request.query_params.get("post_id")
     if not post_id:
@@ -291,7 +298,7 @@ async def get_comments(
     page_size: int = Query(50, ge=1, le=200),
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get comments for a post (3-level nested tree)."""
     data = CommentService.get_comments(db, post_id, current_user, page, page_size)
     return success_response(data=data)
@@ -306,7 +313,7 @@ async def toggle_like(
     body: ToggleLikeRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Toggle like on a post or comment."""
     result = InteractionService.toggle_like(
         db, current_user, body.target_type, body.target_id,
@@ -325,7 +332,7 @@ async def toggle_bookmark(
     body: ToggleBookmarkRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Toggle bookmark on a post."""
     result = InteractionService.toggle_bookmark(db, current_user, body.post_id)
     if "error" in result:
@@ -343,7 +350,7 @@ async def my_bookmarks(
     page_size: int = Query(20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get current user's bookmarked posts."""
     data = InteractionService.get_user_bookmarks(db, current_user, page, page_size)
     return success_response(data=data)
@@ -358,7 +365,7 @@ async def submit_report(
     body: SubmitReportRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Submit a report on a post or comment."""
     report, result = ReportService.submit_report(
         db, current_user, body.target_type, body.target_id,
@@ -379,7 +386,7 @@ async def cast_jury_vote(
     body: JuryVoteRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Cast a jury vote on a report. Jury-only."""
     if current_user.role != ROLE_JURY:
         raise AuthException(msg="仅评审员可投票", code=403)
@@ -399,7 +406,7 @@ async def get_notifications(
     limit: int = Query(50, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get current user's notifications."""
     data = NotificationService.get_user_notifications(
         db, current_user.uid, unread_only, limit,
@@ -417,7 +424,7 @@ async def mark_notification_read(
     notif_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Mark a single notification as read."""
     ok = NotificationService.mark_as_read(db, notif_id, current_user.uid)
     if not ok:
@@ -433,7 +440,7 @@ async def mark_all_read(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Mark all notifications as read."""
     count = NotificationService.mark_all_as_read(db, current_user.uid)
     return success_response(msg=f"已标记 {count} 条通知为已读")
@@ -447,7 +454,7 @@ async def my_profile(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get current user's community profile."""
     data = UserService.get_user_profile(db, current_user)
     return success_response(data=data)
@@ -462,7 +469,7 @@ async def my_reputation_log(
     limit: int = Query(30, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get current user's reputation change history."""
     data = ReputationService.get_reputation_log(db, current_user.uid, limit)
     return success_response(data=data)
@@ -476,7 +483,7 @@ async def my_blocked_list(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get current user's blocked users list."""
     data = BlockService.get_blocked_list(db, current_user)
     return success_response(data=data)
@@ -491,7 +498,7 @@ async def block_user(
     body: BlockUserRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Block or unblock a user."""
     result = BlockService.toggle_block(db, current_user, body.target_uid)
     if "error" in result:
@@ -508,7 +515,7 @@ async def upload_image(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Upload an image for a post. Returns URL.
 
     Images are stored in the backend/uploads/community/ directory.
@@ -559,7 +566,7 @@ async def apply_jury(
     body: JuryApplyRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Apply to become a Jury member."""
     from app.models.community import JuryApplication
 
@@ -616,7 +623,7 @@ async def apply_jury(
 async def my_jury_application(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Get the current user's jury application status."""
     from app.models.community import JuryApplication
 

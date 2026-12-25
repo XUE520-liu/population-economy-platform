@@ -6,7 +6,7 @@ share the same state. Feedback accepts anonymous submissions but only
 logged-in users can list their history.
 """
 
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -30,7 +30,7 @@ class FeedbackCreateRequest(BaseModel):
     content: str = Field(..., min_length=5, max_length=1000)
 
 
-def _fmt(dt) -> Optional[str]:
+def _fmt(dt: Any) -> Optional[str]:
     return dt.isoformat() if dt else None
 
 
@@ -42,7 +42,7 @@ async def list_favorites(
     item_type: str = Query("news", max_length=20),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """List current user's favorites of one content type."""
     rows = (
         db.query(UserFavorite)
@@ -68,7 +68,7 @@ async def toggle_favorite(
     body: FavoriteToggleRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Add or remove a favorite; returns the resulting state."""
     item_id = body.item_id.strip()
     existing = (
@@ -111,7 +111,7 @@ async def create_feedback(
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit),
-):
+) -> dict[str, Any]:
     """Submit feedback. Anonymous submissions get no uid but are still stored."""
     row = Feedback(
         user_uid=current_user.uid if current_user else None,
@@ -131,7 +131,7 @@ async def create_feedback(
 async def my_feedback(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """List the current user's latest feedback entries."""
     rows = (
         db.query(Feedback)

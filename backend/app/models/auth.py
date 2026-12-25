@@ -10,6 +10,8 @@ Four tables:
 
 from datetime import datetime
 
+from app.utils.timeutil import utcnow
+
 from sqlalchemy import (
     String, Integer, BigInteger, SmallInteger, DateTime,
 )
@@ -106,11 +108,11 @@ class User(Base):
         comment="Account locked until this time (after too many failures)",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
+        onupdate=utcnow,
     )
 
 
@@ -137,7 +139,7 @@ class EmailCaptcha(Base):
         DateTime, nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
 
 
@@ -163,7 +165,7 @@ class AdminSecretKey(Base):
         comment="UID of the user who used this key",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )
     used_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=True,
@@ -192,5 +194,5 @@ class TokenBlacklist(Base):
         comment="Original token expiry — entry can be removed after this",
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow,
+        DateTime, nullable=False, default=utcnow,
     )

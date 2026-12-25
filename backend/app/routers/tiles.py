@@ -2,6 +2,7 @@ from fastapi import APIRouter, Path, Query, HTTPException
 from fastapi.responses import Response
 from rio_tiler.io import COGReader
 from rio_tiler.colormap import cmap
+import logging
 import numpy as np
 import os
 from io import BytesIO
@@ -9,9 +10,11 @@ from PIL import Image
 
 from app.config import TIF_FILES
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
-def create_empty_tile():
+def create_empty_tile() -> Response:
     img = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
     buf = BytesIO()
     img.save(buf, format='PNG')
@@ -20,7 +23,7 @@ def create_empty_tile():
 @router.get("/tiles/cog/tiles/{z}/{x}/{y}")
 async def get_tile(z: int = Path(..., ge=0, le=10), x: int = Path(...), y: int = Path(...),
                    country: str = Query("china"), colormap_name: str = Query("viridis"),
-                   rescale: str = Query("0,800")):
+                   rescale: str = Query("0,800")) -> Response:
     tif_path = TIF_FILES.get(country.lower())
     if not tif_path or not os.path.exists(tif_path):
         return create_empty_tile()
@@ -55,5 +58,7 @@ async def get_tile(z: int = Path(..., ge=0, le=10), x: int = Path(...), y: int =
         buf = BytesIO()
         img.save(buf, format='PNG')
         return Response(buf.getvalue(), media_type="image/png")
-    except Exception:
+    except Exception as exc:
+        # 越界/无数据瓦片：返回透明空瓦片，避免前端地图出现 404 断图
+        logger.debug("tile render fallback (z=%s, x=%s, y=%s): %s", z, x, y, exc)
         return create_empty_tile()

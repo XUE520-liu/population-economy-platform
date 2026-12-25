@@ -78,14 +78,14 @@ With native fetch::
     const locations = body.data.locations;
 """
 
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 
 def success_response(
     data: Any = None,
     msg: str = "success",
     code: int = 200,
-) -> dict:
+) -> Dict[str, Any]:
     """Build a standardized success envelope.
 
     Args:
@@ -108,7 +108,7 @@ def error_response(
     msg: str = "error",
     code: int = 400,
     data: Optional[Any] = None,
-) -> dict:
+) -> Dict[str, Any]:
     """Build a standardized error envelope.
 
     Prefer raising an exception (``AuthException`` / ``HTTPException``) over

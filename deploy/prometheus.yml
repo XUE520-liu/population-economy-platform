@@ -1,0 +1,14 @@
+# 应用指标抓取配置（自建 /metrics 端点，Prometheus 文本格式）
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# 告警规则：对应 ADR-001 扩容触发器（Roadmap 后续动作）
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: "popeco-app"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["app:8000"]

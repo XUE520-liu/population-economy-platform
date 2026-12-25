@@ -5,7 +5,7 @@ Provides a custom AuthException and a FastAPI exception handler
 that converts all auth-related errors into the unified response format.
 """
 
-from typing import Optional
+from typing import Any, Dict, NoReturn, Optional, Tuple
 
 
 class AuthException(Exception):
@@ -21,8 +21,8 @@ class AuthException(Exception):
         self,
         msg: str = "Authentication error",
         code: int = 400,
-        data: Optional[dict] = None,
-    ):
+        data: Optional[Dict[str, Any]] = None,
+    ) -> None:
         self.msg = msg
         self.code = code
         self.data = data
@@ -34,6 +34,11 @@ class AuthException(Exception):
 # --------------------------------------------------------------------------- #
 
 class ErrorCode:
+    """统一错误码表：``(HTTP 状态码, 中文文案)``。
+
+    ``raise_error(ErrorCode.XXX)`` 会据此构造 ``AuthException``。
+    """
+
     # Auth errors
     CAPTCHA_INVALID = (400, "验证码无效或已失效")
     CAPTCHA_EXPIRED = (400, "验证码已过期")
@@ -70,7 +75,7 @@ class ErrorCode:
     EMAIL_ALREADY_BOUND = (400, "当前账号已绑定邮箱")
 
 
-def raise_error(error_tuple: tuple, data: Optional[dict] = None):
+def raise_error(error_tuple: Tuple[int, str], data: Optional[Dict[str, Any]] = None) -> NoReturn:
     """Raise an AuthException from an ErrorCode tuple.
 
     Args:
@@ -78,7 +83,7 @@ def raise_error(error_tuple: tuple, data: Optional[dict] = None):
         data: Optional additional error details.
 
     Raises:
-        AuthException with the given code and msg.
+        AuthException: 始终抛出，调用点无需再 return。
     """
     code, msg = error_tuple
     raise AuthException(msg=msg, code=code, data=data)

@@ -123,19 +123,26 @@ INDICATOR_UNITS = {
 }
 
 # --------------------------------------------------------------------------- #
-# Auth / JWT settings
+# 运行期配置 —— 唯一入口是 app.settings.Settings（pydantic-settings）
 # --------------------------------------------------------------------------- #
-# Load secrets from a local .env (gitignored) if present, so real credentials
-# never live in source. Falls back to plain env vars if python-dotenv is absent.
+# 环境变量（含 .env 文件）在这里统一解析与校验，本模块只把 Settings 字段
+# 重导出为既有常量名，因此历史 ``from app.config import XXX`` 无需改动。
+# 新增配置项应先加到 Settings，再在此重导出，禁止直接 os.environ.get。
+#
+# 注：load_dotenv 仍保留，用于让直接读 os.environ 的模块
+# （services/data_update/config.py、app/perf.py）也能拿到 .env 中的值。
 try:
     from dotenv import load_dotenv as _load_dotenv
     _load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
 except ImportError:
     pass
 
-import secrets as _secrets
+from app.settings import get_settings as _get_settings  # noqa: E402
 
-JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "CHANGE-ME-set-via-env-or-.env")
+_settings = _get_settings()
+
+# --- Auth / JWT ---
+JWT_SECRET_KEY = _settings.jwt_secret_key
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30        # access token 30 分钟
 REFRESH_TOKEN_EXPIRE_DAYS = 7           # refresh token 7 天
@@ -147,44 +154,41 @@ PASSWORD_CHANGE_INTERVAL_DAYS = 30      # 登录态修改密码：30 天内仅�
 RATE_LIMIT_MAX = 10                     # IP 限流：每分钟最多 10 次
 RATE_LIMIT_WINDOW = 60                  # IP 限流窗口 60 秒
 
-# SMTP settings — configure with your own email credentials
-SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.qq.com")
-SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
-SMTP_USER = os.environ.get("SMTP_USER", "")             # set in .env
-SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")      # set in .env
-SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "true").lower() == "true"
+# --- SMTP（验证码 / 临时密码 / 通知）---
+SMTP_HOST = _settings.smtp_host
+SMTP_PORT = _settings.smtp_port
+SMTP_USER = _settings.smtp_user
+SMTP_PASSWORD = _settings.smtp_password
+SMTP_USE_SSL = _settings.smtp_use_ssl
 
-# Pre-seeded admin account (created on first init_db)
-ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@example.com")    # set in .env
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "change-me")      # set in .env
-ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "管理员")
+# --- 预置管理员账号（首次 init_db 创建）---
+ADMIN_EMAIL = _settings.admin_email
+ADMIN_PASSWORD = _settings.admin_password
+ADMIN_USERNAME = _settings.admin_username
 
 # --------------------------------------------------------------------------- #
 # AI Agent — DashScope (Qwen) OpenAI-compatible endpoint
 # --------------------------------------------------------------------------- #
 # The AI agent only answers questions about population/economy on this platform.
 # Credentials are loaded from .env (gitignored). Falls back to env vars.
-AI_API_KEY = os.environ.get("AI_API_KEY", "")
-AI_CHAT_MODEL = os.environ.get("AI_CHAT_MODEL", "qwen-plus")
-AI_BASE_URL = os.environ.get(
-    "AI_BASE_URL",
-    "https://dashscope.aliyuncs.com/compatible-mode/v1",
-)
-AI_MAX_TOKENS = int(os.environ.get("AI_MAX_TOKENS", "800"))
-AI_TEMPERATURE = float(os.environ.get("AI_TEMPERATURE", "0.3"))
-AI_REQUEST_TIMEOUT = int(os.environ.get("AI_REQUEST_TIMEOUT", "30"))
+AI_API_KEY = _settings.ai_api_key
+AI_CHAT_MODEL = _settings.ai_chat_model
+AI_BASE_URL = _settings.ai_base_url
+AI_MAX_TOKENS = _settings.ai_max_tokens
+AI_TEMPERATURE = _settings.ai_temperature
+AI_REQUEST_TIMEOUT = _settings.ai_request_timeout
 # Per-user in-memory conversation window (number of past messages retained).
-AI_HISTORY_MAX_TURNS = int(os.environ.get("AI_HISTORY_MAX_TURNS", "10"))
+AI_HISTORY_MAX_TURNS = _settings.ai_history_max_turns
 
 # --------------------------------------------------------------------------- #
 # 微信小程序登录（code2session）
 # --------------------------------------------------------------------------- #
 # AppID 可放前端工程；AppSecret 必须只存在于服务端 .env，绝不能进小程序代码。
-WECHAT_MINIPROGRAM_APPID = os.environ.get("WECHAT_MINIPROGRAM_APPID", "")
-WECHAT_MINIPROGRAM_SECRET = os.environ.get("WECHAT_MINIPROGRAM_SECRET", "")
+WECHAT_MINIPROGRAM_APPID = _settings.wechat_miniprogram_appid
+WECHAT_MINIPROGRAM_SECRET = _settings.wechat_miniprogram_secret
 WECHAT_CODE2SESSION_URL = "https://api.weixin.qq.com/sns/jscode2session"
 # 微信接口超时（秒）
-WECHAT_REQUEST_TIMEOUT = int(os.environ.get("WECHAT_REQUEST_TIMEOUT", "10"))
+WECHAT_REQUEST_TIMEOUT = _settings.wechat_request_timeout
 
 # System prompt constraining the agent to this platform's scope.
 # The agent should refer users to existing pages instead of fabricating data.
@@ -231,25 +235,25 @@ AI_SYSTEM_PROMPT = """你是"人口与经济数据分析平台"的内置AI助手
 # QWeather (和风天气) — Ed25519 JWT authentication
 # --------------------------------------------------------------------------- #
 # Credential ID (kid) — from console project credentials
-QWEATHER_KID = os.environ.get("QWEATHER_KID", "C9PREEW2FD")
+QWEATHER_KID = _settings.qweather_kid
 # Developer ID (iss) — Q-prefixed 10-char string from console settings
-QWEATHER_ISS = os.environ.get("QWEATHER_ISS", "")
+QWEATHER_ISS = _settings.qweather_iss
 # Project ID (sub) — from console project management
-QWEATHER_SUB = os.environ.get("QWEATHER_SUB", "")
+QWEATHER_SUB = _settings.qweather_sub
 # API host — default dev tier; paid plans use custom host (xxx.qweatherapi.com)
-QWEATHER_API_HOST = os.environ.get("QWEATHER_API_HOST", "devapi.qweather.com")
+QWEATHER_API_HOST = _settings.qweather_api_host
 # Ed25519 private key PEM file path
 QWEATHER_PRIVATE_KEY_PATH = os.path.join(BACKEND_ROOT, "secrets", "qweather_private.pem")
 
 # --------------------------------------------------------------------------- #
 # Gaode (AMap) — REST API for reverse geocoding (server-side only)
 # --------------------------------------------------------------------------- #
-GAODE_API_KEY = os.environ.get("GAODE_API_KEY", "")
+GAODE_API_KEY = _settings.gaode_api_key
 GAODE_REGEO_URL = "https://restapi.amap.com/v3/geocode/regeo"
 COUNTRY_CITIES_FILE = os.path.join(DATA_DIR, "country_cities.json")
 
 # --------------------------------------------------------------------------- #
 # Server
 # --------------------------------------------------------------------------- #
-HOST = "0.0.0.0"
-PORT = 8000
+HOST = _settings.host
+PORT = _settings.port

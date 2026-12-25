@@ -1,0 +1,29 @@
+# ---------------------------------------------------------------------------
+# EditorConfig —— 统一跨编辑器的基础排版约定（VS Code / JetBrains / Vim 均支持）
+# 与 .pre-commit-config.yaml、pyproject.toml 中的格式化规则保持一致。
+# ---------------------------------------------------------------------------
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# 前端与配置文件：2 空格缩进（与现有 frontend/ 风格一致）
+[*.{js,mjs,cjs,html,htm,css,scss,json,yml,yaml,md}]
+indent_size = 2
+
+# Markdown 保留行尾空格（换行语义）
+[*.md]
+trim_trailing_whitespace = false
+
+# Windows 批处理 / PowerShell 脚本必须 CRLF，否则 cmd.exe 解析异常
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
+
+# SQL 与迁移脚本
+[*.sql]
+indent_size = 2

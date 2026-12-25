@@ -31,7 +31,7 @@ Endpoints (prefix /api/v1/admin/community):
 """
 
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
@@ -47,7 +47,8 @@ from app.models.community import (
     COMMENT_STATUS_DELETED, COMMENT_STATUS_NORMAL,
     REPORT_STATUS_RESOLVED, REPORT_STATUS_DISMISSED,
 )
-from app.services.community.service import ReportService, PostService
+from app.services.community.reports import ReportService
+from app.utils.timeutil import utcnow
 from app.services.community.reputation import ReputationService
 from app.services.community.audit import AuditService
 from app.services.community.notification import NotificationService
@@ -107,7 +108,7 @@ async def list_reports(
     page_size: int = Query(20, ge=1, le=100),
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: list all reports."""
     data = ReportService.list_reports(db, status, severity, page, page_size)
     return success_response(data=data)
@@ -122,7 +123,7 @@ async def get_report(
     report_id: int,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: get report detail."""
     data = ReportService.get_report(db, report_id)
     if data is None:
@@ -140,7 +141,7 @@ async def resolve_report(
     body: ResolveReportRequest,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: resolve a report with decision and penalty."""
     result = ReportService.resolve_report(
         db, current_admin, report_id,
@@ -160,7 +161,7 @@ async def admin_delete_post(
     post_id: int,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: force delete any post."""
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
@@ -168,7 +169,7 @@ async def admin_delete_post(
 
     old_status = post.status
     post.status = POST_STATUS_DELETED
-    post.updated_at = __import__("datetime").datetime.utcnow()
+    post.updated_at = utcnow()
 
     AuditService.log(
         db, current_admin.uid,
@@ -191,7 +192,7 @@ async def admin_update_post_status(
     body: UpdatePostStatusRequest,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: update post status."""
     post = db.query(Post).filter(Post.id == post_id).first()
     if not post:
@@ -199,7 +200,7 @@ async def admin_update_post_status(
 
     old_status = post.status
     post.status = body.status
-    post.updated_at = __import__("datetime").datetime.utcnow()
+    post.updated_at = utcnow()
 
     AuditService.log(
         db, current_admin.uid,
@@ -221,7 +222,7 @@ async def admin_delete_comment(
     comment_id: int,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: force delete any comment."""
     comment = db.query(Comment).filter(Comment.id == comment_id).first()
     if not comment:
@@ -251,7 +252,7 @@ async def admin_update_comment_status(
     body: UpdateCommentStatusRequest,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: update comment status."""
     comment = db.query(Comment).filter(Comment.id == comment_id).first()
     if not comment:
@@ -281,7 +282,7 @@ async def adjust_reputation(
     body: AdjustReputationRequest,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: manually adjust a user's reputation score."""
     target = db.query(User).filter(User.uid == target_uid).first()
     if not target:
@@ -306,7 +307,7 @@ async def toggle_jury(
     body: ToggleJuryRequest,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: toggle a user's jury eligibility."""
     target = db.query(User).filter(User.uid == target_uid).first()
     if not target:
@@ -318,7 +319,7 @@ async def toggle_jury(
     elif target.role == ROLE_JURY:
         target.role = 0
 
-    target.updated_at = __import__("datetime").datetime.utcnow()
+    target.updated_at = utcnow()
     db.commit()
 
     AuditService.log(
@@ -342,7 +343,7 @@ async def admin_ban_user(
     body: BanUserRequest,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: ban or unban a user (also invalidates tokens)."""
     target = db.query(User).filter(User.uid == target_uid).first()
     if not target:
@@ -354,7 +355,7 @@ async def admin_ban_user(
     target.status = body.status
     if body.status == 0:
         target.token_version += 1
-    target.updated_at = __import__("datetime").datetime.utcnow()
+    target.updated_at = utcnow()
     db.commit()
 
     action = "封禁" if body.status == 0 else "解封"
@@ -375,7 +376,7 @@ async def list_configs(
     request: Request,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: list all system configs."""
     configs = db.query(SystemConfig).order_by(SystemConfig.key.asc()).all()
     if not configs:
@@ -408,7 +409,7 @@ async def get_config(
     key: str,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: get a single config value."""
     cfg = db.query(SystemConfig).filter(SystemConfig.key == key).first()
     if not cfg:
@@ -426,7 +427,7 @@ async def update_config(
     body: UpdateConfigRequest,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: update a system config value."""
     cfg = db.query(SystemConfig).filter(SystemConfig.key == key).first()
     old_value = cfg.value if cfg else None
@@ -470,7 +471,7 @@ async def query_audit_logs(
     page_size: int = Query(50, ge=1, le=200),
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: query audit logs."""
     start_dt = None
     end_dt = None
@@ -478,12 +479,14 @@ async def query_audit_logs(
         try:
             start_dt = __import__("datetime").datetime.fromisoformat(start_time)
         except ValueError:
-            pass
+            # 非法时间格式：忽略该过滤条件，不阻断查询
+            logger.debug("忽略非法 start_time: %s", start_time)
     if end_time:
         try:
             end_dt = __import__("datetime").datetime.fromisoformat(end_time)
         except ValueError:
-            pass
+            # 非法时间格式：忽略该过滤条件，不阻断查询
+            logger.debug("忽略非法 end_time: %s", end_time)
 
     data = AuditService.query_logs(
         db, operator_uid, action, target_type,
@@ -500,7 +503,7 @@ async def trigger_auto_recovery(
     request: Request,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: manually trigger auto-recovery check for all users."""
     data = ReputationService.auto_recovery_check(db)
     return success_response(
@@ -520,7 +523,7 @@ async def list_jury_applications(
     page_size: int = Query(20, ge=1, le=100),
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: list all jury applications with optional status filter."""
     query = db.query(JuryApplication)
     if status is not None:
@@ -532,8 +535,15 @@ async def list_jury_applications(
 
     result = []
     status_map = {0: "pending", 1: "approved", 2: "rejected", 3: "withdrawn"}
+    # 批量取申请人，避免逐条查询（原 N+1）
+    applicant_uids = {app.applicant_uid for app in applications}
+    users_map = {}
+    if applicant_uids:
+        for u in db.query(User).filter(User.uid.in_(applicant_uids)).all():
+            users_map[u.uid] = u
+
     for app in applications:
-        user = db.query(User).filter(User.uid == app.applicant_uid).first()
+        user = users_map.get(app.applicant_uid)
         result.append({
             "id": app.id,
             "applicant_uid": app.applicant_uid,
@@ -569,7 +579,7 @@ async def review_jury_application(
     request: Request,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin: approve or reject a jury application.
 
     Approving grants the user ROLE_JURY and sets jury_eligible=1.
@@ -587,7 +597,7 @@ async def review_jury_application(
     application.status = body.action
     application.reviewed_by = current_admin.uid
     application.review_note = body.note
-    application.reviewed_at = datetime.utcnow()
+    application.reviewed_at = utcnow()
 
     applicant = db.query(User).filter(User.uid == application.applicant_uid).first()
     if not applicant:

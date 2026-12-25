@@ -10,7 +10,7 @@
 """
 
 import logging
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -92,12 +92,12 @@ def _get_entry(req: Union[ForecastRequest, SensitivityRequest]) -> dict:
 # 端点
 # --------------------------------------------------------------------------- #
 @router.get("/locations")
-def list_locations():
+def list_locations() -> dict[str, Any]:
     return success_response(data={"locations": get_locations()})
 
 
 @router.get("/targets")
-def list_targets():
+def list_targets() -> dict[str, Any]:
     return success_response(data={
         "targets": [{"key": k, "label": v} for k, v in TARGETS.items()],
         "indicators": [{"key": k, "label": _indicator_label(k)} for k in INDICATOR_FEATURES],
@@ -109,7 +109,7 @@ def indicators_endpoint(
     location: str = Query("World"),
     start_year: Optional[int] = Query(None),
     end_year: Optional[int] = Query(None),
-):
+) -> dict[str, Any]:
     try:
         data = get_indicators(
             location, start_year, end_year, INDICATOR_FEATURES + list(TARGETS.keys())
@@ -121,7 +121,7 @@ def indicators_endpoint(
 
 
 @router.post("/train")
-def train(req: TrainRequest, _=Depends(rate_limit)):
+def train(req: TrainRequest, _: Any = Depends(rate_limit)) -> dict[str, Any]:
     try:
         entry = train_and_cache(
             req.location, req.target, req.train_start, req.train_end,
@@ -155,7 +155,7 @@ def train(req: TrainRequest, _=Depends(rate_limit)):
 
 
 @router.post("/forecast")
-def forecast(req: ForecastRequest):
+def forecast(req: ForecastRequest) -> dict[str, Any]:
     entry = _get_entry(req)
     try:
         result = forecast_with_overrides(entry, req.model_name, req.overrides)
@@ -165,7 +165,7 @@ def forecast(req: ForecastRequest):
 
 
 @router.post("/sensitivity")
-def sensitivity(req: SensitivityRequest):
+def sensitivity(req: SensitivityRequest) -> dict[str, Any]:
     entry = _get_entry(req)
     try:
         result = sensitivity_sweep(

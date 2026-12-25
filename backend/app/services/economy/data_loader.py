@@ -1,6 +1,10 @@
+import logging
+
 import pandas as pd
 import pycountry
 from app.services.datasets import load_economy_raw
+
+logger = logging.getLogger(__name__)
 
 _economy_df = None
 _country_cache = None
@@ -9,7 +13,9 @@ def get_country_name(iso_code):
     try:
         country = pycountry.countries.get(alpha_3=iso_code)
         return country.name if country else iso_code
-    except:
+    except Exception as exc:
+        # 非法/未知 ISO 码：第三方库可能抛任意异常，降级为原始值
+        logger.debug("ISO 码 %s 解析国家名失败: %s", iso_code, exc)
         return iso_code
 
 def load_economy_data():

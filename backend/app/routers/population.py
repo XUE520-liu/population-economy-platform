@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 import pandas as pd
 from scipy.signal import find_peaks
-from typing import List, Optional
+from typing import Any, List, Optional
 import numpy as np
 
 from app.config import POPULATION_SCALE
@@ -79,7 +79,12 @@ class AttributeSeriesResponse(BaseModel):
     troughs: List[int]
     unit: str = "单位"
 
-def clean_and_filter(df_loc, start_year, end_year, method):
+def clean_and_filter(
+    df_loc: pd.DataFrame,
+    start_year: Optional[int],
+    end_year: Optional[int],
+    method: str,
+) -> pd.DataFrame:
     df_loc = df_loc.copy()
     df_loc['Time'] = pd.to_numeric(df_loc['Time'], errors='coerce')
     df_loc['TPopulation1July'] = pd.to_numeric(df_loc['TPopulation1July'], errors='coerce')
@@ -99,7 +104,13 @@ def clean_and_filter(df_loc, start_year, end_year, method):
         raise HTTPException(status_code=400, detail=f"不支持的缺失值处理方式: {method}")
     return df_loc
 
-def clean_and_filter_column(df_loc, value_col, start_year, end_year, method):
+def clean_and_filter_column(
+    df_loc: pd.DataFrame,
+    value_col: str,
+    start_year: Optional[int],
+    end_year: Optional[int],
+    method: str,
+) -> pd.DataFrame:
     df_loc = df_loc.copy()
     df_loc['Time'] = pd.to_numeric(df_loc['Time'], errors='coerce')
     df_loc[value_col] = pd.to_numeric(df_loc[value_col], errors='coerce')
@@ -121,7 +132,7 @@ def clean_and_filter_column(df_loc, value_col, start_year, end_year, method):
 
 @router.get("/population", response_model=PopResponse)
 def get_population(location: str = Query("World"), start_year: Optional[int] = Query(None),
-                   end_year: Optional[int] = Query(None), method: str = Query("none")):
+                   end_year: Optional[int] = Query(None), method: str = Query("none")) -> PopResponse:
     df_loc = df[df['Location'] == location].copy()
     if df_loc.empty:
         raise HTTPException(status_code=404, detail=f"未找到地区: {location}")
@@ -137,12 +148,12 @@ def get_population(location: str = Query("World"), start_year: Optional[int] = Q
                        troughs=[years[i] for i in trough_inds])
 
 @router.get("/locations")
-def get_locations():
+def get_locations() -> dict[str, Any]:
     locations = df['Location'].dropna().unique().tolist()
     return success_response(data={"locations": sorted(locations)})
 
 @router.get("/ranking", response_model=RankingResponse)
-def get_ranking():
+def get_ranking() -> RankingResponse:
     ranking = [
         CountryRanking(location=loc, latest_population=info['latest_population'],
                        growth_rate_percent=info['growth_rate_percent'])
@@ -154,7 +165,7 @@ def get_ranking():
 @router.get("/attribute-series", response_model=AttributeSeriesResponse)
 def get_attribute_series(location: str = Query(...), attribute: str = Query(...),
                          start_year: Optional[int] = Query(None), end_year: Optional[int] = Query(None),
-                         method: str = Query("none")):
+                         method: str = Query("none")) -> AttributeSeriesResponse:
     if attribute not in df.columns:
         raise HTTPException(status_code=400, detail=f"指标 '{attribute}' 不存在")
     df_loc = df[df['Location'] == location].copy()
@@ -186,7 +197,7 @@ def get_attribute_series(location: str = Query(...), attribute: str = Query(...)
 
 @router.get("/indicators")
 def get_indicators(location: str = Query(...), start_year: Optional[int] = Query(None),
-                   end_year: Optional[int] = Query(None), columns: Optional[str] = Query(None)):
+                   end_year: Optional[int] = Query(None), columns: Optional[str] = Query(None)) -> dict[str, Any]:
     df_loc = df[df['Location'] == location].copy()
     if df_loc.empty:
         raise HTTPException(status_code=404, detail=f"未找到地区: {location}")
@@ -211,7 +222,7 @@ def get_indicators(location: str = Query(...), start_year: Optional[int] = Query
     })
 
 @router.get("/globe-data")
-def get_globe_data():
+def get_globe_data() -> dict[str, Any]:
     globe_countries = [
         {"name": "China", "display_name": "中国", "iso": "CHN", "lat": 35.8617, "lon": 104.1954, "color": "#e74c3c"},
         {"name": "India", "display_name": "印度", "iso": "IND", "lat": 20.5937, "lon": 78.9629, "color": "#3498db"},

@@ -8,6 +8,8 @@ Penalties are applied for violations; recovery happens over time.
 
 import logging
 from datetime import datetime, timedelta
+
+from app.utils.timeutil import utcnow
 from typing import Optional, Dict
 
 from sqlalchemy.orm import Session
@@ -39,8 +41,9 @@ class ReputationService:
             cfg = db.query(SystemConfig).filter(SystemConfig.key == key).first()
             if cfg and cfg.value is not None:
                 return int(cfg.value)
-        except Exception:
-            pass
+        except Exception as exc:
+            # 配置读取失败回退默认值，不阻断业务
+            logger.debug("读取配置 %s 失败，使用默认值 %s: %s", key, default, exc)
         return default
 
     @classmethod
@@ -72,8 +75,8 @@ class ReputationService:
 
         new_score = max(0, user.reputation_score + amount)
         user.reputation_score = new_score
-        user.last_penalty_time = datetime.utcnow()
-        user.updated_at = datetime.utcnow()
+        user.last_penalty_time = utcnow()
+        user.updated_at = utcnow()
 
         log = ReputationLog(
             user_uid=user.uid,
@@ -104,7 +107,7 @@ class ReputationService:
         """Apply a recovery to a user's reputation score."""
         new_score = min(100, user.reputation_score + amount)
         user.reputation_score = new_score
-        user.updated_at = datetime.utcnow()
+        user.updated_at = utcnow()
 
         log = ReputationLog(
             user_uid=user.uid,
@@ -130,7 +133,7 @@ class ReputationService:
         """Manually adjust reputation score (admin only)."""
         new_score = max(0, min(100, user.reputation_score + amount))
         user.reputation_score = new_score
-        user.updated_at = datetime.utcnow()
+        user.updated_at = utcnow()
 
         log = ReputationLog(
             user_uid=user.uid,
@@ -158,7 +161,7 @@ class ReputationService:
             db, "recovery_amount", DEFAULT_RECOVERY_AMOUNT
         )
 
-        cutoff = datetime.utcnow() - timedelta(days=interval_days)
+        cutoff = utcnow() - timedelta(days=interval_days)
         eligible_users = db.query(User).filter(
             User.reputation_score < 100,
             (User.last_penalty_time.is_(None)) | (User.last_penalty_time < cutoff),
@@ -169,7 +172,7 @@ class ReputationService:
             if user.reputation_score < 100:
                 new_score = min(100, user.reputation_score + recovery_amount)
                 user.reputation_score = new_score
-                user.updated_at = datetime.utcnow()
+                user.updated_at = utcnow()
 
                 log = ReputationLog(
                     user_uid=user.uid,

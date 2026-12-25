@@ -8,9 +8,11 @@ import secrets
 import smtplib
 import logging
 from datetime import datetime, timedelta
+
+from app.utils.timeutil import utcnow
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from typing import Optional
+from typing import Any, Dict, Optional
 
 import bcrypt
 from jose import jwt, JWTError
@@ -56,16 +58,16 @@ def create_access_token(
     role: int,
     token_version: int = 0,
     expires_delta: Optional[timedelta] = None,
-) -> tuple:
+) -> tuple[str, int]:
     """Create a short-lived JWT access token.
 
     Returns:
         Tuple of (token_string, expires_in_seconds).
     """
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = utcnow() + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        expire = utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
 
     jti = secrets.token_hex(16)
     to_encode = {
@@ -76,11 +78,11 @@ def create_access_token(
         "type": "access",
         "jti": jti,
         "exp": expire,
-        "iat": datetime.utcnow(),
+        "iat": utcnow(),
     }
 
     token = jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
-    expires_in = int((expire - datetime.utcnow()).total_seconds())
+    expires_in = int((expire - utcnow()).total_seconds())
     return token, expires_in
 
 
@@ -88,16 +90,16 @@ def create_refresh_token(
     uid: int,
     token_version: int = 0,
     expires_delta: Optional[timedelta] = None,
-) -> tuple:
+) -> tuple[str, int]:
     """Create a long-lived JWT refresh token.
 
     Returns:
         Tuple of (token_string, expires_in_seconds).
     """
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = utcnow() + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+        expire = utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
 
     jti = secrets.token_hex(16)
     to_encode = {
@@ -106,15 +108,15 @@ def create_refresh_token(
         "type": "refresh",
         "jti": jti,
         "exp": expire,
-        "iat": datetime.utcnow(),
+        "iat": utcnow(),
     }
 
     token = jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
-    expires_in = int((expire - datetime.utcnow()).total_seconds())
+    expires_in = int((expire - utcnow()).total_seconds())
     return token, expires_in
 
 
-def decode_token(token: str) -> Optional[dict]:
+def decode_token(token: str) -> Optional[Dict[str, Any]]:
     """Decode and validate a JWT token (access or refresh).
 
     Returns:
@@ -157,7 +159,7 @@ def cleanup_blacklist(db: Session) -> int:
     Returns:
         Number of entries removed.
     """
-    now = datetime.utcnow()
+    now = utcnow()
     expired = db.query(TokenBlacklist).filter(TokenBlacklist.expires_at < now).all()
     count = len(expired)
     for record in expired:
@@ -185,7 +187,7 @@ def generate_temp_password(length: int = 12) -> str:
 
 def get_captcha_expiry() -> datetime:
     """Get captcha expiration time (5 minutes from now)."""
-    return datetime.utcnow() + timedelta(minutes=CAPTCHA_EXPIRE_MINUTES)
+    return utcnow() + timedelta(minutes=CAPTCHA_EXPIRE_MINUTES)
 
 
 def send_email_captcha(email: str, captcha_code: str, scene: str = "register") -> bool:

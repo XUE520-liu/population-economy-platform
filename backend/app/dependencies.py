@@ -11,9 +11,12 @@ Provides:
     reset_login_failure — clears failure count on successful login
 """
 
+import logging
+import threading
 import time
-from collections import defaultdict
 from datetime import datetime, timedelta
+
+from app.utils.timeutil import utcnow
 from typing import Optional
 
 from fastapi import Depends, Request
@@ -23,8 +26,12 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.auth import User
 from app.config import LOGIN_MAX_FAILURES, LOGIN_LOCK_MINUTES, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW
+from app.settings import get_settings
+from app.utils.net import get_client_ip
 from app.utils.security import decode_token, is_token_blacklisted
 from app.utils.exceptions import AuthException, ErrorCode, raise_error
+
+logger = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------------- #
 # HTTP Bearer scheme
@@ -32,37 +39,96 @@ from app.utils.exceptions import AuthException, ErrorCode, raise_error
 http_bearer = HTTPBearer(auto_error=False)
 
 # --------------------------------------------------------------------------- #
-# Rate limiter (simple in-memory per-IP counter)
+# Rate limiter — Redis 优先（多实例一致），不可用时回退进程内计数。
 # --------------------------------------------------------------------------- #
-_rate_limit_store: dict = defaultdict(list)
+_rate_limit_store: dict = {}
+_rate_limit_lock = threading.Lock()
+_settings = get_settings()
+_redis_client = None
+_redis_probed = False
+
+
+def _get_redis():
+    """惰性探测 Redis；失败仅告警一次并永久回退到内存实现。"""
+    global _redis_client, _redis_probed
+    if _redis_probed:
+        return _redis_client
+    _redis_probed = True
+    url = _settings.redis_url
+    if not url:
+        logger.info("rate_limit backend: memory (REDIS_URL 未配置)")
+        return None
+    try:
+        import redis
+
+        client = redis.Redis.from_url(url, socket_timeout=0.5, decode_responses=True)
+        client.ping()
+        _redis_client = client
+        logger.info("rate_limit backend: redis")
+    except Exception as exc:
+        logger.warning("Redis 不可用，限流回退到内存实现: %s", exc)
+        _redis_client = None
+    return _redis_client
+
+
+def _memory_rate_limit(client_ip: str) -> None:
+    """进程内滑动窗口限流（线程安全）。
+
+    同步依赖会被 FastAPI 放进线程池并发执行，读写共享 dict 必须加锁，
+    否则同一 IP 的并发请求可能同时通过阈值检查。
+    """
+    now = time.time()
+    with _rate_limit_lock:
+        timestamps = [
+            ts for ts in _rate_limit_store.get(client_ip, [])
+            if now - ts < RATE_LIMIT_WINDOW
+        ]
+        if len(timestamps) >= RATE_LIMIT_MAX:
+            _rate_limit_store[client_ip] = timestamps
+            raise_error(ErrorCode.RATE_LIMITED)
+        timestamps.append(now)
+        _rate_limit_store[client_ip] = timestamps
+        # 定期清理过期键，避免长跑进程内存无界增长
+        if len(_rate_limit_store) > 5000:
+            for key in [k for k, v in _rate_limit_store.items() if not v]:
+                _rate_limit_store.pop(key, None)
 
 
 def rate_limit(request: Request) -> None:
-    """Simple per-IP rate limiter dependency.
+    """按客户端 IP 限流：Redis 固定窗口计数，失败自动降级为内存实现。
 
-    Limits each IP to RATE_LIMIT_MAX requests within RATE_LIMIT_WINDOW seconds.
+    客户端 IP 经 :func:`app.utils.net.get_client_ip` 解析：只采信可信代理
+    追加的 ``X-Forwarded-For``，避免伪造该头绕过限流。
     """
-    client_ip = request.client.host if request.client else "unknown"
-    now = time.time()
+    client_ip = get_client_ip(request)
 
-    if client_ip in _rate_limit_store:
-        _rate_limit_store[client_ip] = [
-            ts for ts in _rate_limit_store[client_ip]
-            if now - ts < RATE_LIMIT_WINDOW
-        ]
+    backend = _get_redis()
+    if backend is not None:
+        bucket = int(time.time() // RATE_LIMIT_WINDOW)
+        key = f"rl:{client_ip}:{bucket}"
+        try:
+            pipe = backend.pipeline()
+            pipe.incr(key)
+            pipe.expire(key, RATE_LIMIT_WINDOW + 1)
+            count, _ = pipe.execute()
+            if int(count) > RATE_LIMIT_MAX:
+                raise_error(ErrorCode.RATE_LIMITED)
+            return
+        except AuthException:
+            raise
+        except Exception as exc:
+            logger.warning("Redis 限流异常，本次回退内存: %s", exc)
 
-    if len(_rate_limit_store[client_ip]) >= RATE_LIMIT_MAX:
-        raise_error(ErrorCode.RATE_LIMITED)
-
-    _rate_limit_store[client_ip].append(now)
+    _memory_rate_limit(client_ip)
 
 
 def reset_rate_limit(ip: str = "all") -> None:
     """Reset rate limit counter (for testing)."""
-    if ip == "all":
-        _rate_limit_store.clear()
-    elif ip in _rate_limit_store:
-        del _rate_limit_store[ip]
+    with _rate_limit_lock:
+        if ip == "all":
+            _rate_limit_store.clear()
+        elif ip in _rate_limit_store:
+            del _rate_limit_store[ip]
 
 
 # --------------------------------------------------------------------------- #
@@ -75,8 +141,8 @@ def check_login_lockout(user: User) -> None:
     Raises AuthException if still locked.
     Resets the lockout if the lock period has expired.
     """
-    if user.locked_until and user.locked_until > datetime.utcnow():
-        remaining = int((user.locked_until - datetime.utcnow()).total_seconds() / 60) + 1
+    if user.locked_until and user.locked_until > utcnow():
+        remaining = int((user.locked_until - utcnow()).total_seconds() / 60) + 1
         raise AuthException(
             msg=f"登录失败次数过多，请{remaining}分钟后重试",
             code=ErrorCode.ACCOUNT_LOCKED[0],
@@ -87,9 +153,9 @@ def record_login_failure(db: Session, user: User) -> None:
     """Increment failed login count; lock account if threshold reached."""
     user.failed_login_count += 1
     if user.failed_login_count >= LOGIN_MAX_FAILURES:
-        user.locked_until = datetime.utcnow() + timedelta(minutes=LOGIN_LOCK_MINUTES)
+        user.locked_until = utcnow() + timedelta(minutes=LOGIN_LOCK_MINUTES)
         user.failed_login_count = 0  # reset counter after locking
-    user.updated_at = datetime.utcnow()
+    user.updated_at = utcnow()
     db.commit()
     db.refresh(user)
 
@@ -99,7 +165,7 @@ def reset_login_failure(db: Session, user: User) -> None:
     if user.failed_login_count > 0 or user.locked_until is not None:
         user.failed_login_count = 0
         user.locked_until = None
-        user.updated_at = datetime.utcnow()
+        user.updated_at = utcnow()
         db.commit()
         db.refresh(user)
 

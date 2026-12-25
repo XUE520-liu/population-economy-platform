@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """City Future Lab -- AI insight endpoints (SHAP driver explanations)."""
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
@@ -17,7 +19,7 @@ class ExplainRequest(BaseModel):
 
 
 @router.post("/province")
-def explain_province(req: ExplainRequest):
+def explain_province(req: ExplainRequest) -> dict[str, Any]:
     """Per-province driver breakdown for the latest observed year."""
     if req.target not in common.FORECAST_TARGETS:
         raise HTTPException(status_code=400,
@@ -34,7 +36,7 @@ def explain_province(req: ExplainRequest):
 def explain_global(
     target: str = Query(..., description="解释目标指标键"),
     top_n: int = Query(10, ge=3, le=15),
-):
+) -> dict[str, Any]:
     """Global mean-|SHAP| importance for one target."""
     if target not in common.FORECAST_TARGETS:
         raise HTTPException(status_code=400,

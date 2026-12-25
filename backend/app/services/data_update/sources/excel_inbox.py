@@ -69,6 +69,7 @@ class ExcelInboxSource(DataSource):
                 with open(path, "rb") as f:
                     digest = hashlib.sha256(f.read()).hexdigest()
             except OSError:
+                # 文件被占用/无读权限：跳过本次扫描，下轮再试
                 continue
             meta = self._load_sidecar(path)
             targets = self._targets_from_meta(meta)
@@ -148,6 +149,7 @@ class ExcelInboxSource(DataSource):
             try:
                 size = os.path.getsize(path)
             except OSError:
+                # 文件被占用/无读权限：跳过本次扫描，下轮再试
                 continue
             total_bytes += size
             inbox_state = storage.get_inbox_state(name)

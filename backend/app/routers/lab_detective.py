@@ -7,6 +7,8 @@
 """
 import logging
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
@@ -23,29 +25,29 @@ class AskRequest(BaseModel):
 
 
 @router.get("/health")
-def get_health():
+def get_health() -> dict[str, Any]:
     """Fact-base size, retrieval mode and whether chat is configured."""
     try:
         data = detective.store_status()
-    except Exception as exc:
+    except Exception:
         logger.exception("detective store status failed")
-        raise HTTPException(status_code=500, detail=f"事实库不可用: {exc}")
+        raise HTTPException(status_code=500, detail="事实库暂不可用，请稍后重试")
     return success_response(data=data)
 
 
 @router.get("/facts")
-def get_facts(q: str = Query(..., min_length=1, max_length=200)):
+def get_facts(q: str = Query(..., min_length=1, max_length=200)) -> dict[str, Any]:
     """Preview which facts would ground a question (no LLM call)."""
     try:
         facts = detective.search(q.strip())
-    except Exception as exc:
+    except Exception:
         logger.exception("detective retrieval failed")
-        raise HTTPException(status_code=500, detail=f"检索失败: {exc}")
+        raise HTTPException(status_code=500, detail="检索失败，请稍后重试")
     return success_response(data={"question": q.strip(), "facts": facts})
 
 
 @router.post("/ask")
-def post_ask(req: AskRequest):
+def post_ask(req: AskRequest) -> dict[str, Any]:
     """Retrieve facts, generate a grounded answer, apply the leak guard."""
     try:
         data = detective.answer(req.question)
@@ -53,7 +55,7 @@ def post_ask(req: AskRequest):
         raise
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
+    except Exception:
         logger.exception("detective answer failed")
-        raise HTTPException(status_code=502, detail=f"侦探暂时无法作答: {exc}")
+        raise HTTPException(status_code=502, detail="侦探暂时无法作答，请稍后重试")
     return success_response(data=data)

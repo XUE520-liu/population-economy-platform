@@ -13,10 +13,11 @@ import os
 import logging
 import re
 from datetime import datetime
+from typing import Any, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -71,10 +72,10 @@ def _content_disposition(filename: str, fallback: str) -> str:
 
 
 def _client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """客户端 IP（统一走可信代理规则，用于下载审计的 client_ip 字段）。"""
+    from app.utils.net import get_client_ip
+
+    return get_client_ip(request)
 
 
 def _log_download(
@@ -86,7 +87,7 @@ def _log_download(
     description: str,
     file_size: int,
     client_ip: str,
-):
+) -> None:
     """Insert a download_log record."""
     rec = DownloadLog(
         uid=user.uid,
@@ -107,7 +108,7 @@ def _log_download(
     )
 
 
-def _build_pdf(title: str, images: list, table_data=None) -> bytes:
+def _build_pdf(title: str, images: list, table_data: Optional[list] = None) -> bytes:
     """Generate a PDF from chart images and optional table data.
 
     Uses fpdf2 with SimHei font for Chinese support.
@@ -122,7 +123,7 @@ def _build_pdf(title: str, images: list, table_data=None) -> bytes:
     # Register Chinese font
     font_family = "helvetica"
     if os.path.exists(_FONT_PATH):
-        pdf.add_font("SimHei", "", _FONT_PATH, uni=True)
+        pdf.add_font("SimHei", "", _FONT_PATH)
         font_family = "SimHei"
 
     pdf.set_auto_page_break(auto=True, margin=15)
@@ -238,7 +239,7 @@ async def download_image(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> Response:
     """Download a chart image as PNG. Requires login. Logs the download."""
     img_bytes = _strip_data_url(body.image_base64)
 
@@ -275,7 +276,7 @@ async def download_pdf(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
+) -> Response:
     """Download a PDF report containing chart images and optional table data.
 
     Requires login. Logs the download.
@@ -326,7 +327,7 @@ async def list_downloads(
     page_source: str = Query("", description="Filter by page source keyword"),
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin-only: query download logs with pagination and filters."""
     query = db.query(DownloadLog)
 
@@ -376,7 +377,7 @@ async def download_stats(
     request: Request,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin-only: get summary statistics of downloads."""
     from sqlalchemy import func
 

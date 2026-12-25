@@ -1,0 +1,69 @@
+# Prometheus 告警规则 —— 对应 docs/architecture/ADR-001-容量与扩展策略.md 第 4 节
+#
+# 指标来源：应用自建 /metrics 端点（app/observability.py，Prometheus 文本格式）
+# 容器内挂载路径：/etc/prometheus/alerts.yml（见 docker-compose.yml）
+#
+# 触发器覆盖说明：
+#   * 延迟劣化        -> HighLatencyP99
+#   * 错误率          -> HighHttpErrorRate
+#   * 容量逼近        -> DiskSpaceLow / AuthDbTooLarge
+#   * 就绪失败        -> AppNotReady
+#   * 写锁冲突        -> 属于日志事件（SQLite "database is locked"），Prometheus 无法采集，
+#                        需在日志平台配置关键字告警；一周累计 >=3 次即按 ADR-001 第 5 节迁移
+#   * 限流失效 / CPU  -> 需宿主机 cAdvisor/node_exporter，按部署环境单独补充
+
+groups:
+  - name: popeco-capacity
+    rules:
+      - alert: AppNotReady
+        expr: app_ready == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "应用未就绪（app_ready=0 持续 5 分钟）"
+          description: "检查 /readyz 的 checks（db / disk / redis）。数据盘不足 20% 或数据库不可用都会触发。"
+
+      - alert: HighHttpErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_requests_total[5m])), 0.001)
+          > 0.01
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "5xx 错误率 > 1% 持续 10 分钟（ADR-001 扩容触发器）"
+          description: "按 ADR-001 第 5 节评估迁移 PostgreSQL / 多实例；先查日志定位具体错误。"
+
+      - alert: HighLatencyP99
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (le) (rate(http_request_duration_seconds_bucket[5m]))
+          ) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HTTP P99 延迟 > 1s 持续 10 分钟（ADR-001 扩容触发器）"
+          description: "先看慢 SQL 日志（SLOW_SQL_MS）与预测类接口耗时，再评估容量。"
+
+      - alert: DiskSpaceLow
+        expr: disk_free_ratio < 0.2
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "数据盘可用空间 < 20%"
+          description: "清理归档/备份或扩容磁盘；磁盘不足会使 /readyz 返回 503。"
+
+      - alert: AuthDbTooLarge
+        expr: auth_db_bytes > 2147483648
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "auth.db 体积 > 2GB（ADR-001 容量基线）"
+          description: "备份与 VACUUM 窗口会明显变长，按 ADR-001 第 5 节评估迁移。"

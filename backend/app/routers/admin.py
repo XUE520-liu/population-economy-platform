@@ -8,6 +8,7 @@ Endpoints (prefix /api/v1/admin):
 """
 
 import logging
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
@@ -18,6 +19,7 @@ from app.dependencies import rate_limit, get_admin_user
 from app.models.auth import User, ROLE_JURY
 from app.schemas.auth import UpdateCreditRequest, UpdateStatusRequest
 from app.utils.response import success_response
+from app.utils.timeutil import utcnow
 from app.utils.exceptions import ErrorCode, raise_error
 
 logger = logging.getLogger(__name__)
@@ -34,7 +36,7 @@ async def update_user_credit(
     body: UpdateCreditRequest,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin-only: modify a user's credit level (0=unclassified, 1=high, 2=low)."""
     target = db.query(User).filter(User.uid == body.target_uid).first()
     if target is None:
@@ -42,7 +44,7 @@ async def update_user_credit(
 
     old_level = target.credit_level
     target.credit_level = body.credit_level
-    target.updated_at = __import__("datetime").datetime.utcnow()
+    target.updated_at = utcnow()
     db.commit()
     db.refresh(target)
 
@@ -73,7 +75,7 @@ async def list_users(
     keyword: str = Query("", description="Search keyword (email or username)"),
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin-only: query user list with pagination and optional keyword search."""
     query = db.query(User)
 
@@ -125,7 +127,7 @@ async def update_user_status(
     body: UpdateStatusRequest,
     current_admin: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Admin-only: ban (status=0) or unban (status=1) a user.
 
     Banning a user also invalidates all their existing tokens (token_version++).
@@ -145,7 +147,7 @@ async def update_user_status(
     if body.status == 0:
         target.token_version += 1
 
-    target.updated_at = __import__("datetime").datetime.utcnow()
+    target.updated_at = utcnow()
     db.commit()
     db.refresh(target)
 

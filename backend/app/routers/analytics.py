@@ -20,6 +20,8 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timedelta
+
+from app.utils.timeutil import utcnow
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
@@ -37,6 +39,7 @@ from app.access_log import (
 )
 from app.dependencies import get_admin_user
 from app.models.auth import User
+from app.services.cache import TTLCache
 from app.utils.response import success_response
 from app.utils.security import decode_token
 from app.database import SessionLocal
@@ -52,13 +55,21 @@ router = APIRouter()
 ADMIN = Depends(get_admin_user)
 A_DB = Depends(get_access_db)
 
+# 管理看板聚合缓存：只读、成本高、可接受 30s 陈旧，用于削峰。
+# 数据写入侧不需要主动失效（TTL 自然过期即可），recent / realtime 保持实时不走缓存。
+_summary_cache = TTLCache(ttl=30, maxsize=8, name="analytics_summary")
+_top_pages_cache = TTLCache(ttl=30, maxsize=16, name="analytics_top_pages")
+_top_ips_cache = TTLCache(ttl=30, maxsize=16, name="analytics_top_ips")
+
 
 @router.get("/analytics/summary")
 async def analytics_summary(
     _admin: User = ADMIN,
     db: Session = A_DB,
-):
-    return success_response(msg="ok", data=get_summary(db))
+) -> dict[str, Any]:
+    return success_response(
+        msg="ok", data=_summary_cache.get_or_set("summary", lambda: get_summary(db))
+    )
 
 
 @router.get("/analytics/top-pages")
@@ -66,8 +77,13 @@ async def analytics_top_pages(
     limit: int = Query(10, ge=1, le=100),
     _admin: User = ADMIN,
     db: Session = A_DB,
-):
-    return success_response(msg="ok", data=get_top_pages(db, limit))
+) -> dict[str, Any]:
+    return success_response(
+        msg="ok",
+        data=_top_pages_cache.get_or_set(
+            "top_pages:%d" % limit, lambda: get_top_pages(db, limit)
+        ),
+    )
 
 
 @router.get("/analytics/top-ips")
@@ -75,8 +91,13 @@ async def analytics_top_ips(
     limit: int = Query(10, ge=1, le=100),
     _admin: User = ADMIN,
     db: Session = A_DB,
-):
-    return success_response(msg="ok", data=get_top_ips(db, limit))
+) -> dict[str, Any]:
+    return success_response(
+        msg="ok",
+        data=_top_ips_cache.get_or_set(
+            "top_ips:%d" % limit, lambda: get_top_ips(db, limit)
+        ),
+    )
 
 
 @router.get("/analytics/recent")
@@ -84,7 +105,7 @@ async def analytics_recent(
     limit: int = Query(100, ge=1, le=500),
     _admin: User = ADMIN,
     db: Session = A_DB,
-):
+) -> dict[str, Any]:
     return success_response(msg="ok", data=get_recent(db, limit))
 
 
@@ -92,8 +113,8 @@ async def analytics_recent(
 async def analytics_realtime(
     _admin: User = ADMIN,
     db: Session = A_DB,
-):
-    now = datetime.utcnow()
+) -> dict[str, Any]:
+    now = utcnow()
     online = (
         db.query(func.count(func.distinct(AccessLog.ip)))
         .filter(AccessLog.timestamp >= (now - timedelta(minutes=5)))
@@ -153,7 +174,7 @@ async def _validate_ws_token(token: Optional[str]) -> Optional[User]:
 
 
 @router.websocket("/analytics/ws")
-async def analytics_ws(websocket: WebSocket):
+async def analytics_ws(websocket: WebSocket) -> None:
     """Real-time push of every new access-log event.
 
     Auth: ``?token=<access_token>`` query param.  If invalid / non-admin,

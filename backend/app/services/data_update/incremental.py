@@ -26,6 +26,7 @@ def _parse_ts(value) -> Optional[datetime]:
             return datetime.strptime(str(value)[:19], fmt).replace(
                 tzinfo=timezone.utc)
         except ValueError:
+            # 依次尝试多种时间格式，不匹配则继续下一个
             continue
     return None
 

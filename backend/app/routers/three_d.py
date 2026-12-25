@@ -1,5 +1,7 @@
 import json
 import os
+from typing import Any
+
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
@@ -9,7 +11,7 @@ from app.utils.response import success_response
 router = APIRouter()
 
 @router.get("/data")
-def get_data():
+def get_data() -> Any:
     if not os.path.exists(DATA_PATH):
         return JSONResponse(content={"error": "数据文件不存在"}, status_code=500)
     with open(DATA_PATH, "r", encoding="utf-8") as f:

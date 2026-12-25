@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -56,7 +56,7 @@ def _df_json(df: pd.DataFrame, limit: Optional[int] = None) -> list[dict]:
 
 
 @router.get("/data-update/sources")
-async def list_sources(_admin: User = ADMIN):
+async def list_sources(_admin: User = ADMIN) -> dict[str, Any]:
     catalogue = []
     for name in available_names():
         src = get_source(name)
@@ -81,7 +81,7 @@ async def list_sources(_admin: User = ADMIN):
 
 
 @router.post("/data-update/run")
-async def run_pipeline(req: RunRequest, _admin: User = ADMIN):
+async def run_pipeline(req: RunRequest, _admin: User = ADMIN) -> dict[str, Any]:
     if pipeline.manager.running:
         raise HTTPException(status_code=409, detail="已有数据更新任务正在执行")
     if req.sources:
@@ -97,7 +97,7 @@ async def run_pipeline(req: RunRequest, _admin: User = ADMIN):
 
 
 @router.get("/data-update/status")
-async def get_status(_admin: User = ADMIN):
+async def get_status(_admin: User = ADMIN) -> dict[str, Any]:
     return success_response(msg="ok", data=pipeline.pipeline_status())
 
 
@@ -106,7 +106,7 @@ async def get_journal(
     limit: int = Query(50, ge=1, le=500),
     source: Optional[str] = None,
     _admin: User = ADMIN,
-):
+) -> dict[str, Any]:
     return success_response(msg="ok",
                             data={"entries": _df_json(
                                 storage.recent_journal(limit, source))})
@@ -116,7 +116,7 @@ async def get_journal(
 async def latest_quality(
     findings_limit: int = Query(100, ge=1, le=500),
     _admin: User = ADMIN,
-):
+) -> dict[str, Any]:
     latest = storage.latest_batch_report()
     report = None
     if latest and latest.get("batch_id"):
@@ -138,7 +138,7 @@ async def get_panel(
     year: Optional[int] = Query(None, ge=1949, le=2100),
     limit: int = Query(200, ge=1, le=5000),
     _admin: User = ADMIN,
-):
+) -> dict[str, Any]:
     df = storage.read_silver(indicator=indicator, year=year)
     return success_response(
         msg="ok",
@@ -146,7 +146,7 @@ async def get_panel(
 
 
 @router.get("/data-update/grid")
-async def get_grid(_admin: User = ADMIN):
+async def get_grid(_admin: User = ADMIN) -> dict[str, Any]:
     return success_response(
         msg="ok", data={"files": _df_json(storage.grid_registry_df())})
 
@@ -159,7 +159,7 @@ async def browse_tree(
     node: str = "zb",
     recursive: bool = False,
     _admin: User = ADMIN,
-):
+) -> dict[str, Any]:
     try:
         src = get_source(source)
         nodes = await run_in_threadpool(
@@ -167,7 +167,7 @@ async def browse_tree(
             recursive=recursive)
     except NotImplementedError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=502,
-                            detail=f"上游数据源访问失败: {exc}")
+    except Exception:
+        logger.exception("upstream tree browse failed (source=%s)", source)
+        raise HTTPException(status_code=502, detail="上游数据源访问失败，请稍后重试")
     return success_response(msg="ok", data={"nodes": nodes})

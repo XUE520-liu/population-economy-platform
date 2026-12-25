@@ -256,6 +256,7 @@ python backend/scripts/clean_economic_data.py
 python backend/scripts/prepare_three_d_data.py
 
 # Run the full API performance test suite (requires a running server)
+# The last section measures the ADR-001 capacity baseline (20/100 concurrency + SQLite writes)
 python backend/scripts/run_performance_tests.py
 
 # Generate a performance chart from test results

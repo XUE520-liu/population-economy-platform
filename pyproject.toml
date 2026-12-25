@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# 工具链配置（不声明 [project]，依赖仍由 requirements.txt 管理）
+# ---------------------------------------------------------------------------
+[tool.black]
+line-length = 110
+target-version = ["py311"]
+extend-exclude = "migrations|__pycache__"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["migrations", "backend/data", "frontend"]
+
+[tool.ruff.lint]
+# E/F 语法与未使用、I 导入排序、B bugbear、UP 语法升级
+select = ["E", "F", "I", "B", "UP"]
+ignore = [
+    "E501",  # 行宽交由 black 处理
+    "B008",  # FastAPI 依赖注入惯用 Depends(...) 作为默认值
+    "B904",  # 既有代码未统一 raise ... from err
+    "UP038",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# 测试与一次性脚本允许"先改 sys.path 再 import"（E402）
+"backend/tests/*" = ["B011", "E402"]
+"backend/scripts/*" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.ruff.format]
+# 与 black 保持一致；仅在显式执行 `ruff format` 时生效
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.11"
+files = ["backend/app"]
+ignore_missing_imports = true
+show_error_codes = true
+warn_unused_ignores = false
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = false
+exclude = "(migrations|__pycache__|backend/data)"
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]
+addopts = "-q --strict-markers"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+[tool.coverage.run]
+source = ["backend/app"]
+omit = ["*/__pycache__/*", "*/migrations/*"]
+
+[tool.coverage.report]
+skip_covered = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

@@ -12,7 +12,7 @@ title 人口与经济数据分析平台 · 一键启动
 REM ---------- 配置区（按需修改）----------
 set "PROJECT_DIR=%~dp0"
 set "BACKEND_DIR=%PROJECT_DIR%backend"
-set "HELPER_DIR=%BACKEND_DIR%"
+set "HELPER_DIR=%BACKEND_DIR%\scripts\dev"
 set "LOG_DIR=%BACKEND_DIR%\logs"
 set "PORT=8000"
 set "PYTHON=python"

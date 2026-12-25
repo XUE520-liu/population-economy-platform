@@ -7,7 +7,9 @@ All database operations include exception handling.
 
 import logging
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+from app.utils.timeutil import utcnow
 from typing import Optional
 
 import httpx
@@ -59,7 +61,7 @@ def send_captcha(db: Session, email: str, scene: str) -> dict:
         .order_by(EmailCaptcha.created_at.desc())
         .first()
     )
-    if latest and (datetime.utcnow() - latest.created_at).total_seconds() < CAPTCHA_SEND_INTERVAL_SECONDS:
+    if latest and (utcnow() - latest.created_at).total_seconds() < CAPTCHA_SEND_INTERVAL_SECONDS:
         raise_error(ErrorCode.CAPTCHA_SEND_TOO_FREQUENT)
 
     if scene == CAPTCHA_SCENE_REGISTER or scene == CAPTCHA_SCENE_BIND_EMAIL:
@@ -102,7 +104,7 @@ def send_captcha(db: Session, email: str, scene: str) -> dict:
 
 def _verify_and_consume_captcha(db: Session, email: str, captcha: str, scene: str) -> None:
     """Verify captcha code; DELETE the record on success (one-time use)."""
-    now = datetime.utcnow()
+    now = utcnow()
 
     captcha_record = (
         db.query(EmailCaptcha)
@@ -173,15 +175,15 @@ def authenticate(db: Session, email: str, password: str) -> dict:
     user = db.query(User).filter(User.email == email).first()
 
     # Check lockout (only if user exists and is locked)
-    if user and user.locked_until and user.locked_until > datetime.utcnow():
-        remaining = int((user.locked_until - datetime.utcnow()).total_seconds() / 60) + 1
+    if user and user.locked_until and user.locked_until > utcnow():
+        remaining = int((user.locked_until - utcnow()).total_seconds() / 60) + 1
         raise AuthException(
             msg=f"登录失败次数过多，请{remaining}分钟后重试",
             code=ErrorCode.ACCOUNT_LOCKED[0],
         )
 
     # Reset lockout if lock period expired
-    if user and user.locked_until and user.locked_until <= datetime.utcnow():
+    if user and user.locked_until and user.locked_until <= utcnow():
         user.failed_login_count = 0
         user.locked_until = None
 
@@ -244,7 +246,7 @@ def login_with_email_code(db: Session, email: str, captcha: str) -> dict:
     logger.info("User logged in via email code: %s", email)
 
     # 登录成功通知（best effort，不影响登录结果）
-    now_cst = (datetime.utcnow() + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
+    now_cst = (utcnow() + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
     send_account_notice_email(
         email,
         "邮箱验证码登录成功",
@@ -281,7 +283,7 @@ def update_username(db: Session, user: User, new_username: str) -> dict:
 
     old_username = user.username
     user.username = new_username
-    user.updated_at = datetime.utcnow()
+    user.updated_at = utcnow()
     db.commit()
     db.refresh(user)
 
@@ -328,7 +330,7 @@ def reset_password(db: Session, email: str, captcha: str) -> dict:
     # temporary password is just an entry point; the real password change
     # happens in the user center's change-password flow, which is where the
     # 30-day cooldown should start.
-    user.updated_at = datetime.utcnow()
+    user.updated_at = utcnow()
     db.flush()
 
     # Email the temporary password. On failure, roll back so the user is
@@ -391,7 +393,7 @@ def change_password(db: Session, user: User, old_password: str, new_password: st
     if verify_password(new_password, user.password_hash):
         raise_error(ErrorCode.PASSWORD_SAME_AS_OLD)
 
-    now = datetime.utcnow()
+    now = utcnow()
     if user.last_password_change_at is not None:
         days_since = (now - user.last_password_change_at).days
         if days_since < PASSWORD_CHANGE_INTERVAL_DAYS:
@@ -436,11 +438,11 @@ def upgrade_admin(db: Session, user: User, secret_key: str) -> dict:
 
     # Mark key as used
     key_record.used_by = user.uid
-    key_record.used_at = datetime.utcnow()
+    key_record.used_at = utcnow()
 
     # Upgrade user
     user.role = ROLE_ADMIN
-    user.updated_at = datetime.utcnow()
+    user.updated_at = utcnow()
     db.commit()
     db.refresh(user)
 
@@ -515,7 +517,10 @@ def logout(db: Session, token: str) -> None:
     except (ValueError, TypeError):
         uid = 0
 
-    expires_at = datetime.utcfromtimestamp(exp) if exp else datetime.utcnow()
+    # 与数据库列保持一致：naive UTC
+    expires_at = (
+        datetime.fromtimestamp(exp, timezone.utc).replace(tzinfo=None) if exp else utcnow()
+    )
 
     if jti and not is_token_blacklisted(db, jti):
         blacklist_token(db, jti, uid, expires_at)
@@ -644,7 +649,7 @@ def bind_email(db: Session, user: User, email: str, captcha: str, password: str)
 
     user.email = email
     user.password_hash = hash_password(password)
-    user.updated_at = datetime.utcnow()
+    user.updated_at = utcnow()
     db.commit()
     db.refresh(user)
 
@@ -671,7 +676,7 @@ def bind_email(db: Session, user: User, email: str, captcha: str, password: str)
 
 def cleanup_expired_captcha(db: Session) -> int:
     """Delete expired captcha records. Returns count of deleted records."""
-    now = datetime.utcnow()
+    now = utcnow()
     expired = db.query(EmailCaptcha).filter(EmailCaptcha.expire_at < now).all()
     count = len(expired)
     for record in expired:

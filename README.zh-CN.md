@@ -283,6 +283,7 @@ python backend/scripts/clean_economic_data.py
 python backend/scripts/prepare_three_d_data.py
 
 # 跑完整的 API 性能测试(需要服务器已经启动)
+# 最后一部分测量 ADR-001 容量基线（20/100 并发只读接口 + SQLite 写入）
 python backend/scripts/run_performance_tests.py
 
 # 根据测试结果生成性能图表
