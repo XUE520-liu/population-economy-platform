@@ -3,7 +3,7 @@
 #   docker build -f deploy/Dockerfile -t popeco:local .
 #   docker run --rm -p 8000:8000 --env-file .env popeco:local
 # ---------------------------------------------------------------------------
-FROM python:3.11-slim AS builder
+FROM python:3.15-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
@@ -19,7 +19,7 @@ RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip check
 
 
-FROM python:3.11-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
